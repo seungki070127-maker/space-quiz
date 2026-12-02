@@ -159,6 +159,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 /* ===== 홈 화면 (코치 선임 뒤) : 짙은 회색 + 라임 포인트 ===== */
 #ovHome{--hb:#16191d;--hc:#1d2126;--hl:rgba(255,255,255,.08);--ht:#eef1e8;--hs:#8e958d;--lime:#d9f24a;
   display:block;padding:0;background:var(--hb);color:var(--ht);overflow:hidden;font-feature-settings:"tnum"}
+#ovSubs{--hb:#16191d;--hc:#1d2126;--hl:rgba(255,255,255,.08);--ht:#eef1e8;--hs:#8e958d;--lime:#d9f24a;
+  display:block;padding:0;background:var(--hb);color:var(--ht);overflow:hidden;font-feature-settings:"tnum"}
 .hm{position:absolute;inset:0;display:grid;grid-template-columns:clamp(98px,12.5vw,170px) 1fr;
   padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) 0}
 .hm-side{display:flex;flex-direction:column;gap:2px;padding:4px max(6px,env(safe-area-inset-left)) 0;border-right:1px solid var(--hl);min-height:0}
@@ -231,6 +233,9 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 #ovHome{--hb:#0c0e0d;--hc:#121514;--hl:rgba(255,255,255,.075);--ht:#f2f4ee;--hs:#7f857e;--lime:#c8f53a;
   --cond:"Barlow Condensed","Roboto Condensed","sans-serif-condensed","Arial Narrow","Helvetica Neue",sans-serif;
   background:radial-gradient(80% 60% at 70% 0,#151816 0,#0c0e0d 60%)}
+#ovSubs{--hb:#0c0e0d;--hc:#121514;--hl:rgba(255,255,255,.075);--ht:#f2f4ee;--hs:#7f857e;--lime:#c8f53a;
+  --cond:"Barlow Condensed","Roboto Condensed","sans-serif-condensed","Arial Narrow","Helvetica Neue",sans-serif;
+  background:radial-gradient(80% 60% at 70% 0,#151816 0,#0c0e0d 60%)}
 .hm-side{background:linear-gradient(180deg,#0f1110,#0b0c0c);border-right-color:rgba(255,255,255,.06)}
 .hm-logo{color:#fff;font-family:var(--cond);font-weight:800;letter-spacing:.02em;font-stretch:condensed}
 .hm-logo em{font-style:normal;color:var(--lime)}
@@ -293,12 +298,19 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 /* 홈 배경: 앞 화면들과 같은 흐릿한 파랑·보라 우주 그림, 칸들은 반투명 */
 #ovHome.csov{background:#0a1230;color:var(--ht)}
 #ovHome .hm{z-index:1}
+#ovSubs .hm{z-index:1}
 #ovHome .hm-side{background:rgba(6,10,30,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-right-color:rgba(150,175,255,.14)}
+#ovSubs .hm-side{background:rgba(6,10,30,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-right-color:rgba(150,175,255,.14)}
 #ovHome .hm-top{border-bottom-color:rgba(150,175,255,.14)}
+#ovSubs .hm-top{border-bottom-color:rgba(150,175,255,.14)}
 #ovHome .hm-tbl,#ovHome .hm-coin,#ovHome .hm-bell{background:rgba(8,14,38,.66);border-color:rgba(150,175,255,.2);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#ovSubs .hm-tbl,#ovSubs .hm-coin,#ovSubs .hm-bell{background:rgba(8,14,38,.66);border-color:rgba(150,175,255,.2);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 #ovHome .hm-match{border-color:rgba(150,175,255,.2)}
+#ovSubs .hm-match{border-color:rgba(150,175,255,.2)}
 #ovHome .hm-row,#ovHome .hm-all,#ovHome .hm-tbl header{border-color:rgba(150,175,255,.12)}
+#ovSubs .hm-row,#ovSubs .hm-all,#ovSubs .hm-tbl header{border-color:rgba(150,175,255,.12)}
 #ovHome .hm-top small,#ovHome .hm-tbl header small,#ovHome .hm-row.hd,#ovHome .hm-row small,#ovHome .hm-me small{color:rgba(205,215,255,.62)}
+#ovSubs .hm-top small,#ovSubs .hm-tbl header small,#ovSubs .hm-row.hd,#ovSubs .hm-row small,#ovSubs .hm-me small{color:rgba(205,215,255,.62)}
 /* 내 클럽: 왼쪽 잔디 위 선발 11명(포메이션), 오른쪽 교체 선수 */
 .hm-club{display:grid;grid-template-columns:1fr clamp(180px,24vw,300px);gap:clamp(8px,1.6vw,18px);min-height:0}
 .mc-pitchbox{display:grid;grid-template-rows:auto 1fr;gap:6px;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:clamp(6px,1.4vh,12px) clamp(8px,1.4vw,14px);border:1px solid rgba(150,175,255,.2);border-radius:12px;background:rgba(8,14,38,.66)}
@@ -360,6 +372,17 @@ button.mc-row.sel{background:rgba(255,216,74,.14);box-shadow:inset 3px 0 0 #ffd8
   .cbody{grid-template-columns:1fr;grid-template-rows:1fr auto}.cbody .cgrid{grid-template-columns:repeat(3,1fr);grid-auto-rows:clamp(84px,12vh,120px)}.cinfo{max-height:34vh}
 }
 [hidden]{display:none!important}
+/* 경기 중 선수 교체(일시정지 → 선수 교체): 내 클럽 화면의 선발·교체 영역을 그대로 옮겨 씀 */
+#ovSubs{display:flex;flex-direction:column;align-items:stretch;justify-content:stretch;gap:8px;padding:clamp(8px,2vh,16px) clamp(12px,2vw,24px)}
+.sb-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sb-top h2{margin:0;font-size:clamp(16px,2.4vw,22px);font-weight:800}
+.sb-top small{display:block;font-family:var(--cond);letter-spacing:.22em;font-weight:700;font-size:10px;color:var(--hs)}
+.sb-done{border:0;border-radius:10px;padding:8px 18px;background:var(--lime);color:#111;font-weight:800;font-size:15px;cursor:pointer}
+.sb-done:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#sbBody{flex:1;min-height:0;display:grid}
+#sbBody .hm-club{min-height:0}
+#sbBody .mc-pitchbox{overflow:hidden}
+#sbBody .mc-pitch{width:min(100%,560px);height:100%;aspect-ratio:auto}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @keyframes pop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
 @media (max-height:420px){.panel dl{display:none}}
@@ -632,9 +655,14 @@ addEventListener("load",()=>{
   <section class="panel">
     <h2>일시정지</h2>
     <button class="btn" id="bResume">계속하기</button>
+    <button class="btn sub" id="bSubs">선수 교체</button>
     <button class="btn sub" id="bRestart1">처음부터</button>
     <button class="btn sub" id="bHome1">홈으로</button>
   </section>
+</div>
+<div class="overlay" id="ovSubs" role="dialog" aria-modal="true" aria-labelledby="sbTitle" hidden>
+  <div class="sb-top"><div><small>SUBSTITUTION</small><h2 id="sbTitle">선수 교체</h2></div><button class="sb-done" id="sbDone" type="button">완료</button></div>
+  <div id="sbBody"></div>
 </div>
 <div class="overlay" id="ovFull" hidden>
   <section class="panel">
@@ -2076,6 +2104,7 @@ function syncHud(){
 }
 function say(text,dur){ const m=$("msg"); m.textContent=text; m.hidden=false; S.msgT=dur; }
 function setMode(m){
+  if (m!=="paused") closeSubs(false);
   S.mode=m;
   $("ovLogin").hidden=m!=="login"; $("ovCountry").hidden=m!=="country"; $("ovLeague").hidden=m!=="league"; $("ovClub").hidden=m!=="club"; $("ovProfile").hidden=m!=="profile"; $("ovNews").hidden=m!=="news"; $("ovHome").hidden=m!=="home"; $("ovTitle").hidden=m!=="title"; $("ovPause").hidden=m!=="paused"; $("ovFull").hidden=m!=="full";
   const inGame=m==="playing"||m==="paused";
@@ -2654,6 +2683,7 @@ function frame(now){
 
 /* ===== 이벤트 ===== */
 addEventListener("keydown",e=>{
+  if (e.code==="Escape" && !$("ovSubs").hidden){ closeSubs(); return; }
   if (e.code==="KeyP"||e.code==="Escape"){ if (S.mode==="playing") setMode("paused"); else if (S.mode==="paused") setMode("playing"); return; }
   if (S.mode!=="playing") return;
   if (e.code==="KeyO"){ togglePose(); return; }
@@ -2730,6 +2760,14 @@ for (const b of document.querySelectorAll("#ovHome [data-soon]")) b.onclick=()=>
 $("bHome1").onclick=$("bHome2").onclick=()=>setMode("home");
 $("bStart").onclick=start; $("bRestart1").onclick=start; $("bRestart2").onclick=()=>{ if ($("bRestart2").dataset.next) setMode("home"); else start(); };
 $("bResume").onclick=()=>setMode("playing");
+// 일시정지 → 선수 교체: 내 클럽의 선발·교체 영역(#hmClub)을 잠깐 이 창으로 옮겨 그대로 씀. 바꾼 선발은 내 클럽에도 저장되고, 완료하면 경기 중 이름표에 바로 반영
+const clubHome={ parent:$("hmClub").parentNode, next:$("hmClub").nextSibling };
+function openSubs(){ if (S.mode!=="paused") return; mcSel=null; const c=$("hmClub"); $("sbBody").append(c); c.hidden=false; openClub();
+  $("ovPause").hidden=true; $("ovSubs").hidden=false; $("sbDone").focus(); }
+function closeSubs(back=true){ if ($("ovSubs").hidden) return; mcSel=null; $("ovSubs").hidden=true; const c=$("hmClub"); clubHome.parent.insertBefore(c,clubHome.next); c.hidden=true;
+  if (S.names) S.names.splice(0,11,...matchNames(clubById(SAVE.club),true));
+  if (back && S.mode==="paused"){ $("ovPause").hidden=false; $("bSubs").focus(); } }
+$("bSubs").onclick=openSubs; $("sbDone").onclick=()=>closeSubs();
 $("bPause").onclick=()=>setMode(S.mode==="playing"?"paused":"playing");
 const togglePose=()=>{ showPose=!showPose; $("bPose").setAttribute("aria-pressed",showPose); };
 $("bPose").onclick=togglePose;
