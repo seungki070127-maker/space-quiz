@@ -2131,11 +2131,14 @@ const LOOK={ grassA:"#678b35", grassB:"#77a345", apron:"#678b35", track:"#27424d
   boards:["#b98ae0","#8f86e6","#6fc3dc","#eef0f7","#e58ac0"], crowd:["#eef1f7","#cdd5e6","#2a2f3d","#46c2c6","#efc64c","#d95c5c","#7f8ba8","#ffffff","#1b2030","#9aa6c4"] };
 /* ===== 관중 ===== 단 하나 = 깊이 CROWD.step, 높이 CROWD.rise. 사람 하나 = 다리(바지색)+몸통·팔(옷색)+머리(피부색).
    같은 행렬을 3개 InstancedMesh 가 공유 → 그리는 횟수 3번. 들썩임은 정점 셰이더에서 위치로 위상을 정해 계산(움직임 줄이기 설정이면 멈춤). */
-const CROWD={ rows:13, step:1.15, rise:0.95, gap:0.8, fill:0.82, near:7.5 };
+const CROWD={ rows:13, step:1.15, rise:0.95, gap:0.8, fill:0.82, wallSide:13, wallEnd:15, base:1.3, wallH:1.0, adH:0.9 };
 const crowdTime={ value:0 };
 const crowdCalm=matchMedia("(prefers-reduced-motion: reduce)").matches;
 function buildCrowd(){
+  // 광고판(터치라인 옆) → 빈 공간(트랙) → 광고 띠를 두른 콘크리트 벽(바리케이드) → 그 바로 뒤 첫 줄부터 계단식 관중석
   const C=CROWD, stepMat=new THREE.MeshLambertMaterial({ color:LOOK.stand }), riserMat=new THREE.MeshLambertMaterial({ color:0x222a3c });
+  const wallMat=new THREE.MeshLambertMaterial({ color:0x8d929c }), capMat=new THREE.MeshLambertMaterial({ color:0xb7bcc5 });
+  const ad=canvasTex(512,16,(g,w)=>{ LOOK.boards.forEach((c,i)=>{ g.fillStyle=c; g.fillRect(i*w/5,0,w/5+1,16); }); },[1,1]);
   const box=(w,h,d,x,y,z)=>{ const g=new THREE.BoxGeometry(w,h,d); g.translate(x,y,z); return g.toNonIndexed(); };
   const merge=(gs)=>{ const pos=[],nor=[]; for (const g of gs){ pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); }
     const m=new THREE.BufferGeometry(); m.setAttribute("position",new THREE.Float32BufferAttribute(pos,3)); m.setAttribute("normal",new THREE.Float32BufferAttribute(nor,3)); return m; };
@@ -2143,19 +2146,28 @@ function buildCrowd(){
   const parts=[ merge([box(0.15,0.82,0.18,-0.09,0.41,0), box(0.15,0.82,0.18,0.09,0.41,0)]),                       // 다리
                 merge([box(0.42,0.6,0.24,0,1.12,0), box(0.1,0.58,0.12,-0.27,1.12,0), box(0.1,0.58,0.12,0.27,1.12,0)]),  // 몸통+팔
                 head.toNonIndexed() ];
-  // 네 면: [길이, 중심, 바깥쪽 방향(단위벡터), 사람을 채울 범위]
-  const sides=[ { len:2*HL+85, ux:1,uz:0, nx:0,nz:-1, d:HW, keep:HL+24 },   // 카메라 쪽(+z) 관중석은 화면을 가리므로 만들지 않음
-                { len:2*HW+42, ux:0,uz:1, nx:-1,nz:0, d:HL, keep:HW+7 },  { len:2*HW+42, ux:0,uz:1, nx:1,nz:0, d:HL, keep:HW+7 } ];
-  const spots=[];
+  // 면마다: 벽까지 거리 d, 바깥 방향 (nx,nz), 길이 방향 (ux,uz), 관중석 반길이 keep (모서리에서 서로 겹치지 않게)
+  const D=C.rows*C.step, sideKeep=HL+C.wallEnd+D, endKeep=HW+C.wallSide;
+  const sides=[ { ux:1,uz:0, nx:0,nz:-1, d:HW+C.wallSide, keep:sideKeep },   // 카메라 쪽(+z) 관중석은 화면을 가리므로 만들지 않음
+                { ux:0,uz:1, nx:-1,nz:0, d:HL+C.wallEnd, keep:endKeep }, { ux:0,uz:1, nx:1,nz:0, d:HL+C.wallEnd, keep:endKeep } ];
+  const spots=[], wallTop=C.base+C.rise+C.wallH;
   for (const sd of sides){
+    const L=2*sd.keep, along=(len,dep)=>sd.ux?[len,dep]:[dep,len];
+    // 벽: 경기장 쪽 면 위쪽에 광고 띠
+    const [ww,wd]=along(L,0.35), wall=new THREE.Mesh(new THREE.BoxGeometry(ww,wallTop,wd),wallMat);
+    wall.position.set(sd.nx*sd.d,wallTop/2,sd.nz*sd.d); scene.add(wall);
+    const [cw,cd]=along(L,0.5), cap=new THREE.Mesh(new THREE.BoxGeometry(cw,0.12,cd),capMat); cap.position.set(sd.nx*sd.d,wallTop+0.06,sd.nz*sd.d); scene.add(cap);
+    const t=ad.clone(); t.needsUpdate=true; t.repeat.set(L/50,1);
+    const band=new THREE.Mesh(new THREE.PlaneGeometry(L,C.adH),new THREE.MeshBasicMaterial({ map:t }));
+    band.rotation.y=Math.atan2(-sd.nx,-sd.nz); band.position.set(sd.nx*(sd.d-0.18),wallTop-C.adH/2-0.15,sd.nz*(sd.d-0.18)); scene.add(band);
     for (let r=0;r<C.rows;r++){
-      const off=sd.d+C.near+(r+0.5)*C.step, top=(r+1)*C.rise;       // 단 윗면 높이
-      const tread=new THREE.Mesh(new THREE.BoxGeometry(sd.ux?sd.len:C.step, top, sd.ux?C.step:sd.len), r%2?stepMat:riserMat);
+      const off=sd.d+0.18+(r+0.5)*C.step, top=C.base+(r+1)*C.rise;       // 단 윗면 높이(첫 줄은 벽보다 wallH 낮음)
+      const [tw,td]=along(L,C.step), tread=new THREE.Mesh(new THREE.BoxGeometry(tw,top,td), r%2?stepMat:riserMat);
       tread.position.set(sd.nx*off, top/2, sd.nz*off); tread.receiveShadow=true; scene.add(tread);
-      const n=Math.floor(2*sd.keep/C.gap);
+      const n=Math.floor(L/C.gap);
       for (let i=0;i<n;i++){ if (Math.random()>C.fill) continue;
-        const t=-sd.keep+(i+0.5)*C.gap+(Math.random()-0.5)*0.25, o=off+(Math.random()-0.5)*0.3;
-        spots.push([sd.ux*t+sd.nx*o, top, sd.uz*t+sd.nz*o, Math.atan2(-sd.nx,-sd.nz)+(Math.random()-0.5)*0.5]); }
+        const tt=-sd.keep+(i+0.5)*C.gap+(Math.random()-0.5)*0.25, o=off+(Math.random()-0.5)*0.3;
+        spots.push([sd.ux*tt+sd.nx*o, top, sd.uz*tt+sd.nz*o, Math.atan2(-sd.nx,-sd.nz)+(Math.random()-0.5)*0.5]); }
     }
   }
   const shirts=LOOK.crowd, skins=["#f1c7a5","#d9a47f","#b57a55","#8a5638","#5e3a26"], pants=["#1b2030","#2f3a52","#3b3b3b","#4a5a78","#d9d6cc"];
