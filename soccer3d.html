@@ -2146,27 +2146,28 @@ function buildCrowd(){
   const parts=[ merge([box(0.15,0.82,0.18,-0.09,0.41,0), box(0.15,0.82,0.18,0.09,0.41,0)]),                       // 다리
                 merge([box(0.42,0.6,0.24,0,1.12,0), box(0.1,0.58,0.12,-0.27,1.12,0), box(0.1,0.58,0.12,0.27,1.12,0)]),  // 몸통+팔
                 head.toNonIndexed() ];
-  // 면마다: 벽까지 거리 d, 바깥 방향 (nx,nz), 길이 방향 (ux,uz), 관중석 반길이 keep (모서리에서 서로 겹치지 않게)
+  // 면마다: 벽까지 거리 d, 바깥 방향 (nx,nz), 길이 방향 (ux,uz), 관중석 범위 [a,b] (모서리에서 서로 겹치지 않게)
+  // 골대 뒤 관중석은 카메라 쪽으로는 터치라인(z=HW)까지만 — 카메라 쪽 모서리는 광고판과 빈 공간만 보임
   const D=C.rows*C.step, sideKeep=HL+C.wallEnd+D, endKeep=HW+C.wallSide;
-  const sides=[ { ux:1,uz:0, nx:0,nz:-1, d:HW+C.wallSide, keep:sideKeep },   // 카메라 쪽(+z) 관중석은 화면을 가리므로 만들지 않음
-                { ux:0,uz:1, nx:-1,nz:0, d:HL+C.wallEnd, keep:endKeep }, { ux:0,uz:1, nx:1,nz:0, d:HL+C.wallEnd, keep:endKeep } ];
+  const sides=[ { ux:1,uz:0, nx:0,nz:-1, d:HW+C.wallSide, a:-sideKeep, b:sideKeep },   // 카메라 쪽(+z) 관중석은 화면을 가리므로 만들지 않음
+                { ux:0,uz:1, nx:-1,nz:0, d:HL+C.wallEnd, a:-endKeep, b:HW }, { ux:0,uz:1, nx:1,nz:0, d:HL+C.wallEnd, a:-endKeep, b:HW } ];
   const spots=[], wallTop=C.base+C.rise+C.wallH;
   for (const sd of sides){
-    const L=2*sd.keep, along=(len,dep)=>sd.ux?[len,dep]:[dep,len];
+    const L=sd.b-sd.a, mid=(sd.a+sd.b)/2, at=(o)=>[sd.nx*o+sd.ux*mid, sd.nz*o+sd.uz*mid], along=(len,dep)=>sd.ux?[len,dep]:[dep,len];
     // 벽: 경기장 쪽 면 위쪽에 광고 띠
     const [ww,wd]=along(L,0.35), wall=new THREE.Mesh(new THREE.BoxGeometry(ww,wallTop,wd),wallMat);
-    wall.position.set(sd.nx*sd.d,wallTop/2,sd.nz*sd.d); scene.add(wall);
-    const [cw,cd]=along(L,0.5), cap=new THREE.Mesh(new THREE.BoxGeometry(cw,0.12,cd),capMat); cap.position.set(sd.nx*sd.d,wallTop+0.06,sd.nz*sd.d); scene.add(cap);
+    { const [px,pz]=at(sd.d); wall.position.set(px,wallTop/2,pz); } scene.add(wall);
+    const [cw,cd]=along(L,0.5), cap=new THREE.Mesh(new THREE.BoxGeometry(cw,0.12,cd),capMat); { const [px,pz]=at(sd.d); cap.position.set(px,wallTop+0.06,pz); } scene.add(cap);
     const t=ad.clone(); t.needsUpdate=true; t.repeat.set(L/50,1);
     const band=new THREE.Mesh(new THREE.PlaneGeometry(L,C.adH),new THREE.MeshBasicMaterial({ map:t }));
-    band.rotation.y=Math.atan2(-sd.nx,-sd.nz); band.position.set(sd.nx*(sd.d-0.18),wallTop-C.adH/2-0.15,sd.nz*(sd.d-0.18)); scene.add(band);
+    band.rotation.y=Math.atan2(-sd.nx,-sd.nz); { const [px,pz]=at(sd.d-0.18); band.position.set(px,wallTop-C.adH/2-0.15,pz); } scene.add(band);
     for (let r=0;r<C.rows;r++){
       const off=sd.d+0.18+(r+0.5)*C.step, top=C.base+(r+1)*C.rise;       // 단 윗면 높이(첫 줄은 벽보다 wallH 낮음)
       const [tw,td]=along(L,C.step), tread=new THREE.Mesh(new THREE.BoxGeometry(tw,top,td), r%2?stepMat:riserMat);
-      tread.position.set(sd.nx*off, top/2, sd.nz*off); tread.receiveShadow=true; scene.add(tread);
+      { const [px,pz]=at(off); tread.position.set(px,top/2,pz); } tread.receiveShadow=true; scene.add(tread);
       const n=Math.floor(L/C.gap);
       for (let i=0;i<n;i++){ if (Math.random()>C.fill) continue;
-        const tt=-sd.keep+(i+0.5)*C.gap+(Math.random()-0.5)*0.25, o=off+(Math.random()-0.5)*0.3;
+        const tt=sd.a+(i+0.5)*C.gap+(Math.random()-0.5)*0.25, o=off+(Math.random()-0.5)*0.3;
         spots.push([sd.ux*tt+sd.nx*o, top, sd.uz*tt+sd.nz*o, Math.atan2(-sd.nx,-sd.nz)+(Math.random()-0.5)*0.5]); }
     }
   }
@@ -2226,7 +2227,7 @@ function buildWorld(){
   const boards=canvasTex(512,16,(g,w,h)=>{ LOOK.boards.forEach((c,i)=>{ g.fillStyle=c; g.fillRect(i*w/5,0,w/5+1,h); }); },[1,1]);
   const board=(w,x,z,ry)=>{ const t=boards.clone(); t.needsUpdate=true; t.repeat.set(w/50,1); const m=new THREE.Mesh(new THREE.PlaneGeometry(w,1.2),new THREE.MeshBasicMaterial({ map:t }));
     m.rotation.y=ry; m.position.set(x,0.6,z); scene.add(m); };
-  board(2*HL+19,0,-HW-5.5,0); board(2*HL+19,0,HW+5.5,Math.PI); board(2*HW+11,-HL-8,0,Math.PI/2); board(2*HW+11,HL+8,0,-Math.PI/2);
+  board(2*HL+19,0,-HW-5.5,0); board(2*HL+19,0,HW+5.5,0);   /* 카메라 쪽 광고판은 카메라를 보게 */ board(2*HW+11,-HL-8,0,Math.PI/2); board(2*HW+11,HL+8,0,-Math.PI/2);
   return sun;
 }
 const sun=buildWorld();
