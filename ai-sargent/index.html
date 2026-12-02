@@ -331,6 +331,8 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px s
 .f-field input[aria-invalid="true"] { border-color: var(--danger); }
 .f-err { color: var(--danger); font-size: 13px; font-weight: 700; }
 .btn.full { width: 100%; }
+.auth-legal { font-size: 13px; color: var(--muted); }
+.auth-legal a { color: var(--accent-soft); }
 .auth-note { font-size: 14px; color: var(--accent-soft); font-weight: 700; }
 .account-email { font-size: 18px; font-weight: 800; word-break: break-all; }
 .btn:disabled { opacity: .6; cursor: progress; transform: none; }
@@ -351,6 +353,8 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px s
 .lang button:focus-visible { outline: 2px solid rgba(150, 220, 255, .9); outline-offset: 1px; }
 @media (prefers-reduced-motion: reduce) { .lang-thumb, .lang button { transition: none; } }
 
+footer a { color: var(--fg); font-weight: 700; }
+footer .oss { flex-basis: 100%; font-size: 12px; line-height: 1.6; }
 footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding-block: 28px 40px; font-size: 14px; color: var(--muted); border-top: 1px solid var(--line); }
 
 @media (prefers-reduced-motion: reduce) {
@@ -506,7 +510,8 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
       "착지는 이륙보다 뒤여야 하고, 체공 시간은 1.5초보다 짧아야 해요": "Landing must come after takeoff, and air time must be under 1.5 seconds",
       "발이 떠나는 순간을 찾지 못했어요. 뛰기 전 서 있는 모습부터 찍어 주세요": "Couldn't find takeoff. Start filming while you're still standing before the jump",
       "RTMPose·RTMDet 모델: OpenMMLab mmpose (Apache-2.0)": "RTMPose and RTMDet models: OpenMMLab mmpose (Apache-2.0)",
-      "초": "s",
+      "초": "s", "개인정보 처리방침": "Privacy policy",
+      "가입하면": "By signing up, your email address is kept under our", "에 따라 이메일 주소가 보관돼요. 만 14세 미만은 가입할 수 없어요.": ". You must be 14 or older to sign up.",
       "영상 프레임 이동": "Step through frames", "한 프레임 뒤로": "Back one frame", "한 프레임 앞으로": "Forward one frame", "예: 0.600": "e.g. 0.600"
     };
     // 숫자가 섞인 문구
@@ -1013,6 +1018,7 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
         <p class="f-err" id="signup-pw2-err" hidden></p>
       </div>
       <button type="submit" class="btn primary full">회원가입</button>
+      <p class="auth-legal">가입하면 <a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a>에 따라 이메일 주소가 보관돼요. 만 14세 미만은 가입할 수 없어요.</p>
       <p class="auth-note" id="signup-note" role="status"></p>
     </form>
 
@@ -1202,7 +1208,8 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
 <footer>
   <div class="wrap">
     <span>© 2026 AI EXERCISE · 만든 사람 박승기</span>
-    <span>RTMPose·RTMDet 모델: OpenMMLab mmpose (Apache-2.0)</span>
+    <a href="privacy.html">개인정보 처리방침</a>
+    <p class="oss">오픈소스: MediaPipe (Apache-2.0) · RTMPose·RTMDet / OpenMMLab mmpose (Apache-2.0) · ONNX Runtime Web (MIT) · mp4box.js (BSD-3-Clause) · Black Han Sans, Noto Sans KR (SIL OFL 1.1)</p>
   </div>
 </footer>
 
