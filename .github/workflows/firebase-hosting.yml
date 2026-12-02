@@ -1,0 +1,24 @@
+# AI EXERCISE(ai-sargent 폴더)를 Firebase Hosting(ai-exercise-738cc)에 배포합니다.
+# 사이트는 Firebase 주소(https://ai-exercise-738cc.web.app)에서 열리고, GitHub은 배포 명령만 대신 실행해요.
+# ai-sargent 폴더가 바뀌어 이 브랜치에 올라오면 자동으로 배포돼요.
+# 필요한 것: 저장소 Secrets에 FIREBASE_SERVICE_ACCOUNT (Firebase 서비스 계정 JSON)
+name: Deploy AI EXERCISE to Firebase
+
+on:
+  push:
+    branches: [claude/beautiful-feynman-cpp9s7]
+    paths: ['ai-sargent/**', '.github/workflows/firebase-hosting.yml']
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ai-exercise-738cc
+          channelId: live
+          entryPoint: ai-sargent
