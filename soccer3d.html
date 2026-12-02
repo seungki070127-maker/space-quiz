@@ -378,7 +378,10 @@ button.mc-row.sel{background:rgba(255,216,74,.14);box-shadow:inset 3px 0 0 #ffd8
 .sb-top h2{margin:0;font-size:clamp(16px,2.4vw,22px);font-weight:800}
 .sb-top small{display:block;font-family:var(--cond);letter-spacing:.22em;font-weight:700;font-size:10px;color:var(--hs)}
 .sb-done{border:0;border-radius:10px;padding:8px 18px;background:var(--lime);color:#111;font-weight:800;font-size:15px;cursor:pointer}
-.sb-done:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.sb-done:focus-visible,.sb-quit:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.sb-btns{display:flex;gap:8px;align-items:center}
+.sb-quit{border:2px solid #e5484d;border-radius:10px;padding:6px 14px;background:transparent;color:#ff8a8d;font-weight:800;font-size:15px;cursor:pointer}
+.sb-quit.armed{background:#e5484d;color:#fff}
 #sbBody{flex:1;min-height:0;display:grid}
 #sbBody .hm-club{min-height:0}
 #sbBody .mc-pitchbox{overflow:hidden}
@@ -661,7 +664,7 @@ addEventListener("load",()=>{
   </section>
 </div>
 <div class="overlay" id="ovSubs" role="dialog" aria-modal="true" aria-labelledby="sbTitle" hidden>
-  <div class="sb-top"><div><small>SUBSTITUTION</small><h2 id="sbTitle">선수 교체</h2></div><button class="sb-done" id="sbDone" type="button">완료</button></div>
+  <div class="sb-top"><div><small>SUBSTITUTION</small><h2 id="sbTitle">선수 교체</h2></div><div class="sb-btns"><button class="sb-quit" id="sbQuit" type="button">경기 포기</button><button class="sb-done" id="sbDone" type="button">완료</button></div></div>
   <div id="sbBody"></div>
 </div>
 <div class="overlay" id="ovFull" hidden>
@@ -756,7 +759,7 @@ const MENU=new Set(["login","country","league","club","profile","news","home","t
 const ball = {};
 let players = [];
 function resetState(){
-  Object.assign(S, { t:0, time:0, score:[0,0], half:1, freeze:0, dead:false, poss:-1, side:0, recv:[null,null],
+  Object.assign(S, { t:0, time:0, score:[0,0], forfeit:false, half:1, freeze:0, dead:false, poss:-1, side:0, recv:[null,null],
     ctrl:null, charge:null, press:false, scorer:-1, pending:null, msgT:0, fk:null, offside:null, offLine:null, restart:null });
   players = [];
   for (let team=0; team<2; team++) FORM.forEach(([hx,hz,role],i) => players.push({
@@ -1268,7 +1271,7 @@ function finish(){
   const [a,b]=S.score;
   $("resScore").textContent=`${a} - ${b}`;
   $("resTitle").textContent=a>b?"🏆 승리!":a<b?"패배":"무승부";
-  $("resMsg").textContent=a>b?"멋진 경기였어요!":a<b?"다음엔 이길 수 있어요.":"팽팽한 승부였어요.";
+  $("resMsg").textContent=S.forfeit?"경기를 포기했어요 (몰수패).":a>b?"멋진 경기였어요!":a<b?"다음엔 이길 수 있어요.":"팽팽한 승부였어요.";
   recordMatch(a,b);
   const res=seasonRecord(a,b), nb=$("bRestart2");
   if (res){
@@ -2768,6 +2771,13 @@ function closeSubs(back=true){ if ($("ovSubs").hidden) return; mcSel=null; $("ov
   if (S.names) S.names.splice(0,11,...matchNames(clubById(SAVE.club),true));
   if (back && S.mode==="paused"){ $("ovPause").hidden=false; $("bSubs").focus(); } }
 $("bSubs").onclick=openSubs; $("sbDone").onclick=()=>closeSubs();
+// 경기 포기: 실수 방지로 두 번 눌러야 함(3초 안). 이기거나 비기고 있으면 0-3 패배, 지고 있으면 지금 점수에서 3실점 더함
+let quitT=0;
+$("sbQuit").onclick=()=>{ const q=$("sbQuit");
+  if (!q.classList.contains("armed")){ q.classList.add("armed"); q.textContent="한 번 더 누르면 포기"; clearTimeout(quitT);
+    quitT=setTimeout(()=>{ q.classList.remove("armed"); q.textContent="경기 포기"; },3000); return; }
+  clearTimeout(quitT); q.classList.remove("armed"); q.textContent="경기 포기";
+  const [a,b]=S.score; S.score=a<b?[a,b+3]:[0,3]; S.forfeit=true; S.dead=true; S.pending=null; syncHud(); finish(); };
 $("bPause").onclick=()=>setMode(S.mode==="playing"?"paused":"playing");
 const togglePose=()=>{ showPose=!showPose; $("bPose").setAttribute("aria-pressed",showPose); };
 $("bPose").onclick=togglePose;
