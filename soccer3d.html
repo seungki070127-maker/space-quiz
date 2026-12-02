@@ -2129,6 +2129,47 @@ const canvasTex=(w,h,draw,repeat)=>{ const c=document.createElement("canvas"); c
 /* ----- 경기장 ----- */
 const LOOK={ grassA:"#678b35", grassB:"#77a345", apron:"#678b35", track:"#27424d", stand:"#161c2b",
   boards:["#b98ae0","#8f86e6","#6fc3dc","#eef0f7","#e58ac0"], crowd:["#eef1f7","#cdd5e6","#2a2f3d","#46c2c6","#efc64c","#d95c5c","#7f8ba8","#ffffff","#1b2030","#9aa6c4"] };
+/* ===== 관중 ===== 단 하나 = 깊이 CROWD.step, 높이 CROWD.rise. 사람 하나 = 다리(바지색)+몸통·팔(옷색)+머리(피부색).
+   같은 행렬을 3개 InstancedMesh 가 공유 → 그리는 횟수 3번. 들썩임은 정점 셰이더에서 위치로 위상을 정해 계산(움직임 줄이기 설정이면 멈춤). */
+const CROWD={ rows:13, step:1.15, rise:0.95, gap:0.8, fill:0.82, near:7.5 };
+const crowdTime={ value:0 };
+const crowdCalm=matchMedia("(prefers-reduced-motion: reduce)").matches;
+function buildCrowd(){
+  const C=CROWD, stepMat=new THREE.MeshLambertMaterial({ color:LOOK.stand }), riserMat=new THREE.MeshLambertMaterial({ color:0x222a3c });
+  const box=(w,h,d,x,y,z)=>{ const g=new THREE.BoxGeometry(w,h,d); g.translate(x,y,z); return g.toNonIndexed(); };
+  const merge=(gs)=>{ const pos=[],nor=[]; for (const g of gs){ pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); }
+    const m=new THREE.BufferGeometry(); m.setAttribute("position",new THREE.Float32BufferAttribute(pos,3)); m.setAttribute("normal",new THREE.Float32BufferAttribute(nor,3)); return m; };
+  const head=new THREE.SphereGeometry(0.13,7,5); head.translate(0,1.58,0);
+  const parts=[ merge([box(0.15,0.82,0.18,-0.09,0.41,0), box(0.15,0.82,0.18,0.09,0.41,0)]),                       // 다리
+                merge([box(0.42,0.6,0.24,0,1.12,0), box(0.1,0.58,0.12,-0.27,1.12,0), box(0.1,0.58,0.12,0.27,1.12,0)]),  // 몸통+팔
+                head.toNonIndexed() ];
+  // 네 면: [길이, 중심, 바깥쪽 방향(단위벡터), 사람을 채울 범위]
+  const sides=[ { len:2*HL+85, ux:1,uz:0, nx:0,nz:-1, d:HW, keep:HL+24 },   // 카메라 쪽(+z) 관중석은 화면을 가리므로 만들지 않음
+                { len:2*HW+42, ux:0,uz:1, nx:-1,nz:0, d:HL, keep:HW+7 },  { len:2*HW+42, ux:0,uz:1, nx:1,nz:0, d:HL, keep:HW+7 } ];
+  const spots=[];
+  for (const sd of sides){
+    for (let r=0;r<C.rows;r++){
+      const off=sd.d+C.near+(r+0.5)*C.step, top=(r+1)*C.rise;       // 단 윗면 높이
+      const tread=new THREE.Mesh(new THREE.BoxGeometry(sd.ux?sd.len:C.step, top, sd.ux?C.step:sd.len), r%2?stepMat:riserMat);
+      tread.position.set(sd.nx*off, top/2, sd.nz*off); tread.receiveShadow=true; scene.add(tread);
+      const n=Math.floor(2*sd.keep/C.gap);
+      for (let i=0;i<n;i++){ if (Math.random()>C.fill) continue;
+        const t=-sd.keep+(i+0.5)*C.gap+(Math.random()-0.5)*0.25, o=off+(Math.random()-0.5)*0.3;
+        spots.push([sd.ux*t+sd.nx*o, top, sd.uz*t+sd.nz*o, Math.atan2(-sd.nx,-sd.nz)+(Math.random()-0.5)*0.5]); }
+    }
+  }
+  const shirts=LOOK.crowd, skins=["#f1c7a5","#d9a47f","#b57a55","#8a5638","#5e3a26"], pants=["#1b2030","#2f3a52","#3b3b3b","#4a5a78","#d9d6cc"];
+  const tick=(sh)=>{ sh.uniforms.uT=crowdTime; sh.vertexShader="uniform float uT;\n"+sh.vertexShader.replace("#include <begin_vertex>",
+    "#include <begin_vertex>\n float ph=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453);\n transformed.y+=0.12*max(0.0,sin(uT*(5.0+3.0*ph)+ph*40.0))*step(0.55,ph);"); };
+  const M=new THREE.Matrix4(), Q=new THREE.Quaternion(), V=new THREE.Vector3(), Y=new THREE.Vector3(0,1,0), col=new THREE.Color();
+  parts.forEach((g,k)=>{ const mat=new THREE.MeshLambertMaterial(); if (!crowdCalm) mat.onBeforeCompile=tick;
+    const im=new THREE.InstancedMesh(g,mat,spots.length), pal=[pants,shirts,skins][k];
+    spots.forEach((s,i)=>{ const sc=0.92+((i*7919)%17)/100; M.compose(V.set(s[0],s[1],s[2]),Q.setFromAxisAngle(Y,s[3]),new THREE.Vector3(sc,sc,sc)); im.setMatrixAt(i,M);
+      im.setColorAt(i,col.set(pal[Math.floor(Math.random()*pal.length)])); });
+    im.frustumCulled=false; scene.add(im); });
+  return spots.length;
+}
+
 function buildWorld(){
   scene.add(new THREE.HemisphereLight(0xffffff,0x6f9a63,1.5));
   const sun=new THREE.DirectionalLight(0xfff4e0,2.1); sun.castShadow=true;
@@ -2168,13 +2209,8 @@ function buildWorld(){
     const top=new THREE.Mesh(new THREE.PlaneGeometry(2.2,GW*2),net(2.2,GW*2)); top.rotation.x=-Math.PI/2; top.position.set((x0+x1)/2,GH,0); scene.add(top);
     for (const zs of [-1,1]){ const side=new THREE.Mesh(new THREE.PlaneGeometry(2.2,GH),net(2.2,GH)); side.position.set((x0+x1)/2,GH/2,zs*GW); scene.add(side); }
   }
-  // 관중석(경사면에 관중 무늬)과 광고판
-  const crowd=canvasTex(512,256,(g,w,h)=>{ g.fillStyle=LOOK.stand; g.fillRect(0,0,w,h);
-    for (let y=0;y<16;y++) for (let x=0;x<64;x++){ if (Math.random()<0.1) continue; g.fillStyle=LOOK.crowd[Math.floor(Math.random()*LOOK.crowd.length)]; g.fillRect(x*8+1,y*16+3,6,9);
-      g.fillStyle="#c99b78"; g.fillRect(x*8+2,y*16,4,4); } },[1,1]);
-  const stand=(w,x,z,ry)=>{ const t=crowd.clone(); t.needsUpdate=true; t.repeat.set(w/40,1); const m=new THREE.Mesh(new THREE.PlaneGeometry(w,22),new THREE.MeshLambertMaterial({ map:t }));
-    m.rotation.order="YXZ"; m.rotation.y=ry; m.rotation.x=-0.72; m.position.set(x,8.5,z); scene.add(m); };
-  stand(2*HL+85,0,-HW-16,0); stand(2*HL+85,0,HW+16,Math.PI); stand(2*HW+42,-HL-17.5,0,Math.PI/2); stand(2*HW+42,HL+17.5,0,-Math.PI/2);
+  // 관중석: 계단(단)마다 서 있는 3D 관중 — 몸통·머리·다리 3개 InstancedMesh, 위치마다 색과 들썩임이 다름
+  buildCrowd();
   const boards=canvasTex(512,16,(g,w,h)=>{ LOOK.boards.forEach((c,i)=>{ g.fillStyle=c; g.fillRect(i*w/5,0,w/5+1,h); }); },[1,1]);
   const board=(w,x,z,ry)=>{ const t=boards.clone(); t.needsUpdate=true; t.repeat.set(w/50,1); const m=new THREE.Mesh(new THREE.PlaneGeometry(w,1.2),new THREE.MeshBasicMaterial({ map:t }));
     m.rotation.y=ry; m.position.set(x,0.6,z); scene.add(m); };
@@ -2589,6 +2625,7 @@ function render(){
   }
   const lp=!MENU.has(S.mode) && !S.dead ? landingPoint() : null; landMark.visible=!!lp;
   if (lp){ landMark.position.set(lp[0],0.04,lp[1]); landMark.scale.setScalar(CONFIG.landMark.size*CONFIG.size.player); }
+  crowdTime.value=performance.now()/1000;
   renderer.render(scene,camera);
   drawOverlay();
 }
