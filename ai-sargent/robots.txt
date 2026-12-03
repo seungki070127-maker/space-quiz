@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://ai-exercise-738cc.web.app/sitemap.xml
