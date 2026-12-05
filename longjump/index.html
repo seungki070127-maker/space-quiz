@@ -207,28 +207,46 @@ async function findJoints(src, box) {
 
 // 매 프레임 사람 찾기를 다시 돌려, 앞 프레임 영역과 가장 많이 겹치는 상자를 골라요.
 // (거울에 비친 모습이나 옆 사람까지 한 영역으로 묶이지 않게 하려고)
-let track = null;
+let track = null, stale = 0, refArea = 0;   // refArea: 처음 잡은 사람의 영역 넓이
+const STALE_MAX = 2;   // 사람을 못 찾았을 때 앞 영역을 이어 쓰는 최대 프레임 수
 const iou = (a, b) => {
   const ix = Math.max(0, Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1)), iy = Math.max(0, Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1));
   const u = (a.x2 - a.x1) * (a.y2 - a.y1) + (b.x2 - b.x1) * (b.y2 - b.y1) - ix * iy;
   return u > 0 ? (ix * iy) / u : 0;
 };
+const area = (q) => (q.x2 - q.x1) * (q.y2 - q.y1);
 async function poseFrame(src, w, h) {
   const boxes = await findPeople(src, w, h);
+  if (!refArea && boxes.length) refArea = Math.max(...boxes.map(area));   // 처음: 가장 크게 보이는 사람의 넓이
+  // 처음 사람 넓이의 40%보다 작은 사람(뒤쪽 사람, 거울에 비친 모습)은 후보에서 빼요
+  const cands = boxes.filter((b) => area(b) >= 0.4 * refArea);
   let box;
-  if (!boxes.length) box = track;
-  else if (!track) box = boxes.reduce((a, b) => ((b.x2 - b.x1) * (b.y2 - b.y1) > (a.x2 - a.x1) * (a.y2 - a.y1) ? b : a));   // 처음: 가장 크게 보이는 사람
-  else { box = boxes.reduce((a, b) => (iou(b, track) * b.s > iou(a, track) * a.s ? b : a)); if (iou(box, track) < 0.1) box = track; }
+  if (!cands.length) { if (++stale > STALE_MAX) track = null; box = track; }   // 잠깐 놓치면 앞 영역을 2프레임까지만 이어 씀
+  else {
+    stale = 0;
+    if (!track) box = cands.reduce((a, b) => (area(b) > area(a) ? b : a));
+    else {
+      // 앞 영역과 가장 많이 겹치는 사람. 하나도 안 겹치면 가운데가 가장 가까운 사람
+      box = cands.reduce((a, b) => (iou(b, track) * b.s > iou(a, track) * a.s ? b : a));
+      if (iou(box, track) === 0) {
+        const c = (q) => [(q.x1 + q.x2) / 2, (q.y1 + q.y2) / 2], t = c(track);
+        box = cands.reduce((a, b) => (Math.hypot(c(b)[0] - t[0], c(b)[1] - t[1]) < Math.hypot(c(a)[0] - t[0], c(a)[1] - t[1]) ? b : a));
+      }
+    }
+  }
   if (!box) return null;
   track = box;
-  return findJoints(src, box);
+  const kp = await findJoints(src, box);
+  for (const p of kp) if (p[0] < 0 || p[1] < 0 || p[0] > w || p[1] > h) p[2] = 0;   // 화면 밖 관절은 쓰지 않음
+  return kp;
 }
 
 // ---------- 영상 읽기 ----------
 // 1) MP4/MOV: mp4box.js로 풀고 WebCodecs로 프레임을 하나씩 → 영상에 저장된 프레임 시각을 그대로 씀
 // 2) 안 되면(webm 등): 영상 재생기를 프레임 간격으로 넘기며 읽음 (선택한 fps 사용)
 const work = document.createElement("canvas"), wctx = work.getContext("2d", { willReadFrequently: true });
-let cancelled = false;
+let runId = 0;                       // 새 영상이나 × 를 누르면 늘어나서 앞 실행을 멈춰요
+class Cancelled extends Error {}
 
 function demux(buf) {
   return new Promise((resolve, reject) => {
@@ -268,48 +286,78 @@ async function readWithDecoder(file, onFrame) {
   work.width = W; work.height = H;
   const out = []; let err = null, t0 = null, i = 0;
   const dec = new VideoDecoder({ output: (f) => out.push(f), error: (e) => { err = e; } });
-  dec.configure(cfg);
-  const drain = async () => {
-    while (out.length) {
-      const f = out.shift();
-      if (cancelled) { f.close(); continue; }
-      wctx.setTransform(1, 0, 0, 1, 0, 0);
-      if (rot) { wctx.translate(W / 2, H / 2); wctx.rotate(rot * Math.PI / 180); wctx.drawImage(f, -f.displayWidth / 2, -f.displayHeight / 2); }
-      else wctx.drawImage(f, 0, 0, W, H);
-      wctx.setTransform(1, 0, 0, 1, 0, 0);
-      if (t0 === null) t0 = f.timestamp;
-      const t = (f.timestamp - t0) / 1e6;
-      f.close();
-      await onFrame(work, W, H, t, i++, samples.length);
+  try {
+    dec.configure(cfg);
+    const drain = async () => {
+      while (out.length) {
+        const f = out.shift(); let ts = 0;
+        if (!alive()) { f.close(); continue; }
+        try {
+          wctx.setTransform(1, 0, 0, 1, 0, 0);
+          if (rot) { wctx.translate(W / 2, H / 2); wctx.rotate(rot * Math.PI / 180); wctx.drawImage(f, -f.displayWidth / 2, -f.displayHeight / 2); }
+          else wctx.drawImage(f, 0, 0, W, H);
+          wctx.setTransform(1, 0, 0, 1, 0, 0);
+          if (t0 === null) t0 = f.timestamp;
+          ts = f.timestamp;
+        } finally { f.close(); }
+        await onFrame(work, W, H, (ts - t0) / 1e6, i++, samples.length);
+      }
+    };
+    for (const s of samples) {
+      if (!alive() || err) break;
+      dec.decode(new EncodedVideoChunk({ type: s.is_sync ? "key" : "delta", timestamp: (1e6 * s.cts) / s.timescale, duration: (1e6 * s.duration) / s.timescale, data: s.data }));
+      await drain();
+      while (dec.decodeQueueSize > 4 && !err && alive()) { await new Promise((r) => setTimeout(r, 0)); await drain(); }
     }
-  };
-  for (const s of samples) {
-    if (cancelled || err) break;
-    dec.decode(new EncodedVideoChunk({ type: s.is_sync ? "key" : "delta", timestamp: (1e6 * s.cts) / s.timescale, duration: (1e6 * s.duration) / s.timescale, data: s.data }));
+    if (alive() && !err) await dec.flush().catch((e) => { err = e; });
     await drain();
-    while (dec.decodeQueueSize > 4 && !err) { await new Promise((r) => setTimeout(r, 0)); await drain(); }
+  } finally {
+    for (const f of out) f.close();
+    out.length = 0;
+    if (dec.state !== "closed") dec.close();
   }
-  if (!cancelled && !err) await dec.flush().catch((e) => { err = e; });
-  await drain();
-  dec.close();
+  if (!alive()) throw new Cancelled();
   if (err) throw err;
   return "파일 직접 풀기";
 }
 
-const seekVideo = (v, t) => new Promise((resolve) => {
-  if (Math.abs(v.currentTime - t) < 1e-6) return resolve();
-  v.addEventListener("seeked", () => resolve(), { once: true }); v.currentTime = t;
-});
+// 영상 재생기 시각 옮기기: 열 수 없는 영상이면 바로, 응답이 없으면 5초 뒤 실패로 끝내요
+function seekVideo(v, t, ms = 5000) {
+  return new Promise((resolve, reject) => {
+    if (v.error || !v.getAttribute("src")) return reject(new Error("이 영상 형식을 열 수 없어요"));
+    if (v.readyState >= 1 && Math.abs(v.currentTime - t) < 1e-6) return resolve();
+    const done = (ok) => () => { clearTimeout(timer); v.removeEventListener("seeked", onOk); v.removeEventListener("error", onErr); ok ? resolve() : reject(new Error("이 영상 형식을 열 수 없어요")); };
+    const onOk = done(true), onErr = done(false), timer = setTimeout(() => { v.removeEventListener("seeked", onOk); v.removeEventListener("error", onErr); reject(new Error("영상 시각을 옮기지 못했어요")); }, ms);
+    v.addEventListener("seeked", onOk, { once: true }); v.addEventListener("error", onErr, { once: true });
+    v.currentTime = t;
+  });
+}
+function videoReady(v, ms = 10000) {
+  return new Promise((resolve, reject) => {
+    if (v.error) return reject(new Error("이 영상 형식을 열 수 없어요"));
+    if (v.readyState >= 1) return resolve();
+    const timer = setTimeout(() => reject(new Error("영상을 열지 못했어요")), ms);
+    v.addEventListener("loadedmetadata", () => { clearTimeout(timer); resolve(); }, { once: true });
+    v.addEventListener("error", () => { clearTimeout(timer); reject(new Error("이 영상 형식을 열 수 없어요")); }, { once: true });
+  });
+}
 async function readWithVideo(file, onFrame) {
   const v = ui.video;
-  if (v.readyState < 1) await new Promise((r, j) => { v.addEventListener("loadedmetadata", r, { once: true }); v.addEventListener("error", () => j(new Error("이 영상 형식을 열 수 없어요")), { once: true }); });
-  const fps = parseInt(ui.fps.value, 10) || 30, W = v.videoWidth, H = v.videoHeight, total = Math.floor(v.duration * fps);
+  await videoReady(v);
+  const fps = parseInt(ui.fps.value, 10) || 30, W = v.videoWidth, H = v.videoHeight;
+  // 휴대폰 화면 녹화 webm처럼 길이가 저장 안 된 영상은 끝으로 한 번 옮겨서 길이를 알아내요
+  if (!Number.isFinite(v.duration)) { await seekVideo(v, 1e7).catch(() => {}); }
+  const dur = Number.isFinite(v.duration) ? v.duration : null;
+  const total = dur ? Math.floor(dur * fps) : null;
   work.width = W; work.height = H;
-  for (let i = 0; i < total && !cancelled; i++) {
-    await seekVideo(v, (i + 0.5) / fps);
+  for (let i = 0; (total === null || i < total) && alive(); i++) {
+    const want = (i + 0.5) / fps;
+    await seekVideo(v, want);
+    if (total === null && (v.ended || v.currentTime < want - 1 / fps)) break;   // 길이를 모를 때: 더 안 나가면 끝
     wctx.drawImage(v, 0, 0, W, H);
     await onFrame(work, W, H, i / fps, i, total);
   }
+  if (!alive()) throw new Cancelled();
   return "영상 재생기 (" + fps + "fps)";
 }
 
@@ -396,38 +444,51 @@ function setControls(on) {
   ui.goTake.disabled = !(on && LJ.result && LJ.result.takeoff);
   ui.goLand.disabled = !(on && LJ.result && LJ.result.ok);
 }
-let url = null, running = null;
+let url = null, running = Promise.resolve(), myRun = 0;
+const alive = () => myRun === runId;
+// 앞 실행을 멈추고(번호를 올림), 그 실행이 끝나길 잠깐 기다린 뒤 화면을 처음 상태로
 async function reset() {
-  cancelled = true;
-  if (running) await running.catch(() => {});
-  cancelled = false;
+  const id = ++runId;
+  await Promise.race([running.catch(() => {}), new Promise((r) => setTimeout(r, 8000))]);
+  if (id !== runId) return false;   // 그 사이 또 다른 요청이 들어옴
   Object.assign(LJ, { frames: [], result: null, done: false, cur: 0, mode: "", ms: 0 });
-  track = null; setControls(false); ui.bar.value = 0;
+  track = null; stale = 0; refArea = 0; setControls(false); ui.bar.value = 0;
   ui.video.removeAttribute("src"); ui.video.load();
   if (url) { URL.revokeObjectURL(url); url = null; }
   vctx.fillStyle = "#000"; vctx.fillRect(0, 0, ui.view.width, ui.view.height);
   ui.frame.textContent = "프레임 -"; ui.result.replaceChildren(el("p", "아직 분석한 영상이 없어요."));
+  return true;
 }
 
 async function analyze(file) {
+  myRun = runId;
   const started = performance.now();
   await loadModels();
+  if (!alive()) return;
   say("관절 찾는 중…"); ui.bar.value = 0;
   const onFrame = async (src, w, h, t, i, total) => {
+    if (!alive()) throw new Cancelled();
     if (i === 0) sizeView(w, h);
     const kp = await poseFrame(src, w, h);
+    if (!alive()) throw new Cancelled();
     LJ.frames.push({ t, kp });
-    if (i % 3 === 0 || i === total - 1) { paint(src, kp); ui.bar.value = (i + 1) / total; say("관절 찾는 중… " + (i + 1) + " / " + total + " 프레임"); await new Promise((r) => setTimeout(r, 0)); }
+    if (i % 3 === 0 || i === total - 1) {
+      paint(src, kp); ui.bar.value = total ? (i + 1) / total : 0;
+      say("관절 찾는 중… " + (i + 1) + (total ? " / " + total : "") + " 프레임");
+      await new Promise((r) => setTimeout(r, 0));
+    }
   };
   let mode;
   try { mode = await readWithDecoder(file, onFrame); }
   catch (e) {
-    if (cancelled) return;
+    if (e instanceof Cancelled || !alive()) return;
     console.warn("파일 직접 풀기 실패, 영상 재생기로 읽어요:", e);
-    LJ.frames = []; track = null;
-    mode = await readWithVideo(file, onFrame);
+    LJ.frames = []; track = null; stale = 0; refArea = 0;
+    try { mode = await readWithVideo(file, onFrame); }
+    catch (e2) { if (e2 instanceof Cancelled || !alive()) return; throw e2; }
   }
-  if (cancelled) return;
+  if (!alive()) return;
+  if (!LJ.frames.length) throw new Error("영상에서 프레임을 읽지 못했어요");
   LJ.mode = mode; LJ.ms = Math.round(performance.now() - started);
   const r = (LJ.result = analyzeLanding(LJ.frames));
   renderResult(r, mode);
@@ -439,13 +500,20 @@ async function analyze(file) {
 
 ui.file.addEventListener("change", async () => {
   const file = ui.file.files[0]; if (!file) return;
-  await reset();
+  say("앞 작업을 멈추는 중…");
+  if (!(await reset())) return;
   ui.name.textContent = file.name; ui.clear.disabled = false;
   url = URL.createObjectURL(file); ui.video.src = url;
-  running = analyze(file).catch((e) => { console.error(e); say("분석하지 못했어요: " + (e && e.message ? e.message : e), true); });
-  await running; running = null;
+  const run = analyze(file).catch((e) => {
+    if (e instanceof Cancelled || !alive()) return;
+    console.error(e); say("분석하지 못했어요: " + (e && e.message ? e.message : e), true);
+  });
+  running = run;
 });
-ui.clear.addEventListener("click", async () => { await reset(); ui.file.value = ""; ui.name.textContent = ""; ui.clear.disabled = true; say("영상을 넣어 주세요."); ui.file.focus(); });
+ui.clear.addEventListener("click", async () => {
+  ui.file.value = ""; ui.name.textContent = ""; ui.clear.disabled = true; say("영상을 넣어 주세요.");
+  if (await reset()) { say("영상을 넣어 주세요."); ui.file.focus(); }
+});
 ui.seek.addEventListener("input", () => show(+ui.seek.value));
 ui.first.addEventListener("click", () => show(0));
 ui.prev.addEventListener("click", () => show(LJ.cur - 1));

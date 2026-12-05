@@ -7,8 +7,10 @@
 // 방법
 //  1) 다리 길이(엉덩이~발목)와 발마다 바닥 위치를 영상 앞부분(30%)에서 잡아요.
 //  2) 발이 바닥 위치에서 다리 길이의 15% 넘게 떨어지면 "뜸". 두 발이 모두 뜬 첫 프레임 바로 앞이 이륙이에요.
-//  3) 이륙 뒤 발이 앞으로 다리 길이의 50% 넘게 나간 다음, 거의 안 움직이는 상태(속도 < 다리 길이 1배/초)가
-//     0.1초 이상 이어지면, 그 구간의 첫 프레임을 그 발의 착지로 봐요.
+//  3) 이륙 뒤 발이 앞으로 다리 길이의 50% 넘게 나간 다음, 0.1초 동안 발이 거의 한자리에 모여 있으면
+//     (앞뒤 반쪽 위치 차이가 다리 길이의 3% 미만이고, 80% 이상의 프레임이 가운데 위치에서 6% 안)
+//     그 구간의 첫 프레임을 그 발의 착지로 봐요. 프레임 사이 속도가 아니라 구간 전체로 봐서,
+//     높은 fps에서 관절이 조금씩 흔들려도 멈춤을 놓치지 않아요.
 //     바닥 높이를 미리 정하지 않아서, 두 발이 화면에서 다른 높이에 닿아도 발마다 맞게 잡혀요.
 //  4) 두 발 중 늦게 닿은 발이 "두 발 착지"예요.
 
@@ -16,8 +18,10 @@ export const KPT_MIN = 0.3;      // 이 신뢰도 이상인 관절만 씀
 export const BASE_PART = 0.3;    // 다리 길이·바닥 위치를 잡는 영상 앞부분 비율
 export const LIFT = 0.15;        // 뜸: 바닥 위치에서 다리 길이의 이 비율 넘게 떨어짐
 export const ADVANCE = 0.5;      // 착지 전에 앞으로 나가야 하는 거리 (다리 길이 비율)
-export const STILL_SPEED = 1.0;  // 멈춤: 다리 길이/초 미만
-export const STILL_TIME = 0.1;   // 멈춤이 이어져야 하는 시간(초)
+export const STILL_TIME = 0.1;   // 멈춤을 보는 구간 길이(초)
+export const STILL_DRIFT = 0.03; // 구간 앞 반쪽과 뒤 반쪽 가운데 위치 차이 한도 (다리 길이 비율)
+export const STILL_SPREAD = 0.06;// 가운데 위치에서 이 거리 안 (다리 길이 비율)
+export const STILL_SHARE = 0.8;  // ...에 있어야 하는 프레임 비율
 
 const SIDES = {
   L: { hip: 11, ankle: 15, toe: 20, heel: 24 },
@@ -47,6 +51,23 @@ function smooth(track) {
     const near = [track[i - 1], f, track[i + 1]].filter(Boolean);
     return { ...f, p: [median(near.map((q) => q.p[0])), median(near.map((q) => q.p[1]))] };
   });
+}
+
+const center = (pts) => [median(pts.map((p) => p[0])), median(pts.map((p) => p[1]))];
+// i부터 STILL_TIME 동안 발이 한자리에 모여 있는지. 영상이 그 시간만큼 남지 않았으면 멈춤으로 보지 않아요.
+function stillAt(tr, frames, i, leg) {
+  const end = frames[i].t + STILL_TIME - 1e-6;
+  if (frames[frames.length - 1].t < end) return false;
+  const pts = [];
+  for (let j = i; j < frames.length && frames[j].t <= end + STILL_TIME * 0.5; j++) {
+    if (frames[j].t > end && pts.length >= 2) break;
+    if (tr[j]) pts.push(tr[j].p);
+  }
+  if (pts.length < 3) return false;
+  const h = pts.length >> 1;
+  if (dist(center(pts.slice(0, h)), center(pts.slice(pts.length - h))) >= STILL_DRIFT * leg) return false;
+  const c = center(pts);
+  return pts.filter((p) => dist(p, c) < STILL_SPREAD * leg).length >= STILL_SHARE * pts.length;
 }
 
 export function analyzeLanding(frames) {
@@ -98,21 +119,7 @@ export function analyzeLanding(frames) {
     for (let i = liftI; i < n && !feet[name]; i++) {
       if (!tr[i]) continue;
       if (!advanced) { advanced = Math.abs(tr[i].p[0] - ground[name][0]) > ADVANCE * leg; if (!advanced) continue; }
-      // i부터 STILL_TIME 동안 모든 이웃 프레임 사이 속도가 작은지
-      let still = true, last = i, j = i + 1;
-      for (; j < n && frames[j].t - frames[i].t < STILL_TIME - 1e-9; j++) {
-        if (!tr[j]) continue;
-        const v = dist(tr[j].p, tr[last].p) / (frames[j].t - frames[last].t);
-        if (v >= STILL_SPEED * leg) { still = false; break; }
-        last = j;
-      }
-      // 시간이 다 차지 않았으면(영상 끝) 멈춤으로 보지 않음. 시간이 찬 프레임과의 속도까지 확인
-      if (still) {
-        while (j < n && !tr[j]) j++;
-        if (j >= n) still = false;
-        else if (dist(tr[j].p, tr[last].p) / (frames[j].t - frames[last].t) >= STILL_SPEED * leg) still = false;
-      }
-      if (still) feet[name] = { i, t: frames[i].t, heel: tr[i].heel };
+      if (stillAt(tr, frames, i, leg)) feet[name] = { i, t: frames[i].t, heel: tr[i].heel };
     }
   }
   if (!feet.L || !feet.R) {

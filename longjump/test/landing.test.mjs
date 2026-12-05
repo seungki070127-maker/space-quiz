@@ -29,9 +29,16 @@ function makeFrame(t, { liftR = 0 } = {}) {
   put("R", footAt(t, liftR));
   return { t, kp };
 }
-function makeJump(opts = {}, end = END) {
+function makeJump(opts = {}, end = END, fps = FPS, noise = 0) {
+  let seed = 12345;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
   const frames = [];
-  for (let i = 0; i * (1 / FPS) <= end + 1e-9; i++) frames.push(makeFrame(i / FPS, opts));
+  for (let i = 0; i * (1 / fps) <= end + 1e-9; i++) {
+    const f = makeFrame(i / fps, opts);
+    if (noise) for (const p of f.kp) if (p[2] > 0) { p[0] += gauss() * noise * LEG; p[1] += gauss() * noise * LEG; }
+    frames.push(f);
+  }
   return frames;
 }
 
@@ -66,3 +73,12 @@ test("no landing in video", () => {
   assert.equal(r.ok, false);
   assert.equal(typeof r.reason, "string");
 });
+
+// 관절 위치가 프레임마다 조금씩 흔들려도(σ = 다리 길이의 비율), 높은 fps에서도 착지를 찾아야 해요
+for (const [fps, noise] of [[30, 0.02], [60, 0.02], [120, 0.02], [240, 0.01], [240, 0.02]]) {
+  test(`noisy keypoints at ${fps}fps, noise ${noise * 100}% of leg`, () => {
+    const r = analyzeLanding(makeJump({}, END, fps, noise));
+    assert.equal(r.ok, true, r.reason);
+    assert.ok(Math.abs(r.both.t - T_LAND) <= 0.05, `착지 ${r.both.t} (참값 ${T_LAND})`);
+  });
+}
