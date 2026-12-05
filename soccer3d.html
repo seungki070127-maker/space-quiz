@@ -18,9 +18,10 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 @keyframes turn{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
 @media (prefers-reduced-motion:reduce){#rotate .ph{animation:none;transform:rotate(-90deg)}}
 @media (orientation:portrait){#rotate{display:flex}}
-.hud{position:fixed;top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));display:flex;gap:10px;align-items:center;
-  background:var(--hud);color:var(--hudtext);border-radius:12px;padding:6px 14px;font-weight:700;font-size:15px;white-space:nowrap}
-.hud .t0{color:#ff9a9c}.hud .t1{color:#8fb0ff}.hud .clock{font-weight:500;opacity:.85;min-width:34px;text-align:right}
+.hud{position:fixed;top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));display:flex;gap:6px;align-items:stretch;
+  color:var(--hudtext);font-weight:700;font-size:15px;white-space:nowrap}
+.hud-box{display:flex;gap:10px;align-items:center;background:var(--hud);border-radius:12px;padding:6px 14px}   /* 점수판 상자와 시계 상자를 따로 */
+.hud .t0{color:#ff9a9c}.hud .t1{color:#8fb0ff}.hud .clock{font-variant-numeric:tabular-nums;padding:6px 12px;color:#e8ecfb}
 .corner{position:fixed;top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));display:flex;gap:6px}
 .icon{font:inherit;width:40px;height:40px;border-radius:10px;border:0;background:var(--hud);color:#fff;cursor:pointer;font-size:17px}
 .icon[aria-pressed="true"]{background:#2f6bff}
@@ -435,7 +436,7 @@ addEventListener("load",()=>{
 
 <div id="rotate" role="alertdialog" aria-live="assertive"><div class="ph" aria-hidden="true"></div><p>가로 모드에서만 할 수 있어요.<br>휴대폰을 가로로 돌려 주세요.</p></div>
 <div class="hud" id="hud" hidden>
-  <span class="t0">레드</span><span id="score">0 - 0</span><span class="t1">블루</span><span class="clock" id="clock">0'</span>
+  <div class="hud-box"><span class="t0">레드</span><span id="score">0 - 0</span><span class="t1">블루</span></div><div class="hud-box clock" id="clock" aria-label="경기 시간">00:00</div>
 </div>
 <div class="corner" id="corner" hidden>
   <button class="icon" id="bPose" aria-pressed="false" aria-label="포즈 관절 보기">🦴</button>
@@ -2126,10 +2127,10 @@ function update(dt){
 /* ===== 화면 / HUD ===== */
 let hudKey="";
 function syncHud(){
-  const min=Math.min(90,Math.floor(S.t/CONFIG.matchSeconds*90)), def=defending();
-  const key=`${S.score}|${min}|${def}`;
+  const gs=Math.min(5400,Math.floor(S.t/CONFIG.matchSeconds*5400)), def=defending();   // 화면 시계(초): 90분 = 5400초
+  const key=`${S.score}|${gs}|${def}`;
   if (key===hudKey) return; hudKey=key;
-  $("score").textContent=`${S.score[0]} - ${S.score[1]}`; $("clock").textContent=`${min}'`;
+  $("score").textContent=`${S.score[0]} - ${S.score[1]}`; $("clock").textContent=`${String(Math.floor(gs/60)).padStart(2,"0")}:${String(gs%60).padStart(2,"0")}`;
   $("bPass").textContent=def?"압박":"패스"; $("bShoot").textContent=def?"태클":"슛"; $("bCross").textContent=def?"전환":"크로스";
 }
 function say(text,dur){ const m=$("msg"); m.textContent=text; m.hidden=false; S.msgT=dur; }
