@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>멀리뛰기 착지 시험</title>
+<meta name="description" content="제자리멀리뛰기 영상을 넣으면 RTMPose로 관절을 찾아 두 발의 착지 순간과 위치를 보여 주는 시험 페이지">
+<style>
+:root {
+  --bg: #f4f5f7; --panel: #ffffff; --text: #17202b; --muted: #5b6573; --line: #d9dde3;
+  --accent: #e8611e; --accent-text: #ffffff; --warn: #b3261e; --track: #e4e7ec;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c141e; --panel: #142030; --text: #eef1f5; --muted: #9aa6b5; --line: #26364a;
+    --accent: #ff7a33; --accent-text: #10161e; --warn: #ff8a80; --track: #22334a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c141e; --panel: #142030; --text: #eef1f5; --muted: #9aa6b5; --line: #26364a;
+  --accent: #ff7a33; --accent-text: #10161e; --warn: #ff8a80; --track: #22334a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 system-ui, -apple-system, "Noto Sans KR", sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 1.5rem; margin: 0 0 4px; }
+h2 { font-size: 1.1rem; margin: 0 0 12px; }
+p { margin: 0 0 12px; }
+.lead { color: var(--muted); }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-top: 16px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+button, .file-btn {
+  font: inherit; font-weight: 600; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text);
+  padding: 10px 14px; min-height: 44px; cursor: pointer;
+}
+.file-btn, button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+button:focus-visible, .file-btn:focus-within, input:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.file-btn input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.file-btn { position: relative; display: inline-flex; align-items: center; }
+#lj-name { color: var(--muted); overflow-wrap: anywhere; }
+#lj-status { min-height: 1.6em; margin: 12px 0 6px; }
+#lj-status.warn { color: var(--warn); }
+progress { width: 100%; height: 8px; accent-color: var(--accent); }
+.viewer { position: relative; background: #000; border-radius: 8px; overflow: hidden; }
+#lj-view { display: block; width: 100%; height: auto; }
+#lj-video { display: none; }
+.frame-info { font-variant-numeric: tabular-nums; color: var(--muted); }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+dt { color: var(--muted); }
+dd { margin: 0; font-variant-numeric: tabular-nums; }
+.big { font-size: 1.4rem; font-weight: 700; color: var(--accent); }
+.legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: .9rem; color: var(--muted); margin-top: 8px; }
+.legend span::before { content: ""; display: inline-block; width: 12px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; background: var(--c); }
+small { color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>제자리멀리뛰기 착지 시험</h1>
+  <p class="lead">영상을 넣으면 RTMPose로 관절을 찾고, 두 발이 바닥에 닿은 순간과 그때 뒤꿈치 위치를 찾아요. 분석은 이 기기 안에서만 해요.</p>
+
+  <section aria-labelledby="lj-in-title">
+    <h2 id="lj-in-title">1. 영상 넣기</h2>
+    <p><small>카메라를 고정하고 옆에서, 출발부터 착지 뒤까지 몸 전체가 나오게 찍어 주세요.</small></p>
+    <div class="row">
+      <label class="file-btn">영상 고르기 / 찍기
+        <input id="lj-file" type="file" accept="video/*">
+      </label>
+      <button id="lj-clear" type="button" aria-label="영상 지우기" disabled>×</button>
+      <span id="lj-name"></span>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label for="lj-fps"><small>파일에서 프레임 시각을 못 읽을 때 쓸 프레임 수</small></label>
+      <select id="lj-fps">
+        <option value="30">30fps</option><option value="60">60fps</option><option value="120">120fps</option><option value="240">240fps</option>
+      </select>
+    </div>
+    <p id="lj-status" role="status" aria-live="polite">영상을 넣어 주세요.</p>
+    <progress id="lj-bar" max="1" value="0" aria-label="분석 진행률"></progress>
+  </section>
+
+  <section aria-labelledby="lj-view-title">
+    <h2 id="lj-view-title">2. 프레임 보기</h2>
+    <div class="viewer"><canvas id="lj-view" width="640" height="360" aria-label="영상 프레임과 관절 뼈대"></canvas></div>
+    <video id="lj-video" muted playsinline preload="auto"></video>
+    <div class="legend" aria-hidden="true">
+      <span style="--c:#ff7a33">왼쪽 몸</span><span style="--c:#3ce3ff">오른쪽 몸</span><span style="--c:#f6f4ee">머리·몸통</span><span style="--c:#7CFF6B">착지 뒤꿈치</span>
+    </div>
+    <label for="lj-seek" class="frame-info" id="lj-frame">프레임 -</label>
+    <input id="lj-seek" type="range" min="0" max="0" value="0" disabled>
+    <div class="row">
+      <button id="lj-first" type="button" disabled>처음</button>
+      <button id="lj-prev" type="button" aria-label="앞 프레임" disabled>◀</button>
+      <button id="lj-next" type="button" aria-label="다음 프레임" disabled>▶</button>
+      <button id="lj-go-takeoff" type="button" disabled>이륙 프레임</button>
+      <button id="lj-go-land" type="button" class="primary" disabled>착지 프레임</button>
+    </div>
+  </section>
+
+  <section aria-labelledby="lj-res-title">
+    <h2 id="lj-res-title">3. 결과</h2>
+    <div id="lj-result" aria-live="polite"><p>아직 분석한 영상이 없어요.</p></div>
+  </section>
+</main>
+
+<script src="mp4/mp4box.all.min.js"></script>
+<script type="module">
+import { analyzeLanding, KPT_MIN } from "./landing.js";
+
+const $ = (id) => document.getElementById(id);
+const abs = (p) => new URL(p, document.baseURI).href;
+const LJ = (window.LJ = { frames: [], result: null, done: false, cur: 0, mode: "", ms: 0 });
+const ui = {
+  file: $("lj-file"), clear: $("lj-clear"), name: $("lj-name"), status: $("lj-status"), bar: $("lj-bar"), fps: $("lj-fps"),
+  view: $("lj-view"), video: $("lj-video"), seek: $("lj-seek"), frame: $("lj-frame"), result: $("lj-result"),
+  first: $("lj-first"), prev: $("lj-prev"), next: $("lj-next"), goTake: $("lj-go-takeoff"), goLand: $("lj-go-land"),
+};
+const vctx = ui.view.getContext("2d");
+function say(msg, warn = false) { ui.status.textContent = msg; ui.status.classList.toggle("warn", warn); }
+
+// ---------- 모델 (RTMDet-nano 사람 찾기 + RTMPose-m Halpe26 관절 26개, onnxruntime-web wasm) ----------
+let ort = null, detS = null, poseS = null, loading = null;
+async function bytes(path) {
+  const r = await fetch(abs(path)); if (!r.ok) throw new Error(path + " 파일을 받지 못했어요 (" + r.status + ")");
+  return new Uint8Array(await r.arrayBuffer());
+}
+async function b64(path) {
+  const r = await fetch(abs(path)); if (!r.ok) throw new Error(path + " 파일을 받지 못했어요 (" + r.status + ")");
+  const s = atob((await r.text()).trim()), u = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+  return u;
+}
+const concat = (parts) => { const u = new Uint8Array(parts.reduce((s, p) => s + p.length, 0)); let o = 0; for (const p of parts) { u.set(p, o); o += p.length; } return u; };
+function loadModels() {
+  if (!loading) loading = (async () => {
+    const steps = 6; let done = 0;
+    const tick = (what) => { done++; ui.bar.value = done / steps; say("모델 불러오는 중… " + what + " (" + done + "/" + steps + ", 처음 한 번 약 70MB)"); };
+    say("모델 불러오는 중… (처음 한 번 약 70MB)");
+    ort = await import(abs("ort/ort.webgpu.bundle.min.mjs"));
+    const wasm = [await bytes("ort/ort-wasm.part1.wasm")]; tick("실행 엔진");
+    wasm.push(await bytes("ort/ort-wasm.part2.wasm")); tick("실행 엔진");
+    ort.env.wasm.wasmBinary = concat(wasm).buffer;
+    ort.env.wasm.numThreads = 1; ort.env.wasm.proxy = false;
+    const det = await b64("rtm/det.b64.txt"); tick("사람 찾기 모델");
+    const parts = [];
+    for (let i = 1; i <= 3; i++) { parts.push(await b64("rtm/pose.part" + i + ".b64.txt")); tick("관절 모델"); }
+    const opt = { executionProviders: ["wasm"], graphOptimizationLevel: "all" };
+    detS = await ort.InferenceSession.create(det, opt);
+    poseS = await ort.InferenceSession.create(concat(parts), opt);
+  })();
+  return loading.catch((e) => { loading = null; throw e; });
+}
+
+// ---------- 사람 찾기: 320×320에 비율 지켜 넣고 회색(114) 채움, BGR 정규화 ----------
+const DET = 320, detCv = document.createElement("canvas"); detCv.width = detCv.height = DET;
+const dctx = detCv.getContext("2d", { willReadFrequently: true }), detIn = new Float32Array(3 * DET * DET);
+async function findPeople(src, w, h) {
+  const r = Math.min(DET / w, DET / h);
+  dctx.fillStyle = "rgb(114,114,114)"; dctx.fillRect(0, 0, DET, DET);
+  dctx.drawImage(src, 0, 0, Math.round(w * r), Math.round(h * r));
+  const px = dctx.getImageData(0, 0, DET, DET).data, A = DET * DET;
+  for (let i = 0, q = 0; i < A; i++, q += 4) {
+    detIn[i] = (px[q + 2] - 103.53) / 57.375; detIn[A + i] = (px[q + 1] - 116.28) / 57.12; detIn[2 * A + i] = (px[q] - 123.675) / 58.395;
+  }
+  const out = await detS.run({ input: new ort.Tensor("float32", detIn, [1, 3, DET, DET]) });
+  const d = out.dets.data, n = out.dets.dims[1], boxes = [];
+  for (let i = 0; i < n; i++) if (d[i * 5 + 4] >= 0.3) boxes.push({ x1: d[i * 5] / r, y1: d[i * 5 + 1] / r, x2: d[i * 5 + 2] / r, y2: d[i * 5 + 3] / r, s: d[i * 5 + 4] });
+  return boxes;
+}
+
+// ---------- 관절 찾기: 영역 1.25배, 192:256으로 잘라 RGB 정규화, SimCC(가로 384, 세로 512칸) ----------
+const PW = 192, PH = 256, poseCv = document.createElement("canvas"); poseCv.width = PW; poseCv.height = PH;
+const pctx = poseCv.getContext("2d", { willReadFrequently: true }), poseIn = new Float32Array(3 * PW * PH);
+function peak(a, off, len) {   // 가장 높은 칸 + 양옆으로 포물선 맞춰 칸 사이 위치
+  let m = off; for (let i = off + 1; i < off + len; i++) if (a[i] > a[m]) m = i;
+  let x = m - off;
+  if (x > 0 && x < len - 1) { const l = a[m - 1], c = a[m], r = a[m + 1], den = l - 2 * c + r; if (den < 0) x += Math.max(-0.5, Math.min(0.5, (0.5 * (l - r)) / den)); }
+  return [x, a[m]];
+}
+async function findJoints(src, box) {
+  const cx = (box.x1 + box.x2) / 2, cy = (box.y1 + box.y2) / 2;
+  let sw = (box.x2 - box.x1) * 1.25, sh = (box.y2 - box.y1) * 1.25;
+  if (sw > sh * (PW / PH)) sh = sw / (PW / PH); else sw = sh * (PW / PH);
+  const k = PW / sw;
+  pctx.setTransform(1, 0, 0, 1, 0, 0); pctx.fillStyle = "#000"; pctx.fillRect(0, 0, PW, PH);
+  // cv2.warpAffine과 같은 픽셀 기준이 되도록 반 픽셀 보정
+  pctx.setTransform(k, 0, 0, k, PW / 2 - k * cx + 0.5 - 0.5 * k, PH / 2 - k * cy + 0.5 - 0.5 * k);
+  pctx.drawImage(src, 0, 0); pctx.setTransform(1, 0, 0, 1, 0, 0);
+  const px = pctx.getImageData(0, 0, PW, PH).data, A = PW * PH;
+  for (let i = 0, q = 0; i < A; i++, q += 4) {
+    poseIn[i] = (px[q] - 123.675) / 58.395; poseIn[A + i] = (px[q + 1] - 116.28) / 57.12; poseIn[2 * A + i] = (px[q + 2] - 103.53) / 57.375;
+  }
+  const out = await poseS.run({ input: new ort.Tensor("float32", poseIn, [1, 3, PH, PW]) });
+  const sx = out.simcc_x, sy = out.simcc_y, K = sx.dims[1], Lx = sx.dims[2], Ly = sy.dims[2], kp = [];
+  for (let j = 0; j < K; j++) {
+    const [ax, vx] = peak(sx.data, j * Lx, Lx), [ay, vy] = peak(sy.data, j * Ly, Ly);
+    kp.push([(ax / 2 - PW / 2) / k + cx, (ay / 2 - PH / 2) / k + cy, (vx + vy) / 2]);
+  }
+  return kp;
+}
+
+// 매 프레임 사람 찾기를 다시 돌려, 앞 프레임 영역과 가장 많이 겹치는 상자를 골라요.
+// (거울에 비친 모습이나 옆 사람까지 한 영역으로 묶이지 않게 하려고)
+let track = null;
+const iou = (a, b) => {
+  const ix = Math.max(0, Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1)), iy = Math.max(0, Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1));
+  const u = (a.x2 - a.x1) * (a.y2 - a.y1) + (b.x2 - b.x1) * (b.y2 - b.y1) - ix * iy;
+  return u > 0 ? (ix * iy) / u : 0;
+};
+async function poseFrame(src, w, h) {
+  const boxes = await findPeople(src, w, h);
+  let box;
+  if (!boxes.length) box = track;
+  else if (!track) box = boxes.reduce((a, b) => ((b.x2 - b.x1) * (b.y2 - b.y1) > (a.x2 - a.x1) * (a.y2 - a.y1) ? b : a));   // 처음: 가장 크게 보이는 사람
+  else { box = boxes.reduce((a, b) => (iou(b, track) * b.s > iou(a, track) * a.s ? b : a)); if (iou(box, track) < 0.1) box = track; }
+  if (!box) return null;
+  track = box;
+  return findJoints(src, box);
+}
+
+// ---------- 영상 읽기 ----------
+// 1) MP4/MOV: mp4box.js로 풀고 WebCodecs로 프레임을 하나씩 → 영상에 저장된 프레임 시각을 그대로 씀
+// 2) 안 되면(webm 등): 영상 재생기를 프레임 간격으로 넘기며 읽음 (선택한 fps 사용)
+const work = document.createElement("canvas"), wctx = work.getContext("2d", { willReadFrequently: true });
+let cancelled = false;
+
+function demux(buf) {
+  return new Promise((resolve, reject) => {
+    const mp4 = MP4Box.createFile(), samples = [];
+    let track = null;
+    mp4.onError = (e) => reject(new Error(String(e)));
+    mp4.onReady = (info) => {
+      track = info.videoTracks[0];
+      if (!track) return reject(new Error("영상 트랙이 없어요"));
+      mp4.setExtractionOptions(track.id, null, { nbSamples: Infinity });
+      mp4.start();
+    };
+    mp4.onSamples = (id, user, s) => { samples.push(...s); if (track && samples.length >= track.nb_samples) done(); };
+    const done = () => {
+      const trak = mp4.getTrackById(track.id);
+      let description;
+      for (const e of trak.mdia.minf.stbl.stsd.entries) {
+        const box = e.avcC || e.hvcC || e.vpcC || e.av1C;
+        if (box) { const ds = new DataStream(undefined, 0, DataStream.BIG_ENDIAN); box.write(ds); description = new Uint8Array(ds.buffer, 8); break; }
+      }
+      const m = track.matrix || [65536, 0, 0, 0, 65536, 0];
+      const rot = ((Math.round(Math.atan2(m[1], m[0]) * 180 / Math.PI) % 360) + 360) % 360;
+      resolve({ track, samples, description, rot });
+    };
+    buf.fileStart = 0; mp4.appendBuffer(buf); mp4.flush();
+    setTimeout(() => (track ? (samples.length ? done() : reject(new Error("프레임을 꺼내지 못했어요"))) : reject(new Error("MP4/MOV 형식이 아니에요"))), 0);
+  });
+}
+
+async function readWithDecoder(file, onFrame) {
+  if (!("VideoDecoder" in window) || !window.MP4Box) throw new Error("이 브라우저는 파일 직접 풀기를 지원하지 않아요");
+  const { track, samples, description, rot } = await demux(await file.arrayBuffer());
+  const cfg = { codec: track.codec, codedWidth: track.video.width, codedHeight: track.video.height, description };
+  const sup = await VideoDecoder.isConfigSupported(cfg);
+  if (!sup.supported) throw new Error(track.codec + " 코덱을 풀 수 없어요");
+  const swap = rot === 90 || rot === 270, W = swap ? track.video.height : track.video.width, H = swap ? track.video.width : track.video.height;
+  work.width = W; work.height = H;
+  const out = []; let err = null, t0 = null, i = 0;
+  const dec = new VideoDecoder({ output: (f) => out.push(f), error: (e) => { err = e; } });
+  dec.configure(cfg);
+  const drain = async () => {
+    while (out.length) {
+      const f = out.shift();
+      if (cancelled) { f.close(); continue; }
+      wctx.setTransform(1, 0, 0, 1, 0, 0);
+      if (rot) { wctx.translate(W / 2, H / 2); wctx.rotate(rot * Math.PI / 180); wctx.drawImage(f, -f.displayWidth / 2, -f.displayHeight / 2); }
+      else wctx.drawImage(f, 0, 0, W, H);
+      wctx.setTransform(1, 0, 0, 1, 0, 0);
+      if (t0 === null) t0 = f.timestamp;
+      const t = (f.timestamp - t0) / 1e6;
+      f.close();
+      await onFrame(work, W, H, t, i++, samples.length);
+    }
+  };
+  for (const s of samples) {
+    if (cancelled || err) break;
+    dec.decode(new EncodedVideoChunk({ type: s.is_sync ? "key" : "delta", timestamp: (1e6 * s.cts) / s.timescale, duration: (1e6 * s.duration) / s.timescale, data: s.data }));
+    await drain();
+    while (dec.decodeQueueSize > 4 && !err) { await new Promise((r) => setTimeout(r, 0)); await drain(); }
+  }
+  if (!cancelled && !err) await dec.flush().catch((e) => { err = e; });
+  await drain();
+  dec.close();
+  if (err) throw err;
+  return "파일 직접 풀기";
+}
+
+const seekVideo = (v, t) => new Promise((resolve) => {
+  if (Math.abs(v.currentTime - t) < 1e-6) return resolve();
+  v.addEventListener("seeked", () => resolve(), { once: true }); v.currentTime = t;
+});
+async function readWithVideo(file, onFrame) {
+  const v = ui.video;
+  if (v.readyState < 1) await new Promise((r, j) => { v.addEventListener("loadedmetadata", r, { once: true }); v.addEventListener("error", () => j(new Error("이 영상 형식을 열 수 없어요")), { once: true }); });
+  const fps = parseInt(ui.fps.value, 10) || 30, W = v.videoWidth, H = v.videoHeight, total = Math.floor(v.duration * fps);
+  work.width = W; work.height = H;
+  for (let i = 0; i < total && !cancelled; i++) {
+    await seekVideo(v, (i + 0.5) / fps);
+    wctx.drawImage(v, 0, 0, W, H);
+    await onFrame(work, W, H, i / fps, i, total);
+  }
+  return "영상 재생기 (" + fps + "fps)";
+}
+
+// ---------- 화면: 프레임 + 뼈대 ----------
+const LINKS = [[17, 18, "C"], [18, 19, "C"], [0, 18, "C"], [0, 1, "L"], [0, 2, "R"], [1, 3, "L"], [2, 4, "R"],
+  [18, 5, "L"], [18, 6, "R"], [5, 7, "L"], [7, 9, "L"], [6, 8, "R"], [8, 10, "R"], [19, 11, "L"], [19, 12, "R"],
+  [11, 13, "L"], [13, 15, "L"], [12, 14, "R"], [14, 16, "R"], [15, 24, "L"], [15, 20, "L"], [15, 22, "L"], [20, 22, "L"], [24, 20, "L"],
+  [16, 25, "R"], [16, 21, "R"], [16, 23, "R"], [21, 23, "R"], [25, 21, "R"]];
+const LEFT = new Set([1, 3, 5, 7, 9, 11, 13, 15, 20, 22, 24]), RIGHT = new Set([2, 4, 6, 8, 10, 12, 14, 16, 21, 23, 25]);
+const COLOR = { L: "#ff7a33", R: "#3ce3ff", C: "#f6f4ee" };
+const sideOf = (j) => (LEFT.has(j) ? "L" : RIGHT.has(j) ? "R" : "C");
+let srcW = 1, srcH = 1;
+
+function paint(src, kp, marks = []) {
+  const s = ui.view.width / srcW;
+  if (src) vctx.drawImage(src, 0, 0, ui.view.width, ui.view.height);
+  else { vctx.fillStyle = "#000"; vctx.fillRect(0, 0, ui.view.width, ui.view.height); }
+  vctx.lineCap = "round"; vctx.lineWidth = Math.max(2, ui.view.width / 320);
+  if (kp) {
+    for (const [a, b, c] of LINKS) {
+      if (kp[a][2] < KPT_MIN || kp[b][2] < KPT_MIN) continue;
+      vctx.strokeStyle = COLOR[c]; vctx.beginPath(); vctx.moveTo(kp[a][0] * s, kp[a][1] * s); vctx.lineTo(kp[b][0] * s, kp[b][1] * s); vctx.stroke();
+    }
+    kp.forEach(([x, y, sc], j) => { if (sc < KPT_MIN) return; vctx.fillStyle = COLOR[sideOf(j)]; vctx.beginPath(); vctx.arc(x * s, y * s, vctx.lineWidth + 1.5, 0, 7); vctx.fill(); });
+  }
+  for (const m of marks) {   // 착지 뒤꿈치: 초록 십자 + 글자
+    const x = m.x * s, y = m.y * s, r = Math.max(8, ui.view.width / 80);
+    vctx.strokeStyle = "#000"; vctx.lineWidth = 5; vctx.beginPath(); vctx.moveTo(x - r, y); vctx.lineTo(x + r, y); vctx.moveTo(x, y - r); vctx.lineTo(x, y + r); vctx.stroke();
+    vctx.strokeStyle = "#7CFF6B"; vctx.lineWidth = 2.5; vctx.stroke();
+    vctx.font = "600 " + Math.round(r * 1.4) + "px system-ui, sans-serif"; vctx.fillStyle = "#7CFF6B"; vctx.fillText(m.label, x + r + 3, y - 4);
+  }
+}
+function sizeView(w, h) {
+  srcW = w; srcH = h;
+  const k = Math.min(1, 960 / w); ui.view.width = Math.round(w * k); ui.view.height = Math.round(h * k);
+}
+
+// 분석이 끝난 뒤 프레임 보기: 영상 재생기를 그 프레임 시각으로 옮겨서 그림
+const gap = () => { const f = LJ.frames; return f.length > 1 ? (f[f.length - 1].t - f[0].t) / (f.length - 1) : 1 / 30; };
+let showing = 0;
+async function show(i) {
+  const f = LJ.frames; if (!f.length) return;
+  i = Math.max(0, Math.min(f.length - 1, i)); LJ.cur = i; ui.seek.value = i;
+  const r = LJ.result, marks = [];
+  if (r && r.feet) for (const [k, name] of [["L", "왼발"], ["R", "오른발"]]) { const ft = r.feet[k]; if (ft && i >= ft.i) marks.push({ x: ft.heel[0], y: ft.heel[1], label: name + " 착지" }); }
+  let tag = "";
+  if (r && r.takeoff && i === r.takeoff.i) tag = " · 이륙";
+  if (r && r.feet) { if (r.feet.L && i === r.feet.L.i) tag += " · 왼발 착지"; if (r.feet.R && i === r.feet.R.i) tag += " · 오른발 착지"; }
+  ui.frame.textContent = "프레임 " + i + " / " + (f.length - 1) + " · " + f[i].t.toFixed(3) + "초" + tag;
+  const my = ++showing;
+  try { await seekVideo(ui.video, f[i].t + gap() / 2); } catch (e) { /* 영상 재생기로 못 열면 검은 바탕에 뼈대만 */ }
+  if (my !== showing) return;
+  paint(ui.video.readyState >= 2 ? ui.video : null, f[i].kp, marks);
+}
+
+// ---------- 결과 칸 (글자는 모두 textContent로) ----------
+function el(tag, text, cls) { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; }
+function renderResult(r, mode) {
+  ui.result.replaceChildren();
+  const dl = el("dl");
+  const add = (k, v, cls) => { dl.append(el("dt", k), el("dd", v, cls)); };
+  const px = (p) => "x " + p[0].toFixed(1) + ", y " + p[1].toFixed(1) + " px";
+  if (r.ok) {
+    add("두 발 착지", r.both.t.toFixed(3) + "초 (프레임 " + r.both.i + ")", "big");
+  } else {
+    ui.result.append(el("p", "착지를 찾지 못했어요: " + r.reason));
+  }
+  if (r.takeoff) add("이륙", r.takeoff.t.toFixed(3) + "초 (프레임 " + r.takeoff.i + ")");
+  for (const [k, name] of [["L", "왼발"], ["R", "오른발"]]) {
+    const ft = r.feet && r.feet[k];
+    add(name + " 착지", ft ? ft.t.toFixed(3) + "초 (프레임 " + ft.i + ")" : "못 찾음");
+    if (ft) add(name + " 뒤꿈치", px(ft.heel));
+  }
+  if (r.ok && r.takeoff) add("체공", (r.both.t - r.takeoff.t).toFixed(3) + "초 (두 발 착지 − 이륙)");
+  if (r.leg) add("다리 길이", r.leg.toFixed(1) + " px (서 있을 때 엉덩이~발목)");
+  add("프레임 읽기", mode);
+  ui.result.append(dl);
+  ui.result.append(el("p", "착지 = 발이 앞으로 나간 뒤 바닥에서 거의 안 움직이게 된 첫 프레임. 화면에서 프레임을 넘겨 직접 확인해 주세요.", "lead"));
+}
+
+// ---------- 흐름 ----------
+function setControls(on) {
+  for (const b of [ui.seek, ui.first, ui.prev, ui.next]) b.disabled = !on;
+  ui.goTake.disabled = !(on && LJ.result && LJ.result.takeoff);
+  ui.goLand.disabled = !(on && LJ.result && LJ.result.ok);
+}
+let url = null, running = null;
+async function reset() {
+  cancelled = true;
+  if (running) await running.catch(() => {});
+  cancelled = false;
+  Object.assign(LJ, { frames: [], result: null, done: false, cur: 0, mode: "", ms: 0 });
+  track = null; setControls(false); ui.bar.value = 0;
+  ui.video.removeAttribute("src"); ui.video.load();
+  if (url) { URL.revokeObjectURL(url); url = null; }
+  vctx.fillStyle = "#000"; vctx.fillRect(0, 0, ui.view.width, ui.view.height);
+  ui.frame.textContent = "프레임 -"; ui.result.replaceChildren(el("p", "아직 분석한 영상이 없어요."));
+}
+
+async function analyze(file) {
+  const started = performance.now();
+  await loadModels();
+  say("관절 찾는 중…"); ui.bar.value = 0;
+  const onFrame = async (src, w, h, t, i, total) => {
+    if (i === 0) sizeView(w, h);
+    const kp = await poseFrame(src, w, h);
+    LJ.frames.push({ t, kp });
+    if (i % 3 === 0 || i === total - 1) { paint(src, kp); ui.bar.value = (i + 1) / total; say("관절 찾는 중… " + (i + 1) + " / " + total + " 프레임"); await new Promise((r) => setTimeout(r, 0)); }
+  };
+  let mode;
+  try { mode = await readWithDecoder(file, onFrame); }
+  catch (e) {
+    if (cancelled) return;
+    console.warn("파일 직접 풀기 실패, 영상 재생기로 읽어요:", e);
+    LJ.frames = []; track = null;
+    mode = await readWithVideo(file, onFrame);
+  }
+  if (cancelled) return;
+  LJ.mode = mode; LJ.ms = Math.round(performance.now() - started);
+  const r = (LJ.result = analyzeLanding(LJ.frames));
+  renderResult(r, mode);
+  ui.seek.max = LJ.frames.length - 1; setControls(true);
+  say(r.ok ? "분석 완료: 두 발 착지 " + r.both.t.toFixed(3) + "초" : "분석 완료: 착지를 찾지 못했어요", !r.ok);
+  ui.bar.value = 1; LJ.done = true;
+  await show(r.ok ? r.both.i : r.takeoff ? r.takeoff.i : 0);
+}
+
+ui.file.addEventListener("change", async () => {
+  const file = ui.file.files[0]; if (!file) return;
+  await reset();
+  ui.name.textContent = file.name; ui.clear.disabled = false;
+  url = URL.createObjectURL(file); ui.video.src = url;
+  running = analyze(file).catch((e) => { console.error(e); say("분석하지 못했어요: " + (e && e.message ? e.message : e), true); });
+  await running; running = null;
+});
+ui.clear.addEventListener("click", async () => { await reset(); ui.file.value = ""; ui.name.textContent = ""; ui.clear.disabled = true; say("영상을 넣어 주세요."); ui.file.focus(); });
+ui.seek.addEventListener("input", () => show(+ui.seek.value));
+ui.first.addEventListener("click", () => show(0));
+ui.prev.addEventListener("click", () => show(LJ.cur - 1));
+ui.next.addEventListener("click", () => show(LJ.cur + 1));
+ui.goTake.addEventListener("click", () => LJ.result && LJ.result.takeoff && show(LJ.result.takeoff.i));
+ui.goLand.addEventListener("click", () => LJ.result && LJ.result.ok && show(LJ.result.both.i));
+document.addEventListener("keydown", (e) => {
+  if (!LJ.done || e.target.closest("input, select")) return;
+  if (e.key === "ArrowLeft") { show(LJ.cur - 1); e.preventDefault(); }
+  if (e.key === "ArrowRight") { show(LJ.cur + 1); e.preventDefault(); }
+});
+vctx.fillStyle = "#000"; vctx.fillRect(0, 0, ui.view.width, ui.view.height);
+</script>
+</body>
+</html>
