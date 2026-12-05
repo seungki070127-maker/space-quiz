@@ -729,7 +729,7 @@ const CONFIG = {
   poke:   { range: 2.25, reach: 1.15, time: 0.34, hitFrom: 0.07, hitTo: 0.24, slack: 0.06, push: 4.5, cool: 0.45, mateCool: 0.9 },   // 발 뻗어 뺏기: 공까지 거리(m) 안이면 뻗음, 동작 시간, 발 판정이 켜지는 구간, 발 판정 여유, 공이 튕겨 나가는 속도
   gk:     { speed: 6.5, dive: 6.0, reach: 1.1, reactMin: 0.17, reactMax: 0.33, catch: 0.6, hold: 1.1, userHold: 8, carry: 4, punt: [28, 62] },   // userHold: 내 골키퍼가 공을 들고 있을 수 있는 시간, carry: 들고 걷는 속도, punt: 슛 버튼 롱킥 거리
   cpu:    { activeAbove: 4, pokeCool: 0.55, pressRange: 14, slideChance: 0.6, think: 0.3, shootRange: 20, passUrge: 0.1, shotError: 0.15 },
-  cam:    { h: 20.3, back: 50, pitch: 25, zoom: 0.74, follow: 2.6, yaw: 0, lead: 0.3, aim: 7, ahead: 7, followZ: 0.6, zMax: 0.51 },   // followZ: 공의 세로(z) 움직임 중 카메라가 따라가는 비율, zMax: 카메라 쪽으로 더 내려오지 않는 한계(경기장 반폭 대비 비율) — 참고 사진처럼 경기장 폭 전체가 보이게
+  cam:    { h: 20.4, back: 40.1, pitch: 27, zoom: 0.9, follow: 2.6, yaw: 0, lead: 0.3, aim: 7, ahead: 6, followZ: 1, zMax: 1 },   // followZ: 공의 세로(z) 움직임 중 카메라가 따라가는 비율, zMax: 카메라 쪽으로 더 내려오지 않는 한계(경기장 반폭 대비 비율) — 참고 사진처럼 경기장 폭 전체가 보이게
   // 높이, 뒤로 거리, 내려보는 각(도), 확대(클수록 망원), 따라가는 속도, 골대 쪽으로 도는 각(도, 0 = 안 돎), 공 진행방향 미리보기(초), aim: 공보다 이만큼(m) 카메라 쪽을 화면 중앙에, ahead: 내 팀이 공격하는 방향으로 이만큼(m) 앞을 보여 줌
 };
 const HL = CONFIG.player.speed*CONFIG.size.lengthSec/2, HW = CONFIG.player.speed*CONFIG.size.widthSec/2,   // 경기장 반길이·반폭(m)
