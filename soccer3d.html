@@ -25,14 +25,14 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 .icon{font:inherit;width:40px;height:40px;border-radius:10px;border:0;background:var(--hud);color:#fff;cursor:pointer;font-size:17px}
 .icon[aria-pressed="true"]{background:#2f6bff}
 .icon:focus-visible,.act:focus-visible,.btn:focus-visible{outline:3px solid #ffd84a;outline-offset:2px}
-.pad{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));width:210px;height:170px;pointer-events:none}
+.pad{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));width:154px;height:154px;pointer-events:none}   /* 버튼 3개 모두 72px: 슛 = 오른쪽 맨 아래, 패스 = 슛 왼쪽, 크로스 = 슛 위 */
 .act{position:absolute;pointer-events:auto;border-radius:50%;border:2px solid rgba(255,255,255,.6);color:#fff;font:inherit;font-weight:700;
   cursor:pointer;touch-action:none;box-shadow:0 6px 18px rgba(0,0,0,.28),inset 0 2px 10px rgba(255,255,255,.28);text-shadow:0 1px 3px rgba(0,0,0,.5);
   -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);transition:transform .08s,filter .08s}
 .act:active,.act.on{filter:brightness(1.3);transform:scale(.94)}
-#bShoot{width:86px;height:86px;right:0;bottom:44px;background:rgba(232,90,40,.5);font-size:17px}
-#bPass{width:72px;height:72px;right:92px;bottom:0;background:rgba(32,160,110,.5)}
-#bCross{width:72px;height:72px;right:98px;bottom:92px;background:rgba(120,90,220,.5)}
+#bShoot{width:72px;height:72px;right:0;bottom:0;background:rgba(232,90,40,.5)}
+#bPass{width:72px;height:72px;right:82px;bottom:0;background:rgba(32,160,110,.5)}
+#bCross{width:72px;height:72px;right:0;bottom:82px;background:rgba(120,90,220,.5)}
 .msg{position:fixed;left:0;right:0;top:24%;text-align:center;font-size:clamp(28px,7vw,60px);font-weight:800;color:#fff;
   text-shadow:0 3px 14px rgba(0,0,0,.6);pointer-events:none;animation:pop .35s ease}
 .overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,12,8,.55);padding:16px}
