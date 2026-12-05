@@ -2129,10 +2129,15 @@ function setMode(m){
   if (m==="league"){ const c=COUNTRIES.find(x=>x.id===SAVE.country); $("lCountry").textContent=c?c.name:"국가"; PICK.league.open(SAVE.league); }
   ({login:$("bGuest"),country:PICK.country.focusEl(),league:PICK.league.focusEl(),club:PICK.club.focusEl(),news:$("nwGo"),home:$("hmGo"),title:$("bStart"),paused:$("bResume"),full:$("bRestart2")})[m]?.focus(m==="country"||m==="league"||m==="club"?{focusVisible:false}:undefined);
 }
+const TAG_FIX={ mun:"MNU" };                                   // 기본 약자 대신 쓸 이름(한국에서 흔히 쓰는 표기)
+const teamTag=(c,fb)=>c ? (TAG_FIX[c.id]||c.abbr||fb) : fb;
 function start(){
   const sz=season(), opp=sz && clubById(sz.opp[sz.md]);
   S.cpuActive=!opp || opp.rep>CONFIG.cpu.activeAbove;
-  S.names=[...matchNames(clubById(SAVE.club),true), ...matchNames(opp,false)];   // 선수 머리 위 이름(내 팀은 내가 고른 선발, 상대는 기본 선발)     // 상대 팀 별이 4개 이하면 적극 수비(발 뻗기·협력 압박·슬라이딩)를 쓰지 않음
+  const me=clubById(SAVE.club);
+  TEAM[0]=teamTag(me,"레드"); TEAM[1]=teamTag(opp,"블루");                // 점수판 팀 이름: 영어 약자(맨유 → MNU)
+  document.querySelector(".hud .t0").textContent=TEAM[0]; document.querySelector(".hud .t1").textContent=TEAM[1];
+  S.names=[...matchNames(me,true), ...matchNames(opp,false)];   // 선수 머리 위 이름(내 팀은 내가 고른 선발, 상대는 기본 선발)     // 상대 팀 별이 4개 이하면 적극 수비(발 뻗기·협력 압박·슬라이딩)를 쓰지 않음
   resetState(); setMode("playing");
 }
 
