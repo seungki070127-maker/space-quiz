@@ -12,6 +12,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0d3b1e;color:var(--te
   font:15px/1.5 system-ui,-apple-system,"Segoe UI","Malgun Gothic",Roboto,sans-serif;
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#rotate{position:fixed;inset:0;z-index:9999;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+  background:#0c1420;color:#fff;font-weight:700;font-size:18px;text-align:center;padding:24px}
+#rotate .ph{width:64px;height:104px;border:4px solid #fff;border-radius:12px;animation:turn 2s ease-in-out infinite}
+@keyframes turn{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+@media (prefers-reduced-motion:reduce){#rotate .ph{animation:none;transform:rotate(-90deg)}}
+@media (orientation:portrait){#rotate{display:flex}}
 .hud{position:fixed;top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));display:flex;gap:10px;align-items:center;
   background:var(--hud);color:var(--hudtext);border-radius:12px;padding:6px 14px;font-weight:700;font-size:15px;white-space:nowrap}
 .hud .t0{color:#ff9a9c}.hud .t1{color:#8fb0ff}.hud .clock{font-weight:500;opacity:.85;min-width:34px;text-align:right}
@@ -424,6 +430,7 @@ addEventListener("load",()=>{
 <canvas id="gl" aria-label="축구 경기 화면"></canvas>
 <canvas id="cv" aria-hidden="true"></canvas>
 
+<div id="rotate" role="alertdialog" aria-live="assertive"><div class="ph" aria-hidden="true"></div><p>가로 모드에서만 할 수 있어요.<br>휴대폰을 가로로 돌려 주세요.</p></div>
 <div class="hud" id="hud" hidden>
   <span class="t0">레드</span><span id="score">0 - 0</span><span class="t1">블루</span><span class="clock" id="clock">0'</span>
 </div>
@@ -2709,6 +2716,15 @@ addEventListener("keydown",e=>{
 });
 addEventListener("keyup",e=>{ keys.delete(e.code); if (KEYACT[e.code]) release(KEYACT[e.code]); });
 addEventListener("blur",()=>keys.clear());
+// 가로 모드 전용: 세로가 되면 경기를 멈추고 안내 화면(#rotate)을 띄움. 되는 브라우저(안드로이드 크롬 전체 화면)에서는 화면을 가로로 고정
+const portraitMQ=matchMedia("(orientation: portrait)");
+const onOrient=()=>{ if (portraitMQ.matches && S.mode==="playing") setMode("paused"); };
+portraitMQ.addEventListener?.("change",onOrient);
+function lockLandscape(){
+  try { const el=document.documentElement, go=()=>screen.orientation?.lock?.("landscape").catch(()=>{});
+    if (!document.fullscreenElement && el.requestFullscreen && matchMedia("(pointer: coarse)").matches) el.requestFullscreen({navigationUI:"hide"}).then(go,()=>{}); else go(); } catch(e){}
+}
+document.addEventListener("pointerdown",lockLandscape,{once:true});
 document.addEventListener("visibilitychange",()=>{ if (document.hidden && S.mode==="playing") setMode("paused"); });
 cv.addEventListener("pointerdown",e=>{
   if (S.mode!=="playing" || stick.id!==null || e.clientX>W*0.6) return;
