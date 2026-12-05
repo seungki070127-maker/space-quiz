@@ -725,7 +725,7 @@ const CONFIG = {
   ballBody: { hitScale: 1.0, magnus: 0, spinDecay: 0.8 },   // 공 판정: hitScale = 몸에 닿는 크기(1 = 화면에 보이는 크기), magnus = 회전이 휘게 하는 세기(0 = 끔), spinDecay = 회전이 줄어드는 빠르기
   airKick: { reach: 0.6, jump: 0.55, headMin: 1.45, hold: 3, headPower: 0.65, volleyError: 0.05 },   // 공중볼 차기: reach = 몸에서 공까지 닿는 여유(m), jump = 헤딩 점프 최대 높이(m), headMin = 이 높이(선수 기준 m)보다 높으면 헤딩·아래면 발리, hold = 버튼을 뗀 뒤 공을 기다리는 시간(초, 땅볼·공중볼 모두), headPower = 헤딩 세기 배율, volleyError = 발리슛 추가 오차
   autoSwitch: { every: 0.12, margin: 1.5 },   // 패스 중 자동 선수 전환: 검사 주기(초), 이만큼(m) 더 가까워야 전환
-  knock:  { dist: 16, extra: 14, cool: 1.2, minRight: 0.7 },   // 치고 달리기: 드리블 버튼 + 오른쪽 이동 → 공을 dist(m) 앞까지 달리는 속도보다 extra(m/s) 빠르게 차 놓고 쫓아감, cool: 다시 하기까지(초), minRight: 입력 방향이 오른쪽에 얼마나 가까워야 하는지(1 = 정확히 오른쪽)
+  knock:  { dist: 8, extra: 7, cool: 1.2, minRight: 0.7 },   // 치고 달리기: 드리블 버튼 + 오른쪽 이동 → 공을 dist(m) 앞까지 달리는 속도보다 extra(m/s) 빠르게 차 놓고 쫓아감, cool: 다시 하기까지(초), minRight: 입력 방향이 오른쪽에 얼마나 가까워야 하는지(1 = 정확히 오른쪽)
   player: { speed: 10.5, dribble: 0.9, sprint: 1.0, sprintReach: 1.6, accel: 7, cpuSpeed: 0.93, control: 1.35, controlHeight: 1.6 },   // control: 이 거리 안에 공이 오면 받는다, controlHeight: 이 높이 아래의 공만
   charge: { time: 0.9, min: 0.1, tap: 0.2, airTap: 0.1, pressTime: 1.5 },   // airTap: 공이 아무에게도 없을 때 이만큼만 꾹 눌러도 '받으면 바로 차기' 예약   // 100%까지 걸리는 시간, 이보다 짧으면 '한 번 누름', 압박 지속 시간
   pass:   { min: 18, max: 31, dist: [8, 30], speed: [25, 40], angle: 60, },   // boost: 기본 속도에 곱하는 배율(초반·중반·후반, 거리에 따라 부드럽게 줄어듦)   // speed: 내 패스 처음 속도(세기 0%~100%, 세기에 따라 조금씩 빨라짐)   // CPU 패스 속도(min~max), dist: 내 패스 거리(경기장 100 기준, 세기 0%~100%), glideFrom 이상 세기면 쭉 가다가 glideAt 지점부터 서서히 멈춤
