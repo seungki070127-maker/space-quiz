@@ -759,6 +759,20 @@ const FORM = [[-50,0,"GK"],
               [-20,-23,"MF"],[-21,-8,"MF"],[-21,8,"MF"],[-20,23,"MF"],         // 미드필더 4
               [-4,-8,"FW"],[-4,8,"FW"]                                         // 공격 2
              ].map(([x,z,r])=>[x*SX,z*SZ,r]);                                  // 경기장 크기에 맞춰 늘림
+// 팀 포메이션("4-2-3-1" 같은 글자) → 기본 위치. 줄은 뒤(수비)부터 앞(공격)으로, 첫 줄 = DF, 마지막 줄 = FW, 그 사이 = MF
+const TEAMFORM=["4-4-2","4-4-2"];                              // 경기 시작 때 두 팀 구단의 포메이션으로 바뀜
+function buildForm(f){
+  const lines=String(f||"4-4-2").split("-").map(Number).filter(n=>n>0);
+  if (lines.reduce((a,b)=>a+b,0)!==10 || lines.length<2) return FORM;
+  const back=-37, front=-4, out=[[-50,0,"GK"]];
+  lines.forEach((n,k)=>{
+    const x=back+(front-back)*k/(lines.length-1), role=k===0?"DF":k===lines.length-1?"FW":"MF";
+    const half=n===1?0:n===2?8:n===3?15:n===4?22.5:24;          // 줄 인원이 많을수록 넓게
+    const bend=role==="DF"&&n>=4?1:0;                              // 수비 4·5명: 측면 풀백은 조금 앞으로
+    for (let i=0;i<n;i++){ const z=n===1?0:-half+2*half*i/(n-1), edge=n>1&&(i===0||i===n-1); out.push([x+(bend&&edge?2:0), z, role]); }
+  });
+  return out.map(([x,z,r],i)=>i===0?[x*SX,z*SZ,r]:[x*SX,z*SZ,r]);
+}
 const KIT = [{shirt:"#2f6bff",shorts:"#ffffff",sock:"#2f6bff",gk:"#f2c230"},
              {shirt:"#e5383b",shorts:"#1b1b1b",sock:"#e5383b",gk:"#35c46a"}];
 const SKIN = ["#dba77f","#c98e62","#8a5a3c"];
@@ -777,7 +791,7 @@ function resetState(){
   Object.assign(S, { t:0, time:0, score:[0,0], forfeit:false, hold:null, half:1, freeze:0, dead:false, poss:-1, side:0, recv:[null,null],
     ctrl:null, charge:null, press:false, scorer:-1, pending:null, msgT:0, fk:null, offside:null, offLine:null, restart:null });
   players = [];
-  for (let team=0; team<2; team++) FORM.forEach(([hx,hz,role],i) => players.push({
+  for (let team=0; team<2; team++) buildForm(TEAMFORM[team]).forEach(([hx,hz,role],i) => players.push({
     team, dir: team?-1:1, i, role, gk: role==="GK", hx, hz, x:0, z:0, vx:0, vz:0, a:0, ph:Math.random()*6,
     kickT:0, slideT:0, stun:0, cool:0, think:0, dive:0, diveV:0, diveDir:0, rt:null, hold:0, skin:SKIN[(i+team)%3] }));
   kickoff(0);
@@ -1614,7 +1628,9 @@ function matchNames(club,mine){
   const sq=club && SQUADS[club.abbr]; if (!sq) return Array(11).fill(null);
   const xi=mine?clubXI(club.abbr,sq):sq.x, out=Array(11).fill(null);
   // 선발 순서는 줄마다 오른쪽 측면부터. 경기 선수는 줄마다 z 작은 쪽부터라서, 오른쪽이 +z 인 우리 팀(오른쪽 공격)은 줄 안 순서를 뒤집음
-  const slots=mine?[0,4,3,2,1,8,7,6,5,10,9]:[0,1,2,3,4,5,6,7,8,9,10];
+  const lines=String(sq.f||"4-4-2").split("-").map(Number), slots=[0]; let n=1;   // 포메이션 줄마다
+  for (const c of lines){ const row=Array.from({length:c},(_,i)=>n+i); slots.push(...(mine?row.reverse():row)); n+=c; }
+  if (slots.length!==11) slots.splice(0,slots.length,...Array.from({length:11},(_,i)=>i));
   xi.forEach((pi,k)=>{ out[slots[k]]=shortTag(sq.p[pi]); }); return out;
 }
 function homeView(v){                                           // 홈 ↔ 내 클럽 전환(왼쪽 메뉴)
@@ -2185,6 +2201,7 @@ function start(){
   const sz=season(), opp=sz && clubById(sz.opp[sz.md]);
   S.cpuActive=!opp || opp.rep>CONFIG.cpu.activeAbove;
   const me=clubById(SAVE.club);
+  TEAMFORM[0]=(me&&SQUADS[me.abbr]?.f)||"4-4-2"; TEAMFORM[1]=(opp&&SQUADS[opp.abbr]?.f)||"4-4-2";   // 두 팀 각자 포메이션으로 진영
   TEAM[0]=teamTag(me,"레드"); TEAM[1]=teamTag(opp,"블루");                // 점수판 팀 이름: 영어 약자(맨유 → MNU)
   document.querySelector(".hud .t0").textContent=TEAM[0]; document.querySelector(".hud .t1").textContent=TEAM[1];
   S.names=[...matchNames(me,true), ...matchNames(opp,false)];   // 선수 머리 위 이름(내 팀은 내가 고른 선발, 상대는 기본 선발)     // 상대 팀 별이 4개 이하면 적극 수비(발 뻗기·협력 압박·슬라이딩)를 쓰지 않음
