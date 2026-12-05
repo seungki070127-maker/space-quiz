@@ -103,8 +103,17 @@ small { color: var(--muted); }
     </div>
   </section>
 
+  <section aria-labelledby="lj-legs-title">
+    <h2 id="lj-legs-title">3. 다리 각도 유지</h2>
+    <div id="lj-legs" aria-live="polite"><p>아직 분석한 영상이 없어요.</p></div>
+    <div class="row" style="margin-top:12px">
+      <button id="lj-go-toe" type="button" disabled>발끝 이륙 프레임</button>
+      <button id="lj-go-pull" type="button" disabled>당기기 시작 프레임</button>
+    </div>
+  </section>
+
   <section aria-labelledby="lj-res-title">
-    <h2 id="lj-res-title">3. 결과</h2>
+    <h2 id="lj-res-title">4. 착지 결과</h2>
     <div id="lj-result" aria-live="polite"><p>아직 분석한 영상이 없어요.</p></div>
   </section>
 </main>
@@ -112,14 +121,16 @@ small { color: var(--muted); }
 <script src="mp4/mp4box.all.min.js"></script>
 <script type="module">
 import { analyzeLanding, KPT_MIN } from "./landing.js";
+import { analyzeLegHold, trunkThighAngle, HOLD_TOL } from "./legs.js";
 
 const $ = (id) => document.getElementById(id);
 const abs = (p) => new URL(p, document.baseURI).href;
-const LJ = (window.LJ = { frames: [], result: null, done: false, cur: 0, mode: "", ms: 0 });
+const LJ = (window.LJ = { frames: [], result: null, legs: null, done: false, cur: 0, mode: "", ms: 0 });
 const ui = {
   file: $("lj-file"), clear: $("lj-clear"), name: $("lj-name"), status: $("lj-status"), bar: $("lj-bar"), fps: $("lj-fps"),
   view: $("lj-view"), video: $("lj-video"), seek: $("lj-seek"), frame: $("lj-frame"), result: $("lj-result"),
   first: $("lj-first"), prev: $("lj-prev"), next: $("lj-next"), goTake: $("lj-go-takeoff"), goLand: $("lj-go-land"),
+  legs: $("lj-legs"), goToe: $("lj-go-toe"), goPull: $("lj-go-pull"),
 };
 const vctx = ui.view.getContext("2d");
 function say(msg, warn = false) { ui.status.textContent = msg; ui.status.classList.toggle("warn", warn); }
@@ -406,6 +417,11 @@ async function show(i) {
   let tag = "";
   if (r && r.takeoff && i === r.takeoff.i) tag = " · 이륙";
   if (r && r.feet) { if (r.feet.L && i === r.feet.L.i) tag += " · 왼발 착지"; if (r.feet.R && i === r.feet.R.i) tag += " · 오른발 착지"; }
+  const h = LJ.legs;
+  if (h && h.toeOff && i === h.toeOff.i) tag += " · 발끝 이륙";
+  if (h && h.pull && i === h.pull.i) tag += " · 당기기 시작";
+  const ta = trunkThighAngle(f[i].kp);
+  if (ta !== null) tag += " · 상체–허벅지 " + Math.round(ta) + "°";
   ui.frame.textContent = "프레임 " + i + " / " + (f.length - 1) + " · " + f[i].t.toFixed(3) + "초" + tag;
   const my = ++showing;
   try { await seekVideo(ui.video, f[i].t + gap() / 2); } catch (e) { /* 영상 재생기로 못 열면 검은 바탕에 뼈대만 */ }
@@ -439,11 +455,37 @@ function renderResult(r, mode) {
   ui.result.append(el("p", "착지 = 한쪽 발이라도 앞으로 나간 뒤 바닥에서 거의 안 움직이게 된 첫 프레임. 화면에서 프레임을 넘겨 직접 확인해 주세요.", "lead"));
 }
 
+// 다리 각도 유지 판단 (글자는 모두 textContent로)
+function renderLegs(h) {
+  ui.legs.replaceChildren();
+  if (!h.ok) {
+    ui.legs.append(el("p", "판단 못 함: " + h.reason, "big"));
+    return;
+  }
+  const s = (x) => x.toFixed(3) + "초";
+  const verdict = h.pass
+    ? "자세가 완벽해요. 발끝이 떨어진 뒤 " + s(h.hold) + " 동안 다리 각도를 유지했어요."
+    : "문제: 발끝이 떨어진 뒤 " + s(h.hold) + "만 유지하고 다리를 당겼어요. 끝까지 밀어 주세요.";
+  ui.legs.append(el("p", verdict, "big"));
+  const dl = el("dl"), add = (k, v) => dl.append(el("dt", k), el("dd", v));
+  add("유지 시간", s(h.hold) + " (체공의 " + Math.round(100 * h.holdPct) + "%)");
+  add("기준 (임시)", s(h.minHold) + " 이상");
+  add("발끝 이륙", h.toeOff.t.toFixed(3) + "초 (프레임 " + h.toeOff.i + ")");
+  add("이륙 때 상체–허벅지", Math.round(h.angle0) + "°");
+  add("당기기 시작", h.pull ? h.pull.t.toFixed(3) + "초 (프레임 " + h.pull.i + ")" : "착지할 때까지 안 당김");
+  add("유지 중 가장 접힌 각도", Math.round(h.dip) + "°" + (h.dip < h.limit ? " (잠깐 접혔다 다시 폄)" : ""));
+  if (h.skipped) add("흐려서 뺀 프레임", h.skipped + "개");
+  ui.legs.append(dl);
+  ui.legs.append(el("p", "상체(골반–목 선)와 허벅지(엉덩이–무릎 선) 사이 각도가 이륙 때보다 " + HOLD_TOL + "° 넘게 줄어든 뒤 다시 안 펴지는 순간을 당기기 시작으로 봐요. 무릎 아래는 접혀도 돼요.", "lead"));
+}
+
 // ---------- 흐름 ----------
 function setControls(on) {
   for (const b of [ui.seek, ui.first, ui.prev, ui.next]) b.disabled = !on;
   ui.goTake.disabled = !(on && LJ.result && LJ.result.takeoff);
   ui.goLand.disabled = !(on && LJ.result && LJ.result.ok);
+  ui.goToe.disabled = !(on && LJ.legs && LJ.legs.toeOff);
+  ui.goPull.disabled = !(on && LJ.legs && LJ.legs.pull);
 }
 let url = null, running = Promise.resolve(), myRun = 0;
 const alive = () => myRun === runId;
@@ -452,7 +494,8 @@ async function reset() {
   const id = ++runId;
   await Promise.race([running.catch(() => {}), new Promise((r) => setTimeout(r, 8000))]);
   if (id !== runId) return false;   // 그 사이 또 다른 요청이 들어옴
-  Object.assign(LJ, { frames: [], result: null, done: false, cur: 0, mode: "", ms: 0 });
+  Object.assign(LJ, { frames: [], result: null, legs: null, done: false, cur: 0, mode: "", ms: 0 });
+  ui.legs.replaceChildren(el("p", "아직 분석한 영상이 없어요."));
   track = null; stale = 0; refArea = 0; setControls(false); ui.bar.value = 0;
   ui.video.removeAttribute("src"); ui.video.load();
   if (url) { URL.revokeObjectURL(url); url = null; }
@@ -493,8 +536,11 @@ async function analyze(file) {
   LJ.mode = mode; LJ.ms = Math.round(performance.now() - started);
   const r = (LJ.result = analyzeLanding(LJ.frames));
   renderResult(r, mode);
+  const h = (LJ.legs = analyzeLegHold(LJ.frames, r));
+  renderLegs(h);
   ui.seek.max = LJ.frames.length - 1; setControls(true);
-  say(r.ok ? "분석 완료: 착지 " + r.first.t.toFixed(3) + "초" : "분석 완료: 착지를 찾지 못했어요", !r.ok);
+  const legMsg = h.ok ? (h.pass ? " · 다리 각도 유지: 자세가 완벽해요" : " · 다리 각도 유지: 문제 있음") : " · 다리 각도 유지: 판단 못 함";
+  say((r.ok ? "분석 완료: 착지 " + r.first.t.toFixed(3) + "초" : "분석 완료: 착지를 찾지 못했어요") + legMsg, !r.ok || (h.ok && !h.pass));
   ui.bar.value = 1; LJ.done = true;
   await show(r.ok ? r.first.i : r.takeoff ? r.takeoff.i : 0);
 }
@@ -521,6 +567,8 @@ ui.prev.addEventListener("click", () => show(LJ.cur - 1));
 ui.next.addEventListener("click", () => show(LJ.cur + 1));
 ui.goTake.addEventListener("click", () => LJ.result && LJ.result.takeoff && show(LJ.result.takeoff.i));
 ui.goLand.addEventListener("click", () => LJ.result && LJ.result.ok && show(LJ.result.first.i));
+ui.goToe.addEventListener("click", () => LJ.legs && LJ.legs.toeOff && show(LJ.legs.toeOff.i));
+ui.goPull.addEventListener("click", () => LJ.legs && LJ.legs.pull && show(LJ.legs.pull.i));
 document.addEventListener("keydown", (e) => {
   if (!LJ.done || e.target.closest("input, select")) return;
   if (e.key === "ArrowLeft") { show(LJ.cur - 1); e.preventDefault(); }
