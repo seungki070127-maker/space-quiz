@@ -325,7 +325,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 .mc-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .mc-head small{display:block;font-family:var(--cond);letter-spacing:.22em;font-weight:700;font-size:10px;color:rgba(205,215,255,.62)}
 .mc-head h3{margin:1px 0 0;font-size:clamp(14px,2.2vw,20px);font-weight:800}
-.mc-form{padding:3px 10px;border-radius:6px;background:var(--lime);color:#111;font-family:var(--cond);font-weight:800;font-size:clamp(13px,1.8vw,16px)}
+.mc-form{padding:3px 24px 3px 10px;border:0;border-radius:6px;background:var(--lime) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23111'/%3E%3C/svg%3E") no-repeat right 8px center;color:#111;font-family:var(--cond);font-weight:800;font-size:clamp(13px,1.8vw,16px);-webkit-appearance:none;appearance:none;cursor:pointer}
+.mc-form:focus-visible{outline:3px solid #fff;outline-offset:2px}.mc-form:disabled{cursor:default;background-image:none;padding-right:10px}
 .mc-pitch{position:relative;justify-self:center;width:min(100%,380px);aspect-ratio:68/105;border-radius:8px;overflow:hidden;
   background:repeating-linear-gradient(180deg,#2f7a3a 0 8.33%,#358442 8.33% 16.66%);box-shadow:inset 0 0 40px rgba(0,0,0,.35)}
 .mc-lines{position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px)}
@@ -630,7 +631,7 @@ addEventListener("load",()=>{
       </div>
       <div class="hm-club" id="hmClub" hidden>
         <section class="mc-pitchbox" aria-labelledby="mcTitle">
-          <header class="mc-head"><div><small>STARTING XI</small><h3 id="mcTitle"></h3></div><p class="mc-hint" id="mcHint" aria-live="polite"></p><div class="mc-hr"><button class="mc-reset" id="mcReset" type="button">기본으로</button><span class="mc-form" id="mcForm"></span></div></header>
+          <header class="mc-head"><div><small>STARTING XI</small><h3 id="mcTitle"></h3></div><p class="mc-hint" id="mcHint" aria-live="polite"></p><div class="mc-hr"><button class="mc-reset" id="mcReset" type="button">기본으로</button><label class="sr" for="mcForm">포메이션</label><select class="mc-form" id="mcForm" aria-label="포메이션 바꾸기"></select></div></header>
           <div class="mc-pitch" id="mcPitch">
             <svg class="mc-lines" viewBox="0 0 68 105" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="rgba(255,255,255,.55)" stroke-width=".45">
               <rect x="1" y="1" width="66" height="103"/><line x1="1" y1="52.5" x2="67" y2="52.5"/><circle cx="34" cy="52.5" r="9.15"/>
@@ -1574,6 +1575,14 @@ function clubXI(code,sq){
   const ok=Array.isArray(v) && v.length===11 && new Set(v).size===11 && v.every(i=>Number.isInteger(i)&&i>=0&&i<sq.p.length);
   return ok ? [...v] : [...sq.x];
 }
+const FORMS=["4-4-2","4-3-3","4-2-3-1","4-1-4-1","4-4-1-1","4-5-1","4-1-2-1-2","3-5-2","3-4-3","3-4-2-1","3-4-1-2","5-3-2","5-4-1"];   // 내 클럽에서 고를 수 있는 포메이션
+const okForm=f=>typeof f==="string" && /^\d(-\d){1,4}$/.test(f) && f.split("-").reduce((a,b)=>a+ +b,0)===10;
+function clubForm(code,sq){ const v=SAVE.forms && SAVE.forms[code]; return okForm(v)?v:(sq&&sq.f)||"4-4-2"; }   // 내가 바꾼 포메이션(없으면 구단 기본)
+function saveForm(code,f,sq){
+  if (!SAVE.forms || typeof SAVE.forms!=="object") SAVE.forms={};
+  if (f===sq.f) delete SAVE.forms[code]; else SAVE.forms[code]=f;
+  writeSave();
+}
 function saveXI(code,xi,sq){
   if (!SAVE.lineups || typeof SAVE.lineups!=="object") SAVE.lineups={};
   if (xi.every((v,i)=>v===sq.x[i])) delete SAVE.lineups[code]; else SAVE.lineups[code]=xi;
@@ -1595,10 +1604,12 @@ function openClub(){
   $("mcTitle").textContent=club?club.name:"내 클럽";
   const pitch=$("mcPitch"); pitch.querySelectorAll(".mc-p").forEach(e=>e.remove());
   const bench=$("mcBench"); bench.replaceChildren();
-  if (!sq){ $("mcForm").textContent="-"; $("mcCnt").textContent=""; $("mcReset").hidden=true; const p=document.createElement("p"); p.className="mc-row"; p.style.gridTemplateColumns="1fr"; p.textContent="이 팀은 아직 선수 정보가 없어요"; bench.append(p); return; }
-  $("mcForm").textContent=sq.f; pitch.style.setProperty("--kit",club.col==="#f4f4f4"?"#f4f4f4":club.col); pitch.style.setProperty("--kitink",crestText(club));
-  const xiIdx=clubXI(club.abbr,sq), xi=xiIdx.map(i=>sq.p[i]), lines=sq.f.split("-").map(Number);
-  $("mcReset").hidden=xiIdx.every((v,i)=>v===sq.x[i]);
+  if (!sq){ { const sel=$("mcForm"), o=document.createElement("option"); o.textContent="-"; sel.replaceChildren(o); sel.disabled=true; } $("mcCnt").textContent=""; $("mcReset").hidden=true; const p=document.createElement("p"); p.className="mc-row"; p.style.gridTemplateColumns="1fr"; p.textContent="이 팀은 아직 선수 정보가 없어요"; bench.append(p); return; }
+  { const sel=$("mcForm"), cur=clubForm(club.abbr,sq), list=FORMS.includes(sq.f)?FORMS:[sq.f,...FORMS];
+    sel.disabled=false; sel.replaceChildren(...list.map(f=>{ const o=document.createElement("option"); o.value=f; o.textContent=f+(f===sq.f?" (기본)":""); o.selected=f===cur; return o; })); }
+  pitch.style.setProperty("--kit",club.col==="#f4f4f4"?"#f4f4f4":club.col); pitch.style.setProperty("--kitink",crestText(club));
+  const xiIdx=clubXI(club.abbr,sq), xi=xiIdx.map(i=>sq.p[i]), lines=clubForm(club.abbr,sq).split("-").map(Number);
+  $("mcReset").hidden=xiIdx.every((v,i)=>v===sq.x[i]) && clubForm(club.abbr,sq)===sq.f;
   $("mcHint").textContent=mcSel ? `${plShort(sq.p[mcSel.idx])} 선택 → 바꿀 선수를 누르세요` : "선수를 눌러 바꿀 수 있어요";
   const place=(k,x,y,gk)=>{ const pl=xi[k], pi=xiIdx[k];
     const d=document.createElement("button"); d.type="button"; d.className="mc-p"+(gk?" gk":"")+(mcSel&&mcSel.kind==="xi"&&mcSel.idx===pi?" sel":"");
@@ -1628,7 +1639,7 @@ function matchNames(club,mine){
   const sq=club && SQUADS[club.abbr]; if (!sq) return Array(11).fill(null);
   const xi=mine?clubXI(club.abbr,sq):sq.x, out=Array(11).fill(null);
   // 선발 순서는 줄마다 오른쪽 측면부터. 경기 선수는 줄마다 z 작은 쪽부터라서, 오른쪽이 +z 인 우리 팀(오른쪽 공격)은 줄 안 순서를 뒤집음
-  const lines=String(sq.f||"4-4-2").split("-").map(Number), slots=[0]; let n=1;   // 포메이션 줄마다
+  const lines=(mine?clubForm(club.abbr,sq):String(sq.f||"4-4-2")).split("-").map(Number), slots=[0]; let n=1;   // 포메이션 줄마다
   for (const c of lines){ const row=Array.from({length:c},(_,i)=>n+i); slots.push(...(mine?row.reverse():row)); n+=c; }
   if (slots.length!==11) slots.splice(0,slots.length,...Array.from({length:11},(_,i)=>i));
   xi.forEach((pi,k)=>{ out[slots[k]]=shortTag(sq.p[pi]); }); return out;
@@ -2201,7 +2212,7 @@ function start(){
   const sz=season(), opp=sz && clubById(sz.opp[sz.md]);
   S.cpuActive=!opp || opp.rep>CONFIG.cpu.activeAbove;
   const me=clubById(SAVE.club);
-  TEAMFORM[0]=(me&&SQUADS[me.abbr]?.f)||"4-4-2"; TEAMFORM[1]=(opp&&SQUADS[opp.abbr]?.f)||"4-4-2";   // 두 팀 각자 포메이션으로 진영
+  TEAMFORM[0]=me&&SQUADS[me.abbr]?clubForm(me.abbr,SQUADS[me.abbr]):"4-4-2"; TEAMFORM[1]=(opp&&SQUADS[opp.abbr]?.f)||"4-4-2";   // 두 팀 각자 포메이션으로 진영
   TEAM[0]=teamTag(me,"레드"); TEAM[1]=teamTag(opp,"블루");                // 점수판 팀 이름: 영어 약자(맨유 → MNU)
   document.querySelector(".hud .t0").textContent=TEAM[0]; document.querySelector(".hud .t1").textContent=TEAM[1];
   S.names=[...matchNames(me,true), ...matchNames(opp,false)];   // 선수 머리 위 이름(내 팀은 내가 고른 선발, 상대는 기본 선발)     // 상대 팀 별이 4개 이하면 적극 수비(발 뻗기·협력 압박·슬라이딩)를 쓰지 않음
@@ -2872,7 +2883,14 @@ $("pMore").onclick=()=>pToast("추가 옵션은 준비 중이에요");
 $("bGoogle").onclick=loginGoogle; $("bGuest").onclick=loginGuest;
 $("bLogout").onclick=()=>setMode("login");
 $("hmGo").onclick=start;
-$("mcReset").onclick=()=>{ const c=clubById(SAVE.club); if (SAVE.lineups&&c) delete SAVE.lineups[c.abbr]; mcSel=null; writeSave(); openClub(); $("mcHint").textContent="기본 선발로 되돌렸어요"; };
+$("mcForm").onchange=e=>{ const c=clubById(SAVE.club), sq=c&&SQUADS[c.abbr]; if (!sq) return; saveForm(c.abbr,e.target.value,sq); mcSel=null; openClub();
+  if (S.mode==="paused"){                                   // 경기 중(일시정지 교체 화면): 바로 진영과 이름표에 적용
+    TEAMFORM[0]=e.target.value; const F=buildForm(TEAMFORM[0]);
+    for (const p of players) if (p.team===0){ const [hx,hz,role]=F[p.i]; p.hx=hx; p.hz=hz; p.role=role; p.gk=role==="GK"; p.open=null; p.runPh=null; }
+    if (S.names) S.names.splice(0,11,...matchNames(c,true));
+  }
+  $("mcHint").textContent=`포메이션 ${e.target.value}로 바꿨어요`; $("mcForm").focus(); };
+$("mcReset").onclick=()=>{ const c=clubById(SAVE.club); if (SAVE.lineups&&c) delete SAVE.lineups[c.abbr]; if (SAVE.forms&&c) delete SAVE.forms[c.abbr]; mcSel=null; writeSave(); openClub(); $("mcHint").textContent="기본 선발로 되돌렸어요"; };
 for (const b of document.querySelectorAll(".hm-nav [data-view]")) b.onclick=()=>homeView(b.dataset.view);
 for (const b of document.querySelectorAll("#ovHome [data-soon]")) b.onclick=()=>hmToast(`${b.dataset.soon}은(는) 준비 중이에요`);
 $("bHome1").onclick=$("bHome2").onclick=()=>setMode("home");
