@@ -12,7 +12,7 @@
 //     그 구간의 첫 프레임을 그 발의 착지로 봐요. 프레임 사이 속도가 아니라 구간 전체로 봐서,
 //     높은 fps에서 관절이 조금씩 흔들려도 멈춤을 놓치지 않아요.
 //     바닥 높이를 미리 정하지 않아서, 두 발이 화면에서 다른 높이에 닿아도 발마다 맞게 잡혀요.
-//  4) 두 발 중 늦게 닿은 발이 "두 발 착지"예요.
+//  4) 한쪽 발만 닿아도 착지예요: 먼저 닿은 발이 "착지"(first). 두 발 다 찾으면 늦게 닿은 발이 "두 발 착지"(both).
 
 export const KPT_MIN = 0.3;      // 이 신뢰도 이상인 관절만 씀
 export const BASE_PART = 0.3;    // 다리 길이·바닥 위치를 잡는 영상 앞부분 비율
@@ -122,10 +122,9 @@ export function analyzeLanding(frames) {
       if (stillAt(tr, frames, i, leg)) feet[name] = { i, t: frames[i].t, heel: tr[i].heel };
     }
   }
-  if (!feet.L || !feet.R) {
-    const miss = !feet.L && !feet.R ? "두 발" : !feet.L ? "왼발" : "오른발";
-    return fail(miss + "이 바닥에 멈춘 순간(착지)을 찾지 못했어요. 착지 뒤까지 찍혔는지, 카메라가 고정됐는지 확인해 주세요.", { leg, takeoff, feet });
-  }
-  const last = feet.L.i >= feet.R.i ? feet.L : feet.R;
-  return { ok: true, leg, takeoff, feet, both: { i: last.i, t: last.t } };
+  if (!feet.L && !feet.R) return fail("발이 바닥에 멈춘 순간(착지)을 찾지 못했어요. 착지 뒤까지 찍혔는지, 카메라가 고정됐는지 확인해 주세요.", { leg, takeoff, feet });
+  // 한쪽 발만 닿아도 착지: 먼저 닿은 발
+  const [foot, f] = Object.entries(feet).reduce((a, b) => (b[1].i < a[1].i ? b : a));
+  const both = feet.L && feet.R ? (feet.L.i >= feet.R.i ? feet.L : feet.R) : null;
+  return { ok: true, leg, takeoff, feet, first: { i: f.i, t: f.t, foot }, both: both ? { i: both.i, t: both.t } : null };
 }

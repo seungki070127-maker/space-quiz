@@ -9,14 +9,14 @@ const DIST = 2 * LEG;            // 앞으로(화면 왼쪽으로) 2×다리 길
 const PEAK = 0.6 * LEG;
 
 // 발 하나의 바닥 위치(뒤꿈치 기준)를 t에 대해 돌려줌. lift: 착지 높이 차이(먼 발은 화면에서 위)
-function footAt(t, lift = 0) {
+function footAt(t, lift = 0, flight = FLIGHT) {
   if (t <= T_TAKEOFF) return [START_X, GROUND];
-  if (t >= T_LAND) return [START_X - DIST, GROUND - lift];
-  const u = (t - T_TAKEOFF) / FLIGHT;
+  if (t >= T_TAKEOFF + flight) return [START_X - DIST, GROUND - lift];
+  const u = (t - T_TAKEOFF) / flight;
   return [START_X - DIST * u, GROUND - lift * u - 4 * PEAK * u * (1 - u)];
 }
 // 26개 관절 중 계산에 쓰는 점만 채움 (나머지는 신뢰도 0)
-function makeFrame(t, { liftR = 0 } = {}) {
+function makeFrame(t, { liftR = 0, delayR = 0, hideR = false } = {}) {
   const kp = Array.from({ length: 26 }, () => [0, 0, 0]);
   const put = (side, [hx, hy]) => {
     const [hip, ankle, toe, heel] = side === "L" ? [11, 15, 20, 24] : [12, 16, 21, 25];
@@ -26,7 +26,8 @@ function makeFrame(t, { liftR = 0 } = {}) {
     kp[hip] = [hx - 10, hy - 30 - LEG, 0.8];
   };
   put("L", footAt(t));
-  put("R", footAt(t, liftR));
+  put("R", footAt(t, liftR, FLIGHT + delayR));
+  if (hideR && t > T_TAKEOFF + 0.1) for (const j of [16, 21, 25]) kp[j][2] = 0;   // 오른발이 가려져 안 보임
   return { t, kp };
 }
 function makeJump(opts = {}, end = END, fps = FPS, noise = 0) {
@@ -45,7 +46,7 @@ function makeJump(opts = {}, end = END, fps = FPS, noise = 0) {
 test("lands on synthetic jump", () => {
   const r = analyzeLanding(makeJump());
   assert.equal(r.ok, true, r.reason);
-  assert.ok(Math.abs(r.both.t - T_LAND) <= 1 / FPS, `착지 ${r.both.t}`);
+  assert.ok(Math.abs(r.first.t - T_LAND) <= 1 / FPS, `착지 ${r.first.t}`);
   assert.ok(Math.abs(r.takeoff.t - T_TAKEOFF) <= 1 / FPS, `이륙 ${r.takeoff.t}`);
   for (const f of ["L", "R"]) assert.ok(Math.abs(r.feet[f].heel[0] - (START_X - DIST)) <= 0.05 * LEG);
 });
@@ -65,7 +66,7 @@ test("low confidence frames are skipped", () => {
   for (const i of [mid - 1, mid, mid + 1]) frames[i].kp = null;
   const r = analyzeLanding(frames);
   assert.equal(r.ok, true, r.reason);
-  assert.equal(r.both.i, base.both.i);
+  assert.equal(r.first.i, base.first.i);
 });
 
 test("no landing in video", () => {
@@ -79,6 +80,23 @@ for (const [fps, noise] of [[30, 0.02], [60, 0.02], [120, 0.02], [240, 0.01], [2
   test(`noisy keypoints at ${fps}fps, noise ${noise * 100}% of leg`, () => {
     const r = analyzeLanding(makeJump({}, END, fps, noise));
     assert.equal(r.ok, true, r.reason);
-    assert.ok(Math.abs(r.both.t - T_LAND) <= 0.05, `착지 ${r.both.t} (참값 ${T_LAND})`);
+    assert.ok(Math.abs(r.first.t - T_LAND) <= 0.05, `착지 ${r.first.t} (참값 ${T_LAND})`);
   });
 }
+
+// 한쪽 발만 닿아도 그 순간이 착지예요
+test("first foot down counts as landing", () => {
+  const r = analyzeLanding(makeJump({ delayR: 0.2 }));
+  assert.equal(r.ok, true, r.reason);
+  assert.equal(r.first.foot, "L");
+  assert.ok(Math.abs(r.first.t - T_LAND) <= 1 / FPS, `착지 ${r.first.t}`);
+  assert.ok(Math.abs(r.feet.R.t - (T_LAND + 0.2)) <= 1 / FPS, `오른발 ${r.feet.R.t}`);
+});
+
+test("landing found when only one foot is visible", () => {
+  const r = analyzeLanding(makeJump({ hideR: true }));
+  assert.equal(r.ok, true, r.reason);
+  assert.equal(r.first.foot, "L");
+  assert.equal(r.feet.R, undefined);
+  assert.ok(Math.abs(r.first.t - T_LAND) <= 1 / FPS);
+});

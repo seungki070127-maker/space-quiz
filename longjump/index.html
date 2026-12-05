@@ -421,7 +421,8 @@ function renderResult(r, mode) {
   const add = (k, v, cls) => { dl.append(el("dt", k), el("dd", v, cls)); };
   const px = (p) => "x " + p[0].toFixed(1) + ", y " + p[1].toFixed(1) + " px";
   if (r.ok) {
-    add("두 발 착지", r.both.t.toFixed(3) + "초 (프레임 " + r.both.i + ")", "big");
+    add("착지", r.first.t.toFixed(3) + "초 (프레임 " + r.first.i + ", " + (r.first.foot === "L" ? "왼발" : "오른발") + "이 먼저)", "big");
+    add("두 발 모두 착지", r.both ? r.both.t.toFixed(3) + "초 (프레임 " + r.both.i + ")" : "한쪽 발만 찾음");
   } else {
     ui.result.append(el("p", "착지를 찾지 못했어요: " + r.reason));
   }
@@ -431,11 +432,11 @@ function renderResult(r, mode) {
     add(name + " 착지", ft ? ft.t.toFixed(3) + "초 (프레임 " + ft.i + ")" : "못 찾음");
     if (ft) add(name + " 뒤꿈치", px(ft.heel));
   }
-  if (r.ok && r.takeoff) add("체공", (r.both.t - r.takeoff.t).toFixed(3) + "초 (두 발 착지 − 이륙)");
+  if (r.ok && r.takeoff) add("체공", (r.first.t - r.takeoff.t).toFixed(3) + "초 (착지 − 이륙)");
   if (r.leg) add("다리 길이", r.leg.toFixed(1) + " px (서 있을 때 엉덩이~발목)");
   add("프레임 읽기", mode);
   ui.result.append(dl);
-  ui.result.append(el("p", "착지 = 발이 앞으로 나간 뒤 바닥에서 거의 안 움직이게 된 첫 프레임. 화면에서 프레임을 넘겨 직접 확인해 주세요.", "lead"));
+  ui.result.append(el("p", "착지 = 한쪽 발이라도 앞으로 나간 뒤 바닥에서 거의 안 움직이게 된 첫 프레임. 화면에서 프레임을 넘겨 직접 확인해 주세요.", "lead"));
 }
 
 // ---------- 흐름 ----------
@@ -493,9 +494,9 @@ async function analyze(file) {
   const r = (LJ.result = analyzeLanding(LJ.frames));
   renderResult(r, mode);
   ui.seek.max = LJ.frames.length - 1; setControls(true);
-  say(r.ok ? "분석 완료: 두 발 착지 " + r.both.t.toFixed(3) + "초" : "분석 완료: 착지를 찾지 못했어요", !r.ok);
+  say(r.ok ? "분석 완료: 착지 " + r.first.t.toFixed(3) + "초" : "분석 완료: 착지를 찾지 못했어요", !r.ok);
   ui.bar.value = 1; LJ.done = true;
-  await show(r.ok ? r.both.i : r.takeoff ? r.takeoff.i : 0);
+  await show(r.ok ? r.first.i : r.takeoff ? r.takeoff.i : 0);
 }
 
 ui.file.addEventListener("change", async () => {
@@ -519,7 +520,7 @@ ui.first.addEventListener("click", () => show(0));
 ui.prev.addEventListener("click", () => show(LJ.cur - 1));
 ui.next.addEventListener("click", () => show(LJ.cur + 1));
 ui.goTake.addEventListener("click", () => LJ.result && LJ.result.takeoff && show(LJ.result.takeoff.i));
-ui.goLand.addEventListener("click", () => LJ.result && LJ.result.ok && show(LJ.result.both.i));
+ui.goLand.addEventListener("click", () => LJ.result && LJ.result.ok && show(LJ.result.first.i));
 document.addEventListener("keydown", (e) => {
   if (!LJ.done || e.target.closest("input, select")) return;
   if (e.key === "ArrowLeft") { show(LJ.cur - 1); e.preventDefault(); }
