@@ -333,9 +333,12 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 .fm-panel[hidden]{display:none}
 .fm-top{display:flex;justify-content:space-between;align-items:center}.fm-top h3{margin:0;color:#fff;font-size:clamp(16px,2.2vw,20px)}
 .fm-x{border:0;background:rgba(255,255,255,.1);color:#fff;width:34px;height:34px;border-radius:8px;font-size:16px;cursor:pointer}
-.fm-groups{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(8px,1.4vw,14px)}
-.fm-g h4{margin:0 0 6px;color:#9fb0e0;font-size:12px;letter-spacing:.12em}
-.fm-g div{display:flex;flex-direction:column;gap:6px}
+.fm-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}   /* 3백·4백·5백: 전체 폭을 3등분한 큰 상자 */
+.fm-tab{border:2px solid rgba(150,175,255,.3);background:rgba(20,30,70,.7);color:#e8ecfb;border-radius:12px;padding:clamp(10px,2.2vh,18px) 8px;
+  font-weight:800;font-size:clamp(18px,2.8vw,26px);cursor:pointer}
+.fm-tab[aria-selected="true"]{background:var(--lime);color:#111;border-color:var(--lime)}
+.fm-tab:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.fm-groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;align-content:start}
 .fm-b{border:1px solid rgba(150,175,255,.3);background:rgba(20,30,70,.7);color:#e8ecfb;border-radius:8px;padding:7px 10px;font-family:var(--cond);font-weight:800;font-size:15px;text-align:left;cursor:pointer}
 .fm-b small{font-family:inherit;font-weight:600;color:#9fb0e0;margin-left:6px;font-size:11px}
 .fm-b[aria-pressed="true"]{background:var(--lime);color:#111;border-color:var(--lime)}.fm-b[aria-pressed="true"] small{color:#333}
@@ -645,7 +648,8 @@ addEventListener("load",()=>{
       <div class="hm-club" id="hmClub" hidden>
         <div class="fm-panel" id="fmPanel" role="dialog" aria-modal="false" aria-labelledby="fmTitle" hidden>
           <div class="fm-top"><h3 id="fmTitle">포메이션</h3><button class="fm-x" id="fmX" type="button" aria-label="닫기">✕</button></div>
-          <div class="fm-groups" id="fmGroups"></div>
+          <div class="fm-tabs" id="fmTabs" role="tablist" aria-label="수비 라인"></div>
+          <div class="fm-groups" id="fmGroups" role="tabpanel"></div>
         </div>
         <section class="mc-pitchbox" aria-labelledby="mcTitle">
           <header class="mc-head"><div><small>STARTING XI</small><h3 id="mcTitle"></h3></div><p class="mc-hint" id="mcHint" aria-live="polite"></p><div class="mc-hr"><button class="mc-reset" id="mcReset" type="button">기본으로</button><button class="mc-form" id="mcForm" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="fmPanel">포메이션</button></div></header>
@@ -1624,15 +1628,17 @@ function openClub(){
   if (!sq){ $("mcForm").disabled=true; closeForm(); $("mcCnt").textContent=""; $("mcReset").hidden=true; const p=document.createElement("p"); p.className="mc-row"; p.style.gridTemplateColumns="1fr"; p.textContent="이 팀은 아직 선수 정보가 없어요"; bench.append(p); return; }
   { const cur=clubForm(club.abbr,sq), list=[...new Set([...FORMS,sq.f,cur])];   // 목록 + 구단 기본·저장된 것이 목록에 없으면 끝에 추가
     $("mcForm").disabled=false; $("mcForm").setAttribute("aria-label",`포메이션 바꾸기 (지금 ${cur})`);
-    const g=$("fmGroups"); g.replaceChildren();
-    for (const d of [4,3,5]){                                  // 수비 라인(첫 숫자) 기준으로 4백·3백·5백
-      const fs=list.filter(f=>+f.split("-")[0]===d); if (!fs.length) continue;
-      const sec=document.createElement("section"); sec.className="fm-g"; const h=document.createElement("h4"); h.textContent=`${d}백`; const box=document.createElement("div");
-      for (const f of fs){ const b=document.createElement("button"); b.type="button"; b.className="fm-b"; b.setAttribute("aria-pressed",String(f===cur)); b.textContent=f;
+    const tabs=$("fmTabs"), g=$("fmGroups"); tabs.replaceChildren();
+    const show=d=>{                                            // 수비 라인(첫 숫자)이 d 인 포메이션만 아래에
+      for (const t of tabs.children) t.setAttribute("aria-selected",String(+t.dataset.d===d));
+      g.replaceChildren(...list.filter(f=>+f.split("-")[0]===d).map(f=>{ const b=document.createElement("button"); b.type="button"; b.className="fm-b"; b.setAttribute("aria-pressed",String(f===cur)); b.textContent=f;
         if (f===sq.f){ const sm=document.createElement("small"); sm.textContent="기본"; b.append(sm); }
-        b.onclick=()=>setForm(f); box.append(b); }
-      sec.append(h,box); g.append(sec);
-    } }
+        b.onclick=()=>setForm(f); return b; }));
+    };
+    for (const d of [3,4,5]){                                  // 3백 · 4백 · 5백 큰 상자
+      const t=document.createElement("button"); t.type="button"; t.className="fm-tab"; t.role="tab"; t.dataset.d=d; t.textContent=`${d}백`; t.onclick=()=>show(d); tabs.append(t);
+    }
+    show(+cur.split("-")[0]||4); }
   pitch.style.setProperty("--kit",club.col==="#f4f4f4"?"#f4f4f4":club.col); pitch.style.setProperty("--kitink",crestText(club));
   const xiIdx=clubXI(club.abbr,sq), xi=xiIdx.map(i=>sq.p[i]), lines=clubForm(club.abbr,sq).split("-").map(Number);
   $("mcReset").hidden=xiIdx.every((v,i)=>v===sq.x[i]) && clubForm(club.abbr,sq)===sq.f;
@@ -2917,7 +2923,7 @@ function setForm(f){ closeForm(); const c=clubById(SAVE.club), sq=c&&SQUADS[c.ab
     if (S.names) S.names.splice(0,11,...matchNames(c,true));
   }
   $("mcHint").textContent=`포메이션 ${f}로 바꿨어요`; $("mcForm").focus(); }
-function openForm(){ $("fmPanel").hidden=false; $("mcForm").setAttribute("aria-expanded","true"); ($("fmGroups").querySelector('[aria-pressed="true"]')||$("fmX")).focus(); }
+function openForm(){ $("fmPanel").hidden=false; $("mcForm").setAttribute("aria-expanded","true"); ($("fmTabs").querySelector('[aria-selected="true"]')||$("fmX")).focus(); }
 function closeForm(){ if ($("fmPanel").hidden) return; $("fmPanel").hidden=true; $("mcForm").setAttribute("aria-expanded","false"); }
 $("mcForm").onclick=()=>$("fmPanel").hidden?openForm():(closeForm(),$("mcForm").focus()); $("fmX").onclick=()=>{ closeForm(); $("mcForm").focus(); };
 $("mcReset").onclick=()=>{ const c=clubById(SAVE.club); if (SAVE.lineups&&c) delete SAVE.lineups[c.abbr]; if (SAVE.forms&&c) delete SAVE.forms[c.abbr]; mcSel=null; writeSave(); openClub(); $("mcHint").textContent="기본 선발로 되돌렸어요"; };
