@@ -327,6 +327,9 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 .mc-head h3{margin:1px 0 0;font-size:clamp(14px,2.2vw,20px);font-weight:800}
 .mc-form{padding:4px 12px;border:0;border-radius:6px;background:var(--lime);color:#111;font-family:var(--cond);font-weight:800;font-size:clamp(13px,1.8vw,16px);cursor:pointer}
 .mc-form:focus-visible{outline:3px solid #fff;outline-offset:2px}.mc-form:disabled{cursor:default;opacity:.6}
+.fs-float{position:fixed;z-index:70;left:max(8px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));width:40px;height:40px;border:0;border-radius:10px;background:rgba(10,16,32,.72);color:#fff;font-size:18px;cursor:pointer}
+.fs-float:focus-visible{outline:3px solid #fff;outline-offset:2px}
+body.in-game .fs-float{display:none}
 .fm-back{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:clamp(8px,2vh,20px) 16px;background:rgba(2,6,16,.62)}   /* 화면 가운데 네모 상자 */
 .fm-back[hidden]{display:none}
 .fm-box{position:relative;width:min(100%,900px);max-height:100%;display:flex;flex-direction:column;gap:clamp(8px,1.6vh,14px);padding:0 clamp(10px,1.6vw,18px) clamp(10px,1.8vh,18px);
@@ -467,6 +470,7 @@ addEventListener("load",()=>{
   <div class="hud-box"><span class="t0">레드</span><span id="score">0 - 0</span><span class="t1">블루</span></div><div class="hud-box clock" id="clock" aria-label="경기 시간">00:00</div>
 </div>
 <div class="corner" id="corner" hidden>
+  <button class="icon fs-btn" id="bFull" type="button" aria-pressed="false" aria-label="전체 화면">⛶</button>
   <button class="icon" id="bPose" aria-pressed="false" aria-label="포즈 관절 보기">🦴</button>
   <button class="icon" id="bMute" aria-pressed="false" aria-label="소리 끄기">🔊</button>
   <button class="icon" id="bPause" aria-label="일시정지">⏸</button>
@@ -703,6 +707,7 @@ addEventListener("load",()=>{
     <button class="btn sub" id="bHome1">홈으로</button>
   </section>
 </div>
+<button class="fs-btn fs-float" id="bFull2" type="button" aria-pressed="false" aria-label="전체 화면">⛶</button>
 <div class="fm-back" id="fmPanel" hidden>
   <div class="fm-box" role="dialog" aria-modal="true" aria-labelledby="fmTitle">
     <div class="fm-top"><h3 id="fmTitle">포메이션</h3><button class="fm-x" id="fmX" type="button" aria-label="닫기">✕</button></div>
@@ -2242,7 +2247,7 @@ function setMode(m){
   if (m!=="paused") closeSubs(false);
   S.mode=m;
   $("ovLogin").hidden=m!=="login"; $("ovCountry").hidden=m!=="country"; $("ovLeague").hidden=m!=="league"; $("ovClub").hidden=m!=="club"; $("ovProfile").hidden=m!=="profile"; $("ovNews").hidden=m!=="news"; $("ovHome").hidden=m!=="home"; $("ovTitle").hidden=m!=="title"; $("ovPause").hidden=m!=="paused"; $("ovFull").hidden=m!=="full";
-  const inGame=m==="playing"||m==="paused";
+  const inGame=m==="playing"||m==="paused"; document.body.classList.toggle("in-game",inGame);
   $("hud").hidden=MENU.has(m); $("corner").hidden=!inGame; $("pad").hidden=m!=="playing";
   if (m!=="playing"){ $("msg").hidden=true; keys.clear(); S.sprint=false; stick.id=null; stick.x=stick.z=0; S.charge=null; S.press=0; }
   if (m==="login") showLogin(); if (m==="title") showWho(); if (m==="country") PICK.country.open(SAVE.country);
@@ -2861,11 +2866,22 @@ addEventListener("blur",()=>keys.clear());
 const portraitMQ=matchMedia("(orientation: portrait)");
 const onOrient=()=>{ if (portraitMQ.matches && S.mode==="playing") setMode("paused"); };
 portraitMQ.addEventListener?.("change",onOrient);
-function lockLandscape(){
-  try { const el=document.documentElement, go=()=>screen.orientation?.lock?.("landscape").catch(()=>{});
-    if (!document.fullscreenElement && el.requestFullscreen && matchMedia("(pointer: coarse)").matches) el.requestFullscreen({navigationUI:"hide"}).then(go,()=>{}); else go(); } catch(e){}
+// 전체 화면: 터치(손가락 뗄 때)·클릭할 때만 브라우저가 허락함(pointerdown 은 터치에선 안 됨). 되면 가로 고정도 함께
+const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+const fsOK=()=>!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);   // 아티팩트 미리보기(iframe)처럼 막힌 곳은 false
+function enterFull(){
+  if (fsEl()) return Promise.resolve(true);
+  const el=document.documentElement, req=el.requestFullscreen?.bind(el)||el.webkitRequestFullscreen?.bind(el);
+  if (!req || !fsOK()) return Promise.resolve(false);
+  try { return Promise.resolve(req({navigationUI:"hide"})).then(()=>{ screen.orientation?.lock?.("landscape").catch(()=>{}); setTimeout(syncFullBtn,50); return true; },()=>false); } catch { return Promise.resolve(false); }
 }
-document.addEventListener("pointerdown",lockLandscape,{once:true});
+function exitFull(){ fsAuto=false; try { Promise.resolve((document.exitFullscreen||document.webkitExitFullscreen)?.call(document)).catch(()=>{}); } catch {} setTimeout(syncFullBtn,150); }
+let fsAuto=true;                                               // 처음 몇 번 터치에서 자동으로 전체 화면 시도(사용자가 직접 끄면 멈춤)
+const autoFull=()=>{ if (!fsAuto || fsEl() || !matchMedia("(pointer: coarse)").matches) return; enterFull().then(ok=>{ if (ok) fsAuto=false; }); };
+document.addEventListener("pointerup",autoFull,true); document.addEventListener("click",autoFull,true);
+function syncFullBtn(){ for (const b of document.querySelectorAll(".fs-btn")){ b.hidden=!fsOK(); b.setAttribute("aria-pressed",String(!!fsEl())); b.setAttribute("aria-label",fsEl()?"전체 화면 끄기":"전체 화면"); b.textContent=fsEl()?"🗗":"⛶"; } }
+for (const ev of ["fullscreenchange","webkitfullscreenchange"]) document.addEventListener(ev,()=>{ if (!fsEl()) fsAuto=false; syncFullBtn(); });
+addEventListener("resize",()=>setTimeout(syncFullBtn,60));   // 전체 화면이 켜지고 꺼지면 화면 크기도 바뀜 → 버튼 모양 다시 맞춤
 document.addEventListener("visibilitychange",()=>{ if (document.hidden && S.mode==="playing") setMode("paused"); });
 cv.addEventListener("pointerdown",e=>{
   if (S.mode!=="playing" || stick.id!==null || e.clientX>W*0.6) return;
@@ -2977,6 +2993,8 @@ $("sbQuit").onclick=()=>{ const q=$("sbQuit");
 $("bPause").onclick=()=>setMode(S.mode==="playing"?"paused":"playing");
 const togglePose=()=>{ showPose=!showPose; $("bPose").setAttribute("aria-pressed",showPose); };
 $("bPose").onclick=togglePose;
+for (const b of document.querySelectorAll(".fs-btn")) b.onclick=e=>{ e.stopPropagation(); if (fsEl()) exitFull(); else enterFull().then(ok=>{ if (!ok) hmToast?.("이 화면(미리보기)에서는 전체 화면이 막혀 있어요. 브라우저에서 직접 열어 주세요"); }); };
+syncFullBtn();
 $("bMute").onclick=()=>{ muted=!muted; const b=$("bMute"); b.textContent=muted?"🔇":"🔊"; b.setAttribute("aria-pressed",muted); b.setAttribute("aria-label",muted?"소리 켜기":"소리 끄기"); };
 
 muted=true; resetState(); muted=false;                    // 타이틀 배경용 초기 배치(소리 없이)
