@@ -1,0 +1,185 @@
+"""영상 속 사람을 RTMDet + RTMPose(Halpe26)로 찾아 관절 위치를 CSV로 저장해요.
+사용: python3 -I pose_csv.py <입력 영상> <출력 폴더> [--video]
+  --video : 뼈대만 그린 영상(pose_only.mp4)과 원본 위에 그린 영상(pose_overlay.mp4)도 만들어요.
+화면 녹화의 검은 테두리는 자동으로 잘라내요. 모델은 ../rtm 의 base64 파일에서 풀어 캐시에 둬요.
+착지 시험 페이지(longjump/index.html)와 같은 전처리·후처리·사람 고르기를 써요."""
+import sys, csv, os, subprocess, json, base64, re
+import numpy as np, cv2, onnxruntime as ort
+
+args = [a for a in sys.argv[1:] if not a.startswith("--")]
+src, out = args[0], args[1]
+MAKE_VIDEO = "--video" in sys.argv
+os.makedirs(out, exist_ok=True)
+
+def models():
+    rtm = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "rtm")
+    cache = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")), "longjump-rtm")
+    os.makedirs(cache, exist_ok=True)
+    det_p, pose_p = os.path.join(cache, "det.onnx"), os.path.join(cache, "pose.onnx")
+    if not os.path.exists(det_p):
+        open(det_p, "wb").write(base64.b64decode(open(os.path.join(rtm, "det.b64.txt")).read().strip()))
+    if not os.path.exists(pose_p):
+        txt = "".join(open(os.path.join(rtm, f"pose.part{i}.b64.txt")).read().strip() for i in (1, 2, 3))
+        open(pose_p, "wb").write(base64.b64decode(txt))
+    return det_p, pose_p
+det_p, pose_p = models()
+det = ort.InferenceSession(det_p, providers=["CPUExecutionProvider"])
+pose = ort.InferenceSession(pose_p, providers=["CPUExecutionProvider"])
+
+DET, PW, PH, KPT_MIN = 320, 192, 256, 0.3
+NAMES = ["코", "왼눈", "오른눈", "왼귀", "오른귀", "왼어깨", "오른어깨", "왼팔꿈치", "오른팔꿈치",
+         "왼손목", "오른손목", "왼엉덩이", "오른엉덩이", "왼무릎", "오른무릎", "왼발목", "오른발목",
+         "머리꼭대기", "목", "골반가운데", "왼엄지발가락", "오른엄지발가락", "왼새끼발가락", "오른새끼발가락",
+         "왼뒤꿈치", "오른뒤꿈치"]
+# (a, b, 쪽) 쪽: L 왼쪽, R 오른쪽, C 가운데
+LINKS = [(17, 18, "C"), (18, 19, "C"), (0, 18, "C"), (0, 1, "L"), (0, 2, "R"), (1, 3, "L"), (2, 4, "R"),
+         (18, 5, "L"), (18, 6, "R"), (5, 7, "L"), (7, 9, "L"), (6, 8, "R"), (8, 10, "R"),
+         (19, 11, "L"), (19, 12, "R"), (11, 13, "L"), (13, 15, "L"), (12, 14, "R"), (14, 16, "R"),
+         (15, 24, "L"), (15, 20, "L"), (15, 22, "L"), (20, 22, "L"), (24, 20, "L"),
+         (16, 25, "R"), (16, 21, "R"), (16, 23, "R"), (21, 23, "R"), (25, 21, "R")]
+COL = {"L": (51, 122, 255), "R": (255, 200, 60), "C": (235, 235, 235)}   # BGR: 왼쪽 주황, 오른쪽 하늘색, 가운데 흰색
+
+def detect_people(img):
+    h, w = img.shape[:2]
+    r = min(DET / w, DET / h)
+    canvas = np.full((DET, DET, 3), 114, np.uint8)
+    canvas[:round(h * r), :round(w * r)] = cv2.resize(img, (round(w * r), round(h * r)), interpolation=cv2.INTER_LINEAR)
+    x = (canvas.astype(np.float32) - [103.53, 116.28, 123.675]) / [57.375, 57.12, 58.395]   # BGR 순서
+    d = det.run(None, {"input": x.transpose(2, 0, 1)[None].astype(np.float32)})[0][0]
+    return [dict(x1=a / r, y1=b / r, x2=c / r, y2=e / r, score=s) for a, b, c, e, s in d if s >= 0.3]
+
+def crop_box(b):
+    cx, cy = (b["x1"] + b["x2"]) / 2, (b["y1"] + b["y2"]) / 2
+    sw, sh = (b["x2"] - b["x1"]) * 1.25, (b["y2"] - b["y1"]) * 1.25
+    if sw > sh * (PW / PH): sh = sw / (PW / PH)
+    else: sw = sh * (PW / PH)
+    return cx, cy, PW / sw
+
+def argmax_sub(a):
+    m = int(a.argmax()); x = float(m); v = float(a[m])
+    if 0 < m < len(a) - 1:
+        l, c, r = a[m - 1], a[m], a[m + 1]; den = l - 2 * c + r
+        if den < 0: x += max(-0.5, min(0.5, 0.5 * (l - r) / den))
+    return x, v
+
+def run_pose(img, c):
+    cx, cy, k = c
+    M = np.array([[k, 0, PW / 2 - k * cx], [0, k, PH / 2 - k * cy]], np.float32)
+    crop = cv2.warpAffine(img, M, (PW, PH), flags=cv2.INTER_LINEAR, borderValue=(0, 0, 0))
+    x = (crop[:, :, ::-1].astype(np.float32) - [123.675, 116.28, 103.53]) / [58.395, 57.12, 57.375]   # RGB 순서
+    sx, sy = pose.run(None, {"input": x.transpose(2, 0, 1)[None].astype(np.float32)})
+    kp = []
+    for j in range(sx.shape[1]):
+        ax, vx = argmax_sub(sx[0, j]); ay, vy = argmax_sub(sy[0, j])
+        kp.append(((ax / 2 - PW / 2) / k + cx, (ay / 2 - PH / 2) / k + cy, (vx + vy) / 2))
+    return kp
+
+def box_from_kpts(kp):
+    ok = [p for p in kp if p[2] >= KPT_MIN]
+    if len(ok) < 10 or sum(p[2] for p in ok) / len(ok) < 0.4: return None
+    xs, ys = [p[0] for p in ok], [p[1] for p in ok]
+    x1, x2, y1, y2 = min(xs), max(xs), min(ys), max(ys)
+    mx, my = (x2 - x1) * 0.05, (y2 - y1) * 0.05
+    return dict(x1=x1 - mx, y1=y1 - my, x2=x2 + mx, y2=y2 + my)
+
+track, stale, ref_area = None, 0, 0   # 착지 시험 페이지(longjump/index.html)와 같은 사람 고르기
+STALE_MAX = 2
+area = lambda q: (q["x2"] - q["x1"]) * (q["y2"] - q["y1"])
+def iou(a, b):
+    ix = max(0, min(a["x2"], b["x2"]) - max(a["x1"], b["x1"])); iy = max(0, min(a["y2"], b["y2"]) - max(a["y1"], b["y1"]))
+    u = area(a) + area(b) - ix * iy
+    return ix * iy / u if u > 0 else 0
+last_seen = None
+def detect(img):
+    global track, stale, ref_area, last_seen
+    h, w = img.shape[:2]
+    boxes = detect_people(img)
+    if not ref_area and boxes: ref_area = max(area(b) for b in boxes)
+    cands = [b for b in boxes if area(b) >= 0.4 * ref_area]
+    c = lambda q: ((q["x1"] + q["x2"]) / 2, (q["y1"] + q["y2"]) / 2)
+    d = lambda a, b: ((c(a)[0] - c(b)[0]) ** 2 + (c(a)[1] - c(b)[1]) ** 2) ** 0.5
+    near = lambda b, ref: d(b, ref) <= ((ref["x2"] - ref["x1"]) ** 2 + (ref["y2"] - ref["y1"]) ** 2) ** 0.5
+    box = None
+    if track is not None:
+        best = max(cands, key=lambda b: iou(b, track) * b["score"]) if cands else None
+        if best is not None and iou(best, track) > 0: box = best
+        else:
+            close = [b for b in cands if near(b, track)]
+            if close: box = min(close, key=lambda b: d(b, track))
+    elif cands:
+        pool = [b for b in cands if near(b, last_seen)] if last_seen else cands
+        if pool: box = max(pool, key=area)
+    if box is not None: stale = 0; last_seen = box
+    else:
+        stale += 1
+        if stale > STALE_MAX: track = None
+        box = track
+    if box is None: return None, "없음"
+    track = box
+    kp = run_pose(img, crop_box(box))
+    kp = [(x, y, s if 0 <= x <= w and 0 <= y <= h else 0.0) for x, y, s in kp]
+    return kp, "감지"
+
+def draw(canvas, kp, w):
+    t = max(2, round(w / 320)); rad = t + 2
+    for a, b, side in LINKS:
+        if kp[a][2] >= KPT_MIN and kp[b][2] >= KPT_MIN:
+            cv2.line(canvas, (round(kp[a][0]), round(kp[a][1])), (round(kp[b][0]), round(kp[b][1])), COL[side], t, cv2.LINE_AA)
+    for j, (x, y, s) in enumerate(kp):
+        if s < KPT_MIN: continue
+        side = "C" if j in (0, 17, 18, 19) else ("L" if NAMES[j].startswith("왼") else "R")
+        cv2.circle(canvas, (round(x), round(y)), rad, COL[side], -1, cv2.LINE_AA)
+        cv2.circle(canvas, (round(x), round(y)), rad, (20, 20, 20), 1, cv2.LINE_AA)
+
+# 검은 테두리 자동 자르기: 10프레임마다 보면서 테두리 밖 전체를 합친 범위
+cd = subprocess.run(["ffmpeg", "-v", "info", "-i", src, "-vf", "select='not(mod(n\\,10))',cropdetect=24:2:0", "-f", "null", "-"],
+                    capture_output=True, text=True).stderr
+crops = re.findall(r"crop=(\d+:\d+:\d+:\d+)", cd)
+vf = ["-vf", "crop=" + crops[-1]] if crops else []
+
+def first_frame():
+    png = subprocess.run(["ffmpeg", "-v", "error", "-i", src, *vf, "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"],
+                         capture_output=True).stdout
+    return cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_COLOR)
+H, W = first_frame().shape[:2]   # 회전·자르기가 적용된 실제 크기
+if W % 2 or H % 2: vf = ["-vf", (vf[1] + "," if vf else "") + f"crop={W - W % 2}:{H - H % 2}:0:0"]; W -= W % 2; H -= H % 2
+
+# 프레임 시각은 영상에 저장된 값을 그대로 씀 (가변 프레임 화면 녹화도 프레임을 늘리거나 빼지 않음)
+pts = json.loads(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "frame=pts_time",
+                                 "-of", "json", src], capture_output=True, text=True).stdout)["frames"]
+times = [float(f["pts_time"]) for f in pts if "pts_time" in f]
+fps = json.loads(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate",
+                                 "-of", "json", src], capture_output=True, text=True).stdout)["streams"][0]["r_frame_rate"]
+
+dec = subprocess.Popen(["ffmpeg", "-v", "fatal", "-i", src, *vf, "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"],
+                       stdout=subprocess.PIPE)
+def enc(path):
+    return subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", fps, "-i", "-",
+                             "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-movflags", "+faststart", path], stdin=subprocess.PIPE)
+encs = (enc(os.path.join(out, "pose_only.mp4")), enc(os.path.join(out, "pose_overlay.mp4"))) if MAKE_VIDEO else None
+rows, n, missing = [], 0, 0
+while True:
+    buf = dec.stdout.read(W * H * 3)
+    if len(buf) < W * H * 3: break
+    img = np.frombuffer(buf, np.uint8).reshape(H, W, 3).copy()
+    kp, source = detect(img)
+    t = times[n] if n < len(times) else (times[-1] if times else 0) + 1 / eval(fps)
+    if kp:
+        for j, (x, y, s) in enumerate(kp):
+            rows.append([n, f"{t:.6f}", j, NAMES[j], f"{x:.2f}", f"{y:.2f}", f"{s:.4f}"])
+    else:
+        missing += 1
+    if encs:
+        black, over = np.zeros_like(img), (img * 0.55).astype(np.uint8)
+        if kp: draw(black, kp, W); draw(over, kp, W)
+        for c in (black, over):
+            cv2.putText(c, f"#{n}  {t:.3f}s", (16, 36), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (200, 200, 200), 2, cv2.LINE_AA)
+        encs[0].stdin.write(black.tobytes()); encs[1].stdin.write(over.tobytes())
+    n += 1
+if encs:
+    for e in encs: e.stdin.close(); e.wait()
+dec.wait()
+with open(os.path.join(out, "keypoints.csv"), "w", newline="", encoding="utf-8-sig") as f:
+    w = csv.writer(f); w.writerow(["frame", "time_s", "kpt", "name", "x_px", "y_px", "score"]); w.writerows(rows)
+json.dump({"frames": n, "missing": missing, "width": W, "height": H, "fps": fps, "crop": crops[-1] if crops else None},
+          open(os.path.join(out, "video.json"), "w"))
