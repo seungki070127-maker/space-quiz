@@ -325,8 +325,21 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 .mc-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .mc-head small{display:block;font-family:var(--cond);letter-spacing:.22em;font-weight:700;font-size:10px;color:rgba(205,215,255,.62)}
 .mc-head h3{margin:1px 0 0;font-size:clamp(14px,2.2vw,20px);font-weight:800}
-.mc-form{padding:3px 24px 3px 10px;border:0;border-radius:6px;background:var(--lime) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23111'/%3E%3C/svg%3E") no-repeat right 8px center;color:#111;font-family:var(--cond);font-weight:800;font-size:clamp(13px,1.8vw,16px);-webkit-appearance:none;appearance:none;cursor:pointer}
-.mc-form:focus-visible{outline:3px solid #fff;outline-offset:2px}.mc-form:disabled{cursor:default;background-image:none;padding-right:10px}
+.mc-form{padding:4px 12px;border:0;border-radius:6px;background:var(--lime);color:#111;font-family:var(--cond);font-weight:800;font-size:clamp(13px,1.8vw,16px);cursor:pointer}
+.mc-form:focus-visible{outline:3px solid #fff;outline-offset:2px}.mc-form:disabled{cursor:default;opacity:.6}
+.hm-club{position:relative}
+.fm-panel{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;gap:10px;padding:clamp(10px,1.6vw,18px);border-radius:14px;
+  background:rgba(8,12,30,.97);border:1px solid rgba(150,175,255,.25);box-shadow:0 12px 40px rgba(0,0,0,.5);overflow:auto}
+.fm-panel[hidden]{display:none}
+.fm-top{display:flex;justify-content:space-between;align-items:center}.fm-top h3{margin:0;color:#fff;font-size:clamp(16px,2.2vw,20px)}
+.fm-x{border:0;background:rgba(255,255,255,.1);color:#fff;width:34px;height:34px;border-radius:8px;font-size:16px;cursor:pointer}
+.fm-groups{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(8px,1.4vw,14px)}
+.fm-g h4{margin:0 0 6px;color:#9fb0e0;font-size:12px;letter-spacing:.12em}
+.fm-g div{display:flex;flex-direction:column;gap:6px}
+.fm-b{border:1px solid rgba(150,175,255,.3);background:rgba(20,30,70,.7);color:#e8ecfb;border-radius:8px;padding:7px 10px;font-family:var(--cond);font-weight:800;font-size:15px;text-align:left;cursor:pointer}
+.fm-b small{font-family:inherit;font-weight:600;color:#9fb0e0;margin-left:6px;font-size:11px}
+.fm-b[aria-pressed="true"]{background:var(--lime);color:#111;border-color:var(--lime)}.fm-b[aria-pressed="true"] small{color:#333}
+.fm-b:focus-visible,.fm-x:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .mc-pitch{position:relative;justify-self:center;width:min(100%,380px);aspect-ratio:68/105;border-radius:8px;overflow:hidden;
   background:repeating-linear-gradient(180deg,#2f7a3a 0 8.33%,#358442 8.33% 16.66%);box-shadow:inset 0 0 40px rgba(0,0,0,.35)}
 .mc-lines{position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px)}
@@ -630,8 +643,12 @@ addEventListener("load",()=>{
         </section>
       </div>
       <div class="hm-club" id="hmClub" hidden>
+        <div class="fm-panel" id="fmPanel" role="dialog" aria-modal="false" aria-labelledby="fmTitle" hidden>
+          <div class="fm-top"><h3 id="fmTitle">포메이션</h3><button class="fm-x" id="fmX" type="button" aria-label="닫기">✕</button></div>
+          <div class="fm-groups" id="fmGroups"></div>
+        </div>
         <section class="mc-pitchbox" aria-labelledby="mcTitle">
-          <header class="mc-head"><div><small>STARTING XI</small><h3 id="mcTitle"></h3></div><p class="mc-hint" id="mcHint" aria-live="polite"></p><div class="mc-hr"><button class="mc-reset" id="mcReset" type="button">기본으로</button><label class="sr" for="mcForm">포메이션</label><select class="mc-form" id="mcForm" aria-label="포메이션 바꾸기"></select></div></header>
+          <header class="mc-head"><div><small>STARTING XI</small><h3 id="mcTitle"></h3></div><p class="mc-hint" id="mcHint" aria-live="polite"></p><div class="mc-hr"><button class="mc-reset" id="mcReset" type="button">기본으로</button><button class="mc-form" id="mcForm" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="fmPanel">포메이션</button></div></header>
           <div class="mc-pitch" id="mcPitch">
             <svg class="mc-lines" viewBox="0 0 68 105" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="rgba(255,255,255,.55)" stroke-width=".45">
               <rect x="1" y="1" width="66" height="103"/><line x1="1" y1="52.5" x2="67" y2="52.5"/><circle cx="34" cy="52.5" r="9.15"/>
@@ -1604,9 +1621,18 @@ function openClub(){
   $("mcTitle").textContent=club?club.name:"내 클럽";
   const pitch=$("mcPitch"); pitch.querySelectorAll(".mc-p").forEach(e=>e.remove());
   const bench=$("mcBench"); bench.replaceChildren();
-  if (!sq){ { const sel=$("mcForm"), o=document.createElement("option"); o.textContent="-"; sel.replaceChildren(o); sel.disabled=true; } $("mcCnt").textContent=""; $("mcReset").hidden=true; const p=document.createElement("p"); p.className="mc-row"; p.style.gridTemplateColumns="1fr"; p.textContent="이 팀은 아직 선수 정보가 없어요"; bench.append(p); return; }
-  { const sel=$("mcForm"), cur=clubForm(club.abbr,sq), list=[...new Set([...FORMS,sq.f,cur])];   // 목록 + 구단 기본·저장된 것이 목록에 없으면 끝에 추가
-    sel.disabled=false; sel.replaceChildren(...list.map(f=>{ const o=document.createElement("option"); o.value=f; o.textContent=f+(f===sq.f?" (기본)":""); o.selected=f===cur; return o; })); }
+  if (!sq){ $("mcForm").disabled=true; closeForm(); $("mcCnt").textContent=""; $("mcReset").hidden=true; const p=document.createElement("p"); p.className="mc-row"; p.style.gridTemplateColumns="1fr"; p.textContent="이 팀은 아직 선수 정보가 없어요"; bench.append(p); return; }
+  { const cur=clubForm(club.abbr,sq), list=[...new Set([...FORMS,sq.f,cur])];   // 목록 + 구단 기본·저장된 것이 목록에 없으면 끝에 추가
+    $("mcForm").disabled=false; $("mcForm").setAttribute("aria-label",`포메이션 바꾸기 (지금 ${cur})`);
+    const g=$("fmGroups"); g.replaceChildren();
+    for (const d of [4,3,5]){                                  // 수비 라인(첫 숫자) 기준으로 4백·3백·5백
+      const fs=list.filter(f=>+f.split("-")[0]===d); if (!fs.length) continue;
+      const sec=document.createElement("section"); sec.className="fm-g"; const h=document.createElement("h4"); h.textContent=`${d}백`; const box=document.createElement("div");
+      for (const f of fs){ const b=document.createElement("button"); b.type="button"; b.className="fm-b"; b.setAttribute("aria-pressed",String(f===cur)); b.textContent=f;
+        if (f===sq.f){ const sm=document.createElement("small"); sm.textContent="기본"; b.append(sm); }
+        b.onclick=()=>setForm(f); box.append(b); }
+      sec.append(h,box); g.append(sec);
+    } }
   pitch.style.setProperty("--kit",club.col==="#f4f4f4"?"#f4f4f4":club.col); pitch.style.setProperty("--kitink",crestText(club));
   const xiIdx=clubXI(club.abbr,sq), xi=xiIdx.map(i=>sq.p[i]), lines=clubForm(club.abbr,sq).split("-").map(Number);
   $("mcReset").hidden=xiIdx.every((v,i)=>v===sq.x[i]) && clubForm(club.abbr,sq)===sq.f;
@@ -1644,7 +1670,7 @@ function matchNames(club,mine){
   if (slots.length!==11) slots.splice(0,slots.length,...Array.from({length:11},(_,i)=>i));
   xi.forEach((pi,k)=>{ out[slots[k]]=shortTag(sq.p[pi]); }); return out;
 }
-function homeView(v){                                           // 홈 ↔ 내 클럽 전환(왼쪽 메뉴)
+function homeView(v){ closeForm();                                           // 홈 ↔ 내 클럽 전환(왼쪽 메뉴)
   for (const b of document.querySelectorAll(".hm-nav [data-view]")){ if (b.dataset.view===v) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current"); }
   $("hmBody").hidden=v!=="home"; $("hmClub").hidden=v!=="club"; $("hmMain").classList.toggle("club",v==="club");
   if (v==="club"){ mcSel=null; openClub(); }
@@ -2797,6 +2823,7 @@ function frame(now){
 
 /* ===== 이벤트 ===== */
 addEventListener("keydown",e=>{
+  if (e.code==="Escape" && !$("fmPanel").hidden){ closeForm(); $("mcForm").focus(); return; }
   if ((e.code==="Escape"||e.code==="KeyP") && !$("ovSubs").hidden){ setMode("playing"); return; }
   if (e.code==="KeyP"||e.code==="Escape"){ if (S.mode==="playing") setMode("paused"); else if (S.mode==="paused") setMode("playing"); return; }
   if (S.mode!=="playing") return;
@@ -2883,13 +2910,16 @@ $("pMore").onclick=()=>pToast("추가 옵션은 준비 중이에요");
 $("bGoogle").onclick=loginGoogle; $("bGuest").onclick=loginGuest;
 $("bLogout").onclick=()=>setMode("login");
 $("hmGo").onclick=start;
-$("mcForm").onchange=e=>{ const c=clubById(SAVE.club), sq=c&&SQUADS[c.abbr]; if (!sq) return; saveForm(c.abbr,e.target.value,sq); mcSel=null; openClub();
+function setForm(f){ closeForm(); const c=clubById(SAVE.club), sq=c&&SQUADS[c.abbr]; if (!sq) return; saveForm(c.abbr,f,sq); mcSel=null; openClub();
   if (S.mode==="paused"){                                   // 경기 중(일시정지 교체 화면): 바로 진영과 이름표에 적용
-    TEAMFORM[0]=e.target.value; const F=buildForm(TEAMFORM[0]);
+    TEAMFORM[0]=f; const F=buildForm(TEAMFORM[0]);
     for (const p of players) if (p.team===0){ const [hx,hz,role]=F[p.i]; p.hx=hx; p.hz=hz; p.role=role; p.gk=role==="GK"; p.open=null; p.runPh=null; }
     if (S.names) S.names.splice(0,11,...matchNames(c,true));
   }
-  $("mcHint").textContent=`포메이션 ${e.target.value}로 바꿨어요`; $("mcForm").focus(); };
+  $("mcHint").textContent=`포메이션 ${f}로 바꿨어요`; $("mcForm").focus(); }
+function openForm(){ $("fmPanel").hidden=false; $("mcForm").setAttribute("aria-expanded","true"); ($("fmGroups").querySelector('[aria-pressed="true"]')||$("fmX")).focus(); }
+function closeForm(){ if ($("fmPanel").hidden) return; $("fmPanel").hidden=true; $("mcForm").setAttribute("aria-expanded","false"); }
+$("mcForm").onclick=()=>$("fmPanel").hidden?openForm():(closeForm(),$("mcForm").focus()); $("fmX").onclick=()=>{ closeForm(); $("mcForm").focus(); };
 $("mcReset").onclick=()=>{ const c=clubById(SAVE.club); if (SAVE.lineups&&c) delete SAVE.lineups[c.abbr]; if (SAVE.forms&&c) delete SAVE.forms[c.abbr]; mcSel=null; writeSave(); openClub(); $("mcHint").textContent="기본 선발로 되돌렸어요"; };
 for (const b of document.querySelectorAll(".hm-nav [data-view]")) b.onclick=()=>homeView(b.dataset.view);
 for (const b of document.querySelectorAll("#ovHome [data-soon]")) b.onclick=()=>hmToast(`${b.dataset.soon}은(는) 준비 중이에요`);
@@ -2900,7 +2930,7 @@ $("bResume").onclick=()=>setMode("playing");
 const clubHome={ parent:$("hmClub").parentNode, next:$("hmClub").nextSibling };
 function openSubs(){ if (S.mode!=="paused") return; mcSel=null; const c=$("hmClub"); $("sbBody").append(c); c.hidden=false; openClub();
   $("ovPause").hidden=true; $("ovSubs").hidden=false; $("sbDone").focus(); }
-function closeSubs(back=true){ if ($("ovSubs").hidden) return; mcSel=null; $("ovSubs").hidden=true; const c=$("hmClub"); clubHome.parent.insertBefore(c,clubHome.next); c.hidden=true;
+function closeSubs(back=true){ closeForm(); if ($("ovSubs").hidden) return; mcSel=null; $("ovSubs").hidden=true; const c=$("hmClub"); clubHome.parent.insertBefore(c,clubHome.next); c.hidden=true;
   if (S.names) S.names.splice(0,11,...matchNames(clubById(SAVE.club),true));
   if (back && S.mode==="paused"){ $("ovPause").hidden=false; $("bSubs").focus(); } }
 $("bSubs").onclick=openSubs; $("sbDone").onclick=()=>setMode("playing"); $("sbMenu").onclick=()=>closeSubs();   // 완료 = 바로 경기 계속, 메뉴 = 계속하기·처음부터·홈으로
