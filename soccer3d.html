@@ -664,10 +664,7 @@ addEventListener("load",()=>{
         <section class="mc-pitchbox" aria-labelledby="mcTitle">
           <header class="mc-head"><div><small>STARTING XI</small><h3 id="mcTitle"></h3></div><p class="mc-hint" id="mcHint" aria-live="polite"></p><div class="mc-hr"><button class="mc-reset" id="mcReset" type="button">기본으로</button><button class="mc-form" id="mcForm" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="fmPanel">포메이션</button></div></header>
           <div class="mc-pitch" id="mcPitch">
-            <svg class="mc-lines" viewBox="0 0 68 105" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="rgba(255,255,255,.55)" stroke-width=".45">
-              <rect x="1" y="1" width="66" height="103"/><line x1="1" y1="52.5" x2="67" y2="52.5"/><circle cx="34" cy="52.5" r="9.15"/>
-              <rect x="13.85" y="1" width="40.3" height="16.5"/><rect x="24.85" y="1" width="18.3" height="5.5"/>
-              <rect x="13.85" y="87.5" width="40.3" height="16.5"/><rect x="24.85" y="98.5" width="18.3" height="5.5"/></g></svg>
+            <svg class="mc-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><!-- 원근 경기장: 위가 좁은 사다리꼴(가로로 넓은 상자에서도 자연스럽게) --><g fill="none" stroke="rgba(255,255,255,.6)" stroke-width="1.6" vector-effect="non-scaling-stroke"><polygon points="20.24,3.0 79.76,3.0 98.0,97.0 2.0,97.0"/><line x1="11.12" y1="50.0" x2="88.88" y2="50.0"/><ellipse cx="50.0" cy="50.0" rx="10.5" ry="4.5"/><polygon points="32.35,3.0 67.65,3.0 69.35,17.76 30.65,17.76"/><polygon points="41.96,3.0 58.04,3.0 58.29,7.89 41.71,7.89"/><polygon points="23.23,82.24 76.77,82.24 78.46,97.0 21.54,97.0"/><polygon points="37.3,92.11 62.7,92.11 62.96,97.0 37.04,97.0"/></g></svg>
           </div>
         </section>
         <section class="hm-tbl mc-bench" aria-labelledby="mcBenchT">
@@ -1664,7 +1661,7 @@ function openClub(){
   const xiIdx=clubXI(club.abbr,sq), xi=xiIdx.map(i=>sq.p[i]), lines=clubForm(club.abbr,sq).split("-").map(Number);
   $("mcReset").hidden=xiIdx.every((v,i)=>v===sq.x[i]) && clubForm(club.abbr,sq)===sq.f;
   $("mcHint").textContent=mcSel ? `${plShort(sq.p[mcSel.idx])} 선택 → 바꿀 선수를 누르세요` : "선수를 눌러 바꿀 수 있어요";
-  const place=(k,x,y,gk)=>{ const pl=xi[k], pi=xiIdx[k];
+  const place=(k,x0,y0,gk)=>{ const pl=xi[k], pi=xiIdx[k], kk=0.62+0.38*y0/100, x=50+(x0-50)*0.96*kk, y=3+y0*0.94;   // 원근 경기장 위 자리(위로 갈수록 좁게)
     const d=document.createElement("button"); d.type="button"; d.className="mc-p"+(gk?" gk":"")+(mcSel&&mcSel.kind==="xi"&&mcSel.idx===pi?" sel":"");
     d.style.left=x+"%"; d.style.top=y+"%"; d.setAttribute("aria-label",`${pl[0]??""}번 ${pl[2]} (선발)`);
     const i=document.createElement("i"); i.textContent=pl[0]??""; const n=document.createElement("span"); n.textContent=plShort(pl); d.append(i,n);
