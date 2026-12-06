@@ -327,27 +327,28 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 .mc-head h3{margin:1px 0 0;font-size:clamp(14px,2.2vw,20px);font-weight:800}
 .mc-form{padding:4px 12px;border:0;border-radius:6px;background:var(--lime);color:#111;font-family:var(--cond);font-weight:800;font-size:clamp(13px,1.8vw,16px);cursor:pointer}
 .mc-form:focus-visible{outline:3px solid #fff;outline-offset:2px}.mc-form:disabled{cursor:default;opacity:.6}
-.hm-club{position:relative}
-.fm-panel{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;gap:10px;padding:clamp(10px,1.6vw,18px);border-radius:14px;
-  background:rgba(8,12,30,.97);border:1px solid rgba(150,175,255,.25);box-shadow:0 12px 40px rgba(0,0,0,.5);overflow:auto}
-.fm-panel[hidden]{display:none}
-.fm-top{display:flex;justify-content:space-between;align-items:center}.fm-top h3{margin:0;color:#fff;font-size:clamp(16px,2.2vw,20px)}
-.fm-x{border:0;background:rgba(255,255,255,.1);color:#fff;width:34px;height:34px;border-radius:8px;font-size:16px;cursor:pointer}
+.fm-back{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:clamp(8px,2vh,20px) 16px;background:rgba(2,6,16,.62)}   /* 화면 가운데 네모 상자 */
+.fm-back[hidden]{display:none}
+.fm-box{position:relative;width:min(100%,900px);max-height:100%;display:flex;flex-direction:column;gap:clamp(8px,1.6vh,14px);padding:0 clamp(10px,1.6vw,18px) clamp(10px,1.8vh,18px);
+  border-radius:14px;background:linear-gradient(180deg,#8f9ec2 0,#6e7da3 100%);border:1px solid rgba(255,255,255,.35);box-shadow:0 18px 50px rgba(0,0,0,.6);overflow:hidden}
+.fm-top{position:relative;display:flex;justify-content:center;align-items:center;min-height:clamp(42px,9vh,64px);margin:0 calc(-1*clamp(10px,1.6vw,18px));
+  background:linear-gradient(180deg,#b3bfdc,#8e9cc0);border-bottom:1px solid rgba(255,255,255,.4)}
+.fm-top h3{margin:0;color:#fff;font-size:clamp(20px,3.4vw,32px);font-weight:900;letter-spacing:.06em;text-shadow:0 2px 4px rgba(0,0,0,.35)}
+.fm-x{position:absolute;right:clamp(8px,1.4vw,14px);top:50%;transform:translateY(-50%);width:clamp(34px,6vh,46px);height:clamp(34px,6vh,46px);border:2px solid #fff;border-radius:8px;
+  background:linear-gradient(180deg,#ff4b4b,#d11a1a);color:#fff;font-size:clamp(16px,2.6vh,22px);font-weight:900;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.4)}
 .fm-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}   /* 3백·4백·5백: 전체 폭을 3등분한 큰 상자 */
 .fm-tab{border:2px solid rgba(150,175,255,.3);background:rgba(20,30,70,.7);color:#e8ecfb;border-radius:12px;padding:clamp(10px,2.2vh,18px) 8px;
   font-weight:800;font-size:clamp(18px,2.8vw,26px);cursor:pointer}
-.fm-tab[aria-selected="true"]{background:var(--lime);color:#111;border-color:var(--lime)}
+.fm-tab[aria-selected="true"]{background:linear-gradient(180deg,#4aa3ff,#1565e0);border-color:#9fd0ff}
 .fm-tab:focus-visible{outline:3px solid #fff;outline-offset:2px}
-.fm-groups{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(8px,1.4vw,14px);align-content:start}   /* 포메이션 그림: 한 줄에 3개 */
-.fm-empty{grid-column:1/-1;margin:clamp(14px,4vh,40px) 0;text-align:center;color:#9fb0e0;font-weight:700}
-.fm-card{display:flex;flex-direction:column;gap:6px;padding:6px;border:2px solid rgba(150,175,255,.25);border-radius:10px;background:rgba(20,30,70,.6);color:#e8ecfb;cursor:pointer;font:inherit}
-.fm-card[aria-pressed="true"]{border-color:var(--lime);box-shadow:0 0 0 2px var(--lime) inset}
+.fm-groups{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(8px,1.4vw,14px);align-content:start;overflow:auto;min-height:0;padding:4px}   /* 포메이션 그림: 한 줄에 3개 */
+.fm-empty{grid-column:1/-1;margin:clamp(14px,5vh,44px) 0;text-align:center;color:#fff;font-weight:700;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+.fm-card{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 6px 4px;border:3px solid #e9edf5;border-radius:6px;background:#171b22;color:#fff;cursor:pointer;font:inherit}
+.fm-card[aria-pressed="true"]{border-color:#7ed321}
+.fm-card[aria-pressed="true"]::after{content:"✓";position:absolute;top:-12px;right:-12px;width:26px;height:26px;border-radius:50%;background:#58c418;color:#fff;font-weight:900;display:grid;place-items:center;border:2px solid #fff}
 .fm-card:focus-visible{outline:3px solid #fff;outline-offset:2px}
-.fm-mini{position:relative;width:100%;aspect-ratio:4/3;border-radius:6px;overflow:hidden;background:repeating-linear-gradient(180deg,#2f7a3a 0 8.33%,#358442 8.33% 16.66%)}
-.fm-mini svg{position:absolute;inset:3px;width:calc(100% - 6px);height:calc(100% - 6px)}
-.fm-mini i{position:absolute;width:clamp(9px,1.5vw,13px);height:clamp(9px,1.5vw,13px);border-radius:50%;transform:translate(-50%,-50%);background:var(--kit,#e30613);border:1.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.5)}
-.fm-mini i.gk{background:#f2c230}
-.fm-card b{font-family:var(--cond);font-weight:800;font-size:clamp(14px,1.9vw,17px)}
+.fm-mini{width:100%;aspect-ratio:16/10}.fm-mini svg{width:100%;height:100%;display:block}
+.fm-card b{font-weight:800;font-size:clamp(17px,2.6vw,24px)}
 .fm-card b small{font-weight:600;color:#9fb0e0;margin-left:6px;font-size:11px}
 .fm-b{border:1px solid rgba(150,175,255,.3);background:rgba(20,30,70,.7);color:#e8ecfb;border-radius:8px;padding:7px 10px;font-family:var(--cond);font-weight:800;font-size:15px;text-align:left;cursor:pointer}
 .fm-b small{font-family:inherit;font-weight:600;color:#9fb0e0;margin-left:6px;font-size:11px}
@@ -656,11 +657,6 @@ addEventListener("load",()=>{
         </section>
       </div>
       <div class="hm-club" id="hmClub" hidden>
-        <div class="fm-panel" id="fmPanel" role="dialog" aria-modal="false" aria-labelledby="fmTitle" hidden>
-          <div class="fm-top"><h3 id="fmTitle">포메이션</h3><button class="fm-x" id="fmX" type="button" aria-label="닫기">✕</button></div>
-          <div class="fm-tabs" id="fmTabs" role="tablist" aria-label="수비 라인"></div>
-          <div class="fm-groups" id="fmGroups" role="tabpanel"></div>
-        </div>
         <section class="mc-pitchbox" aria-labelledby="mcTitle">
           <header class="mc-head"><div><small>STARTING XI</small><h3 id="mcTitle"></h3></div><p class="mc-hint" id="mcHint" aria-live="polite"></p><div class="mc-hr"><button class="mc-reset" id="mcReset" type="button">기본으로</button><button class="mc-form" id="mcForm" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="fmPanel">포메이션</button></div></header>
           <div class="mc-pitch" id="mcPitch">
@@ -706,6 +702,13 @@ addEventListener("load",()=>{
     <button class="btn sub" id="bRestart1">처음부터</button>
     <button class="btn sub" id="bHome1">홈으로</button>
   </section>
+</div>
+<div class="fm-back" id="fmPanel" hidden>
+  <div class="fm-box" role="dialog" aria-modal="true" aria-labelledby="fmTitle">
+    <div class="fm-top"><h3 id="fmTitle">포메이션</h3><button class="fm-x" id="fmX" type="button" aria-label="닫기">✕</button></div>
+    <div class="fm-tabs" id="fmTabs" role="tablist" aria-label="수비 라인"></div>
+    <div class="fm-groups" id="fmGroups" role="tabpanel"></div>
+  </div>
 </div>
 <div class="overlay" id="ovSubs" role="dialog" aria-modal="true" aria-labelledby="sbTitle" hidden>
   <div class="sb-top"><div><small>SUBSTITUTION</small><h2 id="sbTitle">선수 교체</h2></div><div class="sb-btns"><button class="sb-menu" id="sbMenu" type="button">메뉴</button><button class="sb-quit" id="sbQuit" type="button">경기 포기</button><button class="sb-done" id="sbDone" type="button">완료</button></div></div>
@@ -1639,15 +1642,11 @@ function openClub(){
   { const cur=clubForm(club.abbr,sq), list=[...new Set([...FORMS,sq.f,cur])];   // 목록 + 구단 기본·저장된 것이 목록에 없으면 끝에 추가
     $("mcForm").disabled=false; $("mcForm").textContent=cur; $("mcForm").setAttribute("aria-label",`포메이션 ${cur} — 눌러서 바꾸기`);   // 버튼 글자 = 지금 쓰는 포메이션
     const tabs=$("fmTabs"), g=$("fmGroups"); tabs.replaceChildren();
-    const LINES='<svg viewBox="0 0 68 105" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="rgba(255,255,255,.55)" stroke-width=".6"><rect x="1" y="1" width="66" height="103"/><line x1="1" y1="52.5" x2="67" y2="52.5"/><circle cx="34" cy="52.5" r="9.15"/><rect x="13.85" y="1" width="40.3" height="16.5"/><rect x="13.85" y="87.5" width="40.3" height="16.5"/></g></svg>';
     const show=d=>{                                            // 수비 라인(첫 숫자)이 d 인 포메이션을 그림(내 클럽 선발 화면처럼 점 배치, 이름 없음)으로, 한 줄에 3개
       for (const t of tabs.children) t.setAttribute("aria-selected",String(+t.dataset.d===d));
       g.replaceChildren(...list.filter(f=>+f.split("-")[0]===d).map(f=>{
         const b=document.createElement("button"); b.type="button"; b.className="fm-card"; b.setAttribute("aria-pressed",String(f===cur)); b.setAttribute("aria-label",`${f}${f===sq.f?" (기본)":""}`);
-        const m=document.createElement("div"); m.className="fm-mini"; m.innerHTML=LINES;
-        const dot=(x,y,gk)=>{ const i=document.createElement("i"); if (gk) i.className="gk"; i.style.left=x+"%"; i.style.top=y+"%"; m.append(i); };
-        dot(50,88,true); const ls=f.split("-").map(Number);
-        ls.forEach((n,k)=>{ const y=71-k*(58/Math.max(ls.length-1,1)); for (let i=0;i<n;i++) dot(90-(i+.5)/n*80,y,false); });   // 내 클럽 화면과 같은 배치 계산
+        const m=document.createElement("div"); m.className="fm-mini"; m.innerHTML=fmSvg(f);
         const t=document.createElement("b"); t.textContent=f; if (f===sq.f){ const sm=document.createElement("small"); sm.textContent="기본"; t.append(sm); }
         b.append(m,t); b.onclick=()=>setForm(f); return b; }));
     };
@@ -1655,7 +1654,7 @@ function openClub(){
       const t=document.createElement("button"); t.type="button"; t.className="fm-tab"; t.role="tab"; t.dataset.d=d; t.setAttribute("aria-selected","false"); t.textContent=`${d}백`; t.onclick=()=>show(d); tabs.append(t);
     }
     g.innerHTML='<p class="fm-empty">위에서 3백 · 4백 · 5백 중 하나를 눌러 주세요</p>';   // 처음엔 아무것도 고르지 않은 상태
-    $("fmPanel").style.setProperty("--kit",club.col==="#f4f4f4"?"#f4f4f4":club.col); }
+    }
   pitch.style.setProperty("--kit",club.col==="#f4f4f4"?"#f4f4f4":club.col); pitch.style.setProperty("--kitink",crestText(club));
   const xiIdx=clubXI(club.abbr,sq), xi=xiIdx.map(i=>sq.p[i]), lines=clubForm(club.abbr,sq).split("-").map(Number);
   $("mcReset").hidden=xiIdx.every((v,i)=>v===sq.x[i]) && clubForm(club.abbr,sq)===sq.f;
@@ -2940,6 +2939,17 @@ function setForm(f){ closeForm(); const c=clubById(SAVE.club), sq=c&&SQUADS[c.ab
     if (S.names) S.names.splice(0,11,...matchNames(c,true));
   }
   $("mcHint").textContent=`포메이션 ${f}로 바꿨어요`; $("mcForm").focus(); }
+function fmSvg(f){                                           // 원근감 있는 경기장(위가 좁은 사다리꼴) + 줄별 색 점: 공격 빨강 · 미드 노랑 · 수비 초록 · 골키퍼 파랑
+  const W=160, H=100, P=(x,y)=>{ const k=0.62+0.38*y/100; return [W/2+(x-50)/100*(W-12)*k, 6+y/100*(H-10)]; };
+  const line=(a,b)=>{ const [x1,y1]=P(...a), [x2,y2]=P(...b); return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`; };
+  const poly=pts=>`<polygon points="${pts.map(p=>P(...p).join(",")).join(" ")}"/>`;
+  let g=`<g fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1">${poly([[0,0],[100,0],[100,100],[0,100]])}${line([0,50],[100,50])}`+
+    `<ellipse cx="${W/2}" cy="${P(50,50)[1]}" rx="${16*(0.62+0.38*.5)}" ry="7"/>${poly([[22,0],[78,0],[78,16],[22,16]])}${poly([[22,84],[78,84],[78,100],[22,100]])}</g>`;
+  const ls=f.split("-").map(Number), dot=(x,y,c)=>{ const [px,py]=P(x,y); g+=`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4.6" fill="${c}"/>`; };
+  dot(50,92,"#3aa0ff");
+  ls.forEach((n,k)=>{ const y=78-k*(66/Math.max(ls.length-1,1)), c=k===0?"#3ad16b":k===ls.length-1?"#ff4d5e":"#ffe040"; for (let i=0;i<n;i++) dot(88-(i+.5)/n*76,y,c); });
+  return `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${g}</svg>`;
+}
 function openForm(){ $("fmPanel").hidden=false; $("mcForm").setAttribute("aria-expanded","true"); ($("fmTabs").firstElementChild||$("fmX")).focus(); }
 function closeForm(){ if ($("fmPanel").hidden) return; $("fmPanel").hidden=true; $("mcForm").setAttribute("aria-expanded","false"); }
 $("mcForm").onclick=()=>$("fmPanel").hidden?openForm():(closeForm(),$("mcForm").focus()); $("fmX").onclick=()=>{ closeForm(); $("mcForm").focus(); };
