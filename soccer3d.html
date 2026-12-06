@@ -1635,9 +1635,9 @@ function openClub(){
   $("mcTitle").textContent=club?club.name:"내 클럽";
   const pitch=$("mcPitch"); pitch.querySelectorAll(".mc-p").forEach(e=>e.remove());
   const bench=$("mcBench"); bench.replaceChildren();
-  if (!sq){ $("mcForm").disabled=true; closeForm(); $("mcCnt").textContent=""; $("mcReset").hidden=true; const p=document.createElement("p"); p.className="mc-row"; p.style.gridTemplateColumns="1fr"; p.textContent="이 팀은 아직 선수 정보가 없어요"; bench.append(p); return; }
+  if (!sq){ $("mcForm").disabled=true; $("mcForm").textContent="-"; closeForm(); $("mcCnt").textContent=""; $("mcReset").hidden=true; const p=document.createElement("p"); p.className="mc-row"; p.style.gridTemplateColumns="1fr"; p.textContent="이 팀은 아직 선수 정보가 없어요"; bench.append(p); return; }
   { const cur=clubForm(club.abbr,sq), list=[...new Set([...FORMS,sq.f,cur])];   // 목록 + 구단 기본·저장된 것이 목록에 없으면 끝에 추가
-    $("mcForm").disabled=false; $("mcForm").setAttribute("aria-label",`포메이션 바꾸기 (지금 ${cur})`);
+    $("mcForm").disabled=false; $("mcForm").textContent=cur; $("mcForm").setAttribute("aria-label",`포메이션 ${cur} — 눌러서 바꾸기`);   // 버튼 글자 = 지금 쓰는 포메이션
     const tabs=$("fmTabs"), g=$("fmGroups"); tabs.replaceChildren();
     const LINES='<svg viewBox="0 0 68 105" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="rgba(255,255,255,.55)" stroke-width=".6"><rect x="1" y="1" width="66" height="103"/><line x1="1" y1="52.5" x2="67" y2="52.5"/><circle cx="34" cy="52.5" r="9.15"/><rect x="13.85" y="1" width="40.3" height="16.5"/><rect x="13.85" y="87.5" width="40.3" height="16.5"/></g></svg>';
     const show=d=>{                                            // 수비 라인(첫 숫자)이 d 인 포메이션을 그림(내 클럽 선발 화면처럼 점 배치, 이름 없음)으로, 한 줄에 3개
