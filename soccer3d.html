@@ -338,7 +338,17 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
   font-weight:800;font-size:clamp(18px,2.8vw,26px);cursor:pointer}
 .fm-tab[aria-selected="true"]{background:var(--lime);color:#111;border-color:var(--lime)}
 .fm-tab:focus-visible{outline:3px solid #fff;outline-offset:2px}
-.fm-groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;align-content:start}
+.fm-groups{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(8px,1.4vw,14px);align-content:start}   /* 포메이션 그림: 한 줄에 3개 */
+.fm-empty{grid-column:1/-1;margin:clamp(14px,4vh,40px) 0;text-align:center;color:#9fb0e0;font-weight:700}
+.fm-card{display:flex;flex-direction:column;gap:6px;padding:6px;border:2px solid rgba(150,175,255,.25);border-radius:10px;background:rgba(20,30,70,.6);color:#e8ecfb;cursor:pointer;font:inherit}
+.fm-card[aria-pressed="true"]{border-color:var(--lime);box-shadow:0 0 0 2px var(--lime) inset}
+.fm-card:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.fm-mini{position:relative;width:100%;aspect-ratio:4/3;border-radius:6px;overflow:hidden;background:repeating-linear-gradient(180deg,#2f7a3a 0 8.33%,#358442 8.33% 16.66%)}
+.fm-mini svg{position:absolute;inset:3px;width:calc(100% - 6px);height:calc(100% - 6px)}
+.fm-mini i{position:absolute;width:clamp(9px,1.5vw,13px);height:clamp(9px,1.5vw,13px);border-radius:50%;transform:translate(-50%,-50%);background:var(--kit,#e30613);border:1.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.5)}
+.fm-mini i.gk{background:#f2c230}
+.fm-card b{font-family:var(--cond);font-weight:800;font-size:clamp(14px,1.9vw,17px)}
+.fm-card b small{font-weight:600;color:#9fb0e0;margin-left:6px;font-size:11px}
 .fm-b{border:1px solid rgba(150,175,255,.3);background:rgba(20,30,70,.7);color:#e8ecfb;border-radius:8px;padding:7px 10px;font-family:var(--cond);font-weight:800;font-size:15px;text-align:left;cursor:pointer}
 .fm-b small{font-family:inherit;font-weight:600;color:#9fb0e0;margin-left:6px;font-size:11px}
 .fm-b[aria-pressed="true"]{background:var(--lime);color:#111;border-color:var(--lime)}.fm-b[aria-pressed="true"] small{color:#333}
@@ -1629,16 +1639,23 @@ function openClub(){
   { const cur=clubForm(club.abbr,sq), list=[...new Set([...FORMS,sq.f,cur])];   // 목록 + 구단 기본·저장된 것이 목록에 없으면 끝에 추가
     $("mcForm").disabled=false; $("mcForm").setAttribute("aria-label",`포메이션 바꾸기 (지금 ${cur})`);
     const tabs=$("fmTabs"), g=$("fmGroups"); tabs.replaceChildren();
-    const show=d=>{                                            // 수비 라인(첫 숫자)이 d 인 포메이션만 아래에
+    const LINES='<svg viewBox="0 0 68 105" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="rgba(255,255,255,.55)" stroke-width=".6"><rect x="1" y="1" width="66" height="103"/><line x1="1" y1="52.5" x2="67" y2="52.5"/><circle cx="34" cy="52.5" r="9.15"/><rect x="13.85" y="1" width="40.3" height="16.5"/><rect x="13.85" y="87.5" width="40.3" height="16.5"/></g></svg>';
+    const show=d=>{                                            // 수비 라인(첫 숫자)이 d 인 포메이션을 그림(내 클럽 선발 화면처럼 점 배치, 이름 없음)으로, 한 줄에 3개
       for (const t of tabs.children) t.setAttribute("aria-selected",String(+t.dataset.d===d));
-      g.replaceChildren(...list.filter(f=>+f.split("-")[0]===d).map(f=>{ const b=document.createElement("button"); b.type="button"; b.className="fm-b"; b.setAttribute("aria-pressed",String(f===cur)); b.textContent=f;
-        if (f===sq.f){ const sm=document.createElement("small"); sm.textContent="기본"; b.append(sm); }
-        b.onclick=()=>setForm(f); return b; }));
+      g.replaceChildren(...list.filter(f=>+f.split("-")[0]===d).map(f=>{
+        const b=document.createElement("button"); b.type="button"; b.className="fm-card"; b.setAttribute("aria-pressed",String(f===cur)); b.setAttribute("aria-label",`${f}${f===sq.f?" (기본)":""}`);
+        const m=document.createElement("div"); m.className="fm-mini"; m.innerHTML=LINES;
+        const dot=(x,y,gk)=>{ const i=document.createElement("i"); if (gk) i.className="gk"; i.style.left=x+"%"; i.style.top=y+"%"; m.append(i); };
+        dot(50,88,true); const ls=f.split("-").map(Number);
+        ls.forEach((n,k)=>{ const y=71-k*(58/Math.max(ls.length-1,1)); for (let i=0;i<n;i++) dot(90-(i+.5)/n*80,y,false); });   // 내 클럽 화면과 같은 배치 계산
+        const t=document.createElement("b"); t.textContent=f; if (f===sq.f){ const sm=document.createElement("small"); sm.textContent="기본"; t.append(sm); }
+        b.append(m,t); b.onclick=()=>setForm(f); return b; }));
     };
     for (const d of [3,4,5]){                                  // 3백 · 4백 · 5백 큰 상자
-      const t=document.createElement("button"); t.type="button"; t.className="fm-tab"; t.role="tab"; t.dataset.d=d; t.textContent=`${d}백`; t.onclick=()=>show(d); tabs.append(t);
+      const t=document.createElement("button"); t.type="button"; t.className="fm-tab"; t.role="tab"; t.dataset.d=d; t.setAttribute("aria-selected","false"); t.textContent=`${d}백`; t.onclick=()=>show(d); tabs.append(t);
     }
-    show(+cur.split("-")[0]||4); }
+    g.innerHTML='<p class="fm-empty">위에서 3백 · 4백 · 5백 중 하나를 눌러 주세요</p>';   // 처음엔 아무것도 고르지 않은 상태
+    $("fmPanel").style.setProperty("--kit",club.col==="#f4f4f4"?"#f4f4f4":club.col); }
   pitch.style.setProperty("--kit",club.col==="#f4f4f4"?"#f4f4f4":club.col); pitch.style.setProperty("--kitink",crestText(club));
   const xiIdx=clubXI(club.abbr,sq), xi=xiIdx.map(i=>sq.p[i]), lines=clubForm(club.abbr,sq).split("-").map(Number);
   $("mcReset").hidden=xiIdx.every((v,i)=>v===sq.x[i]) && clubForm(club.abbr,sq)===sq.f;
@@ -2923,7 +2940,7 @@ function setForm(f){ closeForm(); const c=clubById(SAVE.club), sq=c&&SQUADS[c.ab
     if (S.names) S.names.splice(0,11,...matchNames(c,true));
   }
   $("mcHint").textContent=`포메이션 ${f}로 바꿨어요`; $("mcForm").focus(); }
-function openForm(){ $("fmPanel").hidden=false; $("mcForm").setAttribute("aria-expanded","true"); ($("fmTabs").querySelector('[aria-selected="true"]')||$("fmX")).focus(); }
+function openForm(){ $("fmPanel").hidden=false; $("mcForm").setAttribute("aria-expanded","true"); ($("fmTabs").firstElementChild||$("fmX")).focus(); }
 function closeForm(){ if ($("fmPanel").hidden) return; $("fmPanel").hidden=true; $("mcForm").setAttribute("aria-expanded","false"); }
 $("mcForm").onclick=()=>$("fmPanel").hidden?openForm():(closeForm(),$("mcForm").focus()); $("fmX").onclick=()=>{ closeForm(); $("mcForm").focus(); };
 $("mcReset").onclick=()=>{ const c=clubById(SAVE.club); if (SAVE.lineups&&c) delete SAVE.lineups[c.abbr]; if (SAVE.forms&&c) delete SAVE.forms[c.abbr]; mcSel=null; writeSave(); openClub(); $("mcHint").textContent="기본 선발로 되돌렸어요"; };
