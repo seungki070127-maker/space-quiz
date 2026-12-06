@@ -218,7 +218,7 @@ async function findJoints(src, box) {
 
 // 매 프레임 사람 찾기를 다시 돌려, 앞 프레임 영역과 가장 많이 겹치는 상자를 골라요.
 // (거울에 비친 모습이나 옆 사람까지 한 영역으로 묶이지 않게 하려고)
-let track = null, stale = 0, refArea = 0;   // refArea: 처음 잡은 사람의 영역 넓이
+let track = null, stale = 0, refArea = 0, lastSeen = null;   // refArea: 처음 잡은 사람의 넓이, lastSeen: 마지막으로 확인한 그 사람의 영역
 const STALE_MAX = 2;   // 사람을 못 찾았을 때 앞 영역을 이어 쓰는 최대 프레임 수
 const iou = (a, b) => {
   const ix = Math.max(0, Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1)), iy = Math.max(0, Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1));
@@ -231,19 +231,28 @@ async function poseFrame(src, w, h) {
   if (!refArea && boxes.length) refArea = Math.max(...boxes.map(area));   // 처음: 가장 크게 보이는 사람의 넓이
   // 처음 사람 넓이의 40%보다 작은 사람(뒤쪽 사람, 거울에 비친 모습)은 후보에서 빼요
   const cands = boxes.filter((b) => area(b) >= 0.4 * refArea);
-  let box;
-  if (!cands.length) { if (++stale > STALE_MAX) track = null; box = track; }   // 잠깐 놓치면 앞 영역을 2프레임까지만 이어 씀
-  else {
-    stale = 0;
-    if (!track) box = cands.reduce((a, b) => (area(b) > area(a) ? b : a));
+  // 같은 사람으로 보는 거리: 마지막으로 확인한 영역의 가운데에서 그 영역 대각선 길이 안
+  const c = (q) => [(q.x1 + q.x2) / 2, (q.y1 + q.y2) / 2];
+  const near = (b, ref) => Math.hypot(c(b)[0] - c(ref)[0], c(b)[1] - c(ref)[1]) <= Math.hypot(ref.x2 - ref.x1, ref.y2 - ref.y1);
+  let box = null;
+  if (track) {
+    // 앞 영역과 가장 많이 겹치는 사람. 하나도 안 겹치면, 가까이 있는 사람 중 가운데가 가장 가까운 사람
+    const best = cands.length ? cands.reduce((a, b) => (iou(b, track) * b.s > iou(a, track) * a.s ? b : a)) : null;
+    if (best && iou(best, track) > 0) box = best;
     else {
-      // 앞 영역과 가장 많이 겹치는 사람. 하나도 안 겹치면 가운데가 가장 가까운 사람
-      box = cands.reduce((a, b) => (iou(b, track) * b.s > iou(a, track) * a.s ? b : a));
-      if (iou(box, track) === 0) {
-        const c = (q) => [(q.x1 + q.x2) / 2, (q.y1 + q.y2) / 2], t = c(track);
-        box = cands.reduce((a, b) => (Math.hypot(c(b)[0] - t[0], c(b)[1] - t[1]) < Math.hypot(c(a)[0] - t[0], c(a)[1] - t[1]) ? b : a));
-      }
+      const close = cands.filter((b) => near(b, track));
+      if (close.length) box = close.reduce((a, b) => (Math.hypot(c(b)[0] - c(track)[0], c(b)[1] - c(track)[1]) < Math.hypot(c(a)[0] - c(track)[0], c(a)[1] - c(track)[1]) ? b : a));
     }
+  } else if (cands.length) {
+    // 처음이거나 놓친 뒤: 마지막으로 본 곳 가까이 있는 사람 중 가장 큰 사람 (처음엔 화면 전체에서 가장 큰 사람)
+    const pool = lastSeen ? cands.filter((b) => near(b, lastSeen)) : cands;
+    if (pool.length) box = pool.reduce((a, b) => (area(b) > area(a) ? b : a));
+  }
+  if (box) { stale = 0; lastSeen = box; }
+  else {
+    // 이번 프레임에서 그 사람을 못 찾음 (번짐 등): 앞 영역을 2프레임까지만 이어 쓰고, 그 뒤엔 놓친 것으로
+    if (++stale > STALE_MAX) track = null;
+    box = track;
   }
   if (!box) return null;
   track = box;
@@ -496,7 +505,7 @@ async function reset() {
   if (id !== runId) return false;   // 그 사이 또 다른 요청이 들어옴
   Object.assign(LJ, { frames: [], result: null, legs: null, done: false, cur: 0, mode: "", ms: 0 });
   ui.legs.replaceChildren(el("p", "아직 분석한 영상이 없어요."));
-  track = null; stale = 0; refArea = 0; setControls(false); ui.bar.value = 0;
+  track = null; stale = 0; refArea = 0; lastSeen = null; setControls(false); ui.bar.value = 0;
   ui.video.removeAttribute("src"); ui.video.load();
   if (url) { URL.revokeObjectURL(url); url = null; }
   vctx.fillStyle = "#000"; vctx.fillRect(0, 0, ui.view.width, ui.view.height);
@@ -527,7 +536,7 @@ async function analyze(file) {
   catch (e) {
     if (e instanceof Cancelled || !alive()) return;
     console.warn("파일 직접 풀기 실패, 영상 재생기로 읽어요:", e);
-    LJ.frames = []; track = null; stale = 0; refArea = 0;
+    LJ.frames = []; track = null; stale = 0; refArea = 0; lastSeen = null;
     try { mode = await readWithVideo(file, onFrame); }
     catch (e2) { if (e2 instanceof Cancelled || !alive()) return; throw e2; }
   }
