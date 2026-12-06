@@ -2955,15 +2955,15 @@ function setForm(f){ closeForm(); const c=clubById(SAVE.club), sq=c&&SQUADS[c.ab
     if (S.names) S.names.splice(0,11,...matchNames(c,true));
   }
   $("mcHint").textContent=`포메이션 ${f}로 바꿨어요`; $("mcForm").focus(); }
-function fmSvg(f){                                           // 원근감 있는 경기장(위가 좁은 사다리꼴) + 줄별 색 점: 공격 빨강 · 미드 노랑 · 수비 초록 · 골키퍼 파랑
+function fmSvg(f){                                           // 원근감 있는 경기장(위가 좁은 사다리꼴) + 빨간 점(모든 선수 같은 색)
   const W=160, H=100, P=(x,y)=>{ const k=0.62+0.38*y/100; return [W/2+(x-50)/100*(W-12)*k, 6+y/100*(H-10)]; };
   const line=(a,b)=>{ const [x1,y1]=P(...a), [x2,y2]=P(...b); return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`; };
   const poly=pts=>`<polygon points="${pts.map(p=>P(...p).join(",")).join(" ")}"/>`;
   let g=`<g fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1">${poly([[0,0],[100,0],[100,100],[0,100]])}${line([0,50],[100,50])}`+
     `<ellipse cx="${W/2}" cy="${P(50,50)[1]}" rx="${16*(0.62+0.38*.5)}" ry="7"/>${poly([[22,0],[78,0],[78,16],[22,16]])}${poly([[22,84],[78,84],[78,100],[22,100]])}</g>`;
   const ls=f.split("-").map(Number), dot=(x,y,c)=>{ const [px,py]=P(x,y); g+=`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4.6" fill="${c}"/>`; };
-  dot(50,92,"#3aa0ff");
-  ls.forEach((n,k)=>{ const y=78-k*(66/Math.max(ls.length-1,1)), c=k===0?"#3ad16b":k===ls.length-1?"#ff4d5e":"#ffe040"; for (let i=0;i<n;i++) dot(88-(i+.5)/n*76,y,c); });
+  dot(50,92,"#ff4d5e");
+  ls.forEach((n,k)=>{ const y=78-k*(66/Math.max(ls.length-1,1)), c="#ff4d5e"; for (let i=0;i<n;i++) dot(88-(i+.5)/n*76,y,c); });
   return `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${g}</svg>`;
 }
 function openForm(){ $("fmPanel").hidden=false; $("mcForm").setAttribute("aria-expanded","true"); ($("fmTabs").firstElementChild||$("fmX")).focus(); }
