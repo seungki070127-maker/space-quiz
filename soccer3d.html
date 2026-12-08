@@ -773,7 +773,7 @@ const CONFIG = {
   ball:   { g: 9.8, bounce: 0.55, roll: 0.5, rollFlat: 1.2, drag: 0.0133, skid: 0.12, skidDecel: 3.9 },   // drag: 실제 축구공 공기 저항(속도²에 비례, 1/m — 경기장 100 기준으로 맞춰 씀), skid: 패스 처음 미끄러지는 시간(초)과 그동안 더 줄어드는 속도
   tackle: { user: 3.0, cpu: 1.2, slideSpeed: 9, slideTime: 0.55 },       // 초당 공 뺏기 확률(상대 팀만 씀. 우리 팀은 발 뻗기 접촉으로만 뺏음)
   body:   { radius: 0.2, ownerStrength: 0.55, block: 0.8, ownerSlow: 0.35, loseTime: 0.7, recover: 1.5, spill: 2.8 },   // 몸싸움: 몸통 반지름(키 배율), 공 가진 선수 힘(1보다 작으면 더 밀림), 붙어서 이 시간(초) 밀리면 공을 흘림
-  throwIn: { dist: [4, 15], angle: 28, time: 0.42, keep: 2 },   // 스로인: 던지는 거리(경기장 100 기준, 세기 0%~100% — 패스 최대의 절반), 던지는 각도, 동작 시간, 상대가 떨어져 있는 거리(m)
+  throwIn: { dist: [4, 15], angle: 28, speed: 1.7, time: 0.42, keep: 2 },   // speed: 던지는 속도 배율(같은 거리에 떨어지도록 더 낮고 곧게 던짐). 스로인: 던지는 거리(경기장 100 기준, 세기 0%~100% — 패스 최대의 절반), 던지는 각도, 동작 시간, 상대가 떨어져 있는 거리(m)
   kickoffAuto: { wait: 8, maxPower: 0.3 },   // 내 킥오프를 wait 초 안 차면 가까운 동료에게 약한(최대 maxPower) 패스
   offside: { tol: 0.15 },
   space: { near: 7, minR: 11, maxR: 24, hold: 1.2 },   // 붙어 있으면 거리 벌리기(양 팀 자동 선수): 공 가진 선수·동료와 near(m)보다 가까우면 minR~maxR 거리의 빈 자리로 달려가 hold(초) 동안 그 자리 유지
@@ -1001,7 +1001,9 @@ function passTo(p,m,v){
 // 스로인 던지기: 머리 위 높이에서, 세기만큼의 거리(최대 패스의 절반)에 떨어지게
 function throwIn(p,ax,az,power){
   const T=CONFIG.throwIn, d=(T.dist[0]+(T.dist[1]-T.dist[0])*power)*MS, a=T.angle*Math.PI/180, g=CONFIG.ball.g, h=Math.max(0,ball.y-BR);
-  const ca=Math.cos(a), sa=Math.sin(a), v=launchSpeedFor(d,a,ball.y);   // 머리 위 높이에서 던져 거리 d 에 떨어지는 속도(공기 저항 포함)
+  let A=a, v=launchSpeedFor(d,a,ball.y)*(T.speed||1);        // 머리 위 높이에서 던져 거리 d 에 떨어지는 속도(공기 저항 포함) × speed 배
+  { let lo=0.5*Math.PI/180, hi=a; for (let i=0;i<18;i++){ const mid=(lo+hi)/2; if (launchSpeedFor(d,mid,ball.y)>v) lo=mid; else hi=mid; } A=hi; }   // 빨라진 속도로도 같은 거리에 떨어지는 (더 낮은) 각도
+  const ca=Math.cos(A), sa=Math.sin(A);
   const m=pickMate(p,ax,az,d,30,2);
   doKick(p,ax*v*ca,v*sa,az*v*ca,power); ballTouch(p,"hand"); p.kickT=0; p.throwT=T.time;
   if (m) setRecv(p,m);
