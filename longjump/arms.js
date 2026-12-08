@@ -10,6 +10,7 @@
 //  2) 다리 펴짐 = (상체–허벅지 각도 + 무릎 각도) / 2. 뒤꿈치 이륙 0.4초 전 ~ 발끝 이륙 0.1초 뒤에서
 //     최댓값의 3° 안에 처음 들어온 프레임 = "다리가 다 펴진 순간".
 //  3) 팔치기 최고점 = 다리가 다 펴진 순간 0.4초 전 ~ 착지 사이에서 팔 각도가 가장 큰 프레임.
+//  3-1) 엉덩이–무릎–발목 일자 = 같은 구간에서 무릎 각도(엉덩이–무릎–발목)가 최댓값의 3° 안에 처음 들어온 프레임.
 //  4) 결과: 다 펴진 순간 팔 각도, 최고점, 더 올라간 각도(최고점 − 그 순간)와 시간.
 import { trunkThighAngle, findToeOff } from "./legs.js";
 
@@ -94,6 +95,11 @@ export function analyzeArmSwing(frames, r) {
   if (ext.length < 3) return fail("이륙 때 다리 관절이 잘 보이지 않아요.");
   const eMax = Math.max(...ext.map((x) => x.e));
   const full = ext.find((x) => x.e >= eMax - EXT_TOL);
+  // 엉덩이–무릎–발목이 일자가 된 순간 = 무릎 각도가 같은 구간에서 최댓값의 3° 안에 처음 들어온 프레임
+  const kn = ext.map((x) => ({ i: x.i, k: kneeAngle(frames[x.i].kp) })).filter((x) => x.k !== null);
+  const kMax = Math.max(...kn.map((x) => x.k));
+  const kf = kn.find((x) => x.k >= kMax - EXT_TOL);
+  const kneeLine = { i: kf.i, t: frames[kf.i].t, knee: kf.k, kneeMax: kMax };
 
   let peak = null;
   for (let i = 0; i <= land; i++) {
@@ -110,7 +116,7 @@ export function analyzeArmSwing(frames, r) {
   if (!peak || armAtFull === null || armAtFull === undefined) return fail("팔 관절이 잘 보이지 않아요.");
   const rise = peak.i > full.i ? peak.a - armAtFull : 0;
   return {
-    ok: true, dir, full: { i: full.i, t: frames[full.i].t, ext: full.e, extMax: eMax },
+    ok: true, dir, full: { i: full.i, t: frames[full.i].t, ext: full.e, extMax: eMax }, kneeLine,
     armAtFull, peak, rise, riseTime: peak.i > full.i ? peak.t - frames[full.i].t : 0,
     peakedBefore: peak.i <= full.i, series: arm,
   };

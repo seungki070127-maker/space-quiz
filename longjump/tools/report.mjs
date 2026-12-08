@@ -35,7 +35,7 @@ const warn = [];
 const fps = 1 / dt;
 // 화면 녹화는 같은 화면이 두 번씩 저장되기도 함 → 실제 프레임 수로 계산
 let dup = 0;
-for (let i = 1; i < frames.length; i++) if (frames[i].kp && frames[i - 1].kp && JSON.stringify(frames[i].kp) === JSON.stringify(frames[i - 1].kp)) dup++;
+for (let i = 1; i < frames.length; i++) if (frames[i].kp && frames[i - 1].kp && frames[i].kp.every((q, j) => Math.abs(q[0] - frames[i - 1].kp[j][0]) < 1 && Math.abs(q[1] - frames[i - 1].kp[j][1]) < 1)) dup++;
 if (dup > 0.2 * frames.length) warn.push(`같은 화면이 반복된 프레임이 ${dup}개라 실제로는 초당 약 ${Math.round(fps * (1 - dup / frames.length))}프레임이에요. 시간이 그만큼 덜 정확해요.`);
 if (fps < 50) warn.push(`초당 ${fps.toFixed(0)}프레임이라 시간이 ±${(1000 / fps).toFixed(0)}ms 정도 틀릴 수 있어요 (60fps 이상 권장).`);
 
@@ -100,6 +100,9 @@ if (a.ok) {
   line("다리가 다 펴진 순간", `${fr(a.full.i)} (다리 펴짐 ${a.full.ext.toFixed(0)}°)`);
   line("그때 팔 각도", `${a.armAtFull.toFixed(0)}°`);
   line("팔치기 최고점", `${fr(a.peak.i)} ${a.peak.a.toFixed(0)}°`);
+  const d = a.peak.t - a.kneeLine.t;
+  line("엉덩이–무릎–발목 일자", `${fr(a.kneeLine.i)} (무릎 ${a.kneeLine.knee.toFixed(0)}°, 가장 펴졌을 때 ${a.kneeLine.kneeMax.toFixed(0)}°)`);
+  line("팔 최고점 − 일자 순간", Math.abs(d) < 1e-6 ? "0초 (같은 순간)" : `${d > 0 ? "+" : ""}${d.toFixed(3)}초 (팔이 ${d > 0 ? "늦게" : "먼저"})`);
   line("팔치기", a.peak.i === a.full.i ? "다리가 다 펴진 순간이 바로 팔치기 최고점 (더 안 올라감)"
     : a.peakedBefore ? `이미 최고점을 지남 (다리가 펴지기 ${(frames[a.full.i].t - a.peak.t).toFixed(3)}초 전, 그 뒤 ${(a.peak.a - a.armAtFull).toFixed(0)}° 내려옴)` : `${a.rise.toFixed(0)}° 더 올라감 (${a.riseTime.toFixed(3)}초)`);
 } else line("팔치기", "판단 못 함: " + a.reason);
@@ -113,7 +116,7 @@ if (warn.length) { console.log("\n경고:"); for (const w of warn) console.log("
 const keyFrames = r.ok ? { legFull: a.ok ? a.full.i : null, armPeak: a.ok ? a.peak.i : null, toeOff: h.ok ? h.toeOff.i : null, pull: h.ok && h.pull ? h.pull.i : null, landing: r.first.i, touch } : {};
 fs.writeFileSync(path.join(dir, "summary.json"), JSON.stringify({
   verdict, warn, keyFrames, fps,
-  arms: a.ok ? { full: a.full, armAtFull: a.armAtFull, peak: a.peak, rise: a.rise, riseTime: a.riseTime, angles: a.series.map((v) => (v === null ? null : Math.round(v))) } : { reason: a.reason },
+  arms: a.ok ? { full: a.full, kneeLine: a.kneeLine, armAtFull: a.armAtFull, peak: a.peak, rise: a.rise, riseTime: a.riseTime, angles: a.series.map((v) => (v === null ? null : Math.round(v))) } : { reason: a.reason },
   landing: r.ok ? { takeoff: r.takeoff, first: r.first, both: r.both, leg: r.leg } : { reason: r.reason },
   legs: h.ok ? { toeOff: h.toeOff, angle0: h.angle0, pull: h.pull, hold: h.hold, flight: h.flight, holdPct: h.holdPct, dip: h.dip, pass: h.pass,
     angles: h.series.map((s) => [s.i, s.a === null ? null : Math.round(s.a)]) } : { reason: h.reason },
