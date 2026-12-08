@@ -92,3 +92,11 @@ test("never pulling before landing holds for the whole flight", () => {
   assert.equal(h.pull, null);
   assert.ok(Math.abs(h.hold - FLIGHT) <= 2 / FPS, `유지 ${h.hold}`);
 });
+
+test("a toe point that jumps up for two frames is not toe-off", () => {
+  const f = makeJump({ heelRaise: 0.2 }), r = analyzeLanding(f);
+  // 이륙 0.12초 전 두 프레임 동안 발끝 점이 위로 튐 (관절 인식 흔들림)
+  for (const k of [-8, -7]) { const kp = f[Math.round(T_TOE * FPS) + k].kp; kp[20][1] -= 40; kp[21][1] -= 40; kp[22][1] -= 40; kp[23][1] -= 40; }
+  const to = findToeOff(f, r);
+  assert.ok(Math.abs(to.t - T_TOE) <= 2 / FPS, `발끝 이륙 ${to.t} (참값 ${T_TOE})`);
+});

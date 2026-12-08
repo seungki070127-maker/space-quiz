@@ -6,7 +6,7 @@
 // 방법
 //  1) 발끝 이륙: 뒤꿈치 이륙(landing.js) 조금 앞부터 보면서, 발끝(엄지발가락, 안 보이면 새끼발가락)이 바닥에 있다고
 //     마지막으로 확인된 프레임의 다음 프레임. 바닥 위치는 그 직전 0.25초 동안의 발끝 위치 (발을 옮겨도 맞게).
-//     흐려서 발끝이 안 보이는 프레임이 있어도 이륙이 늦게 잡히지 않아요.
+//     흐려서 발끝이 안 보이는 프레임이 있어도 이륙이 늦게 잡히지 않아요. 3프레임 연속 떠 있어야 뜬 것으로 봐요.
 //  2) 각도: 상체(골반 가운데 → 목) 선과 허벅지(엉덩이 → 무릎) 선 사이 각도. 180° = 일직선.
 //     몸 기준이라 공중에서 몸 전체가 도는 것은 각도를 바꾸지 않고, 스스로 다리를 당긴 것만 잡혀요.
 //  3) 이륙 각도 = 발끝 이륙 프레임과 앞뒤 1프레임 중 가장 큰 각도.
@@ -53,7 +53,8 @@ export function findToeOff(frames, r) {
   let lastOn = start;
   for (let i = start; i < r.first.i - 1; i++) {
     if (state(i, "L") === "on" || state(i, "R") === "on") lastOn = i;
-    if (airborne(i) && airborne(i + 1)) {
+    // 3프레임 연속 떠 있어야 뜬 것 (발끝 점이 1~2프레임 튀는 것은 무시)
+    if (airborne(i) && airborne(i + 1) && (i + 2 >= r.first.i - 1 || airborne(i + 2))) {
       const to = Math.min(lastOn + 1, r.first.i - 1);
       return { i: to, t: frames[to].t };
     }
