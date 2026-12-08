@@ -13,7 +13,7 @@ function body(armDeg, dir = 1) {
 }
 test("arm angle: 0 down, 90 forward, 180 overhead, negative behind, either direction", () => {
   for (const dir of [1, -1]) {
-    for (const g of [0, 90, 180, -40, 200]) assert.ok(Math.abs(armAngle(body(g, dir), dir) - g) < 0.5, `${dir} ${g} → ${armAngle(body(g, dir), dir)}`);
+    for (const g of [0, 90, 180, -40, -120, 200]) assert.ok(Math.abs(armAngle(body(g, dir), dir) - g) < 0.5, `${dir} ${g} → ${armAngle(body(g, dir), dir)}`);
   }
 });
 
