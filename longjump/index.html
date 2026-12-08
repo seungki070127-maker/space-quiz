@@ -112,8 +112,17 @@ small { color: var(--muted); }
     </div>
   </section>
 
+  <section aria-labelledby="lj-rhythm-title">
+    <h2 id="lj-rhythm-title">4. 리듬 (팔치기 최고점 vs 다리 일자)</h2>
+    <div id="lj-rhythm" aria-live="polite"><p>아직 분석한 영상이 없어요.</p></div>
+    <div class="row" style="margin-top:12px">
+      <button id="lj-go-arm" type="button" disabled>팔치기 최고점 프레임</button>
+      <button id="lj-go-straight" type="button" disabled>다리 일자 프레임</button>
+    </div>
+  </section>
+
   <section aria-labelledby="lj-res-title">
-    <h2 id="lj-res-title">4. 착지 결과</h2>
+    <h2 id="lj-res-title">5. 착지 결과</h2>
     <div id="lj-result" aria-live="polite"><p>아직 분석한 영상이 없어요.</p></div>
   </section>
 </main>
@@ -122,15 +131,17 @@ small { color: var(--muted); }
 <script type="module">
 import { analyzeLanding, KPT_MIN } from "./landing.js";
 import { analyzeLegHold, trunkThighAngle, HOLD_TOL } from "./legs.js";
+import { analyzeRhythm, armAngle, kneeAngle, STRAIGHT_KNEE } from "./arms.js";
 
 const $ = (id) => document.getElementById(id);
 const abs = (p) => new URL(p, document.baseURI).href;
-const LJ = (window.LJ = { frames: [], result: null, legs: null, done: false, cur: 0, mode: "", ms: 0 });
+const LJ = (window.LJ = { frames: [], result: null, legs: null, rhythm: null, done: false, cur: 0, mode: "", ms: 0 });
 const ui = {
   file: $("lj-file"), clear: $("lj-clear"), name: $("lj-name"), status: $("lj-status"), bar: $("lj-bar"), fps: $("lj-fps"),
   view: $("lj-view"), video: $("lj-video"), seek: $("lj-seek"), frame: $("lj-frame"), result: $("lj-result"),
   first: $("lj-first"), prev: $("lj-prev"), next: $("lj-next"), goTake: $("lj-go-takeoff"), goLand: $("lj-go-land"),
   legs: $("lj-legs"), goToe: $("lj-go-toe"), goPull: $("lj-go-pull"),
+  rhythm: $("lj-rhythm"), goArm: $("lj-go-arm"), goStraight: $("lj-go-straight"),
 };
 const vctx = ui.view.getContext("2d");
 function say(msg, warn = false) { ui.status.textContent = msg; ui.status.classList.toggle("warn", warn); }
@@ -429,8 +440,15 @@ async function show(i) {
   const h = LJ.legs;
   if (h && h.toeOff && i === h.toeOff.i) tag += " · 발끝 이륙";
   if (h && h.pull && i === h.pull.i) tag += " · 당기기 시작";
+  const rh = LJ.rhythm;
+  if (rh && rh.ok && i === rh.armPeak.i) tag += " · 팔치기 최고점";
+  if (rh && rh.ok && i === rh.straight.i) tag += rh.straight.assumed ? " · 다리 일자(발이 떨어지기 직전)" : " · 다리 일자";
   const ta = trunkThighAngle(f[i].kp);
   if (ta !== null) tag += " · 상체–허벅지 " + Math.round(ta) + "°";
+  const ka = kneeAngle(f[i].kp);
+  if (ka !== null) tag += " · 무릎 " + Math.round(ka) + "°";
+  const aa = rh && rh.ok ? armAngle(f[i].kp, rh.dir) : null;
+  if (aa !== null) tag += " · 팔 " + Math.round(aa) + "°";
   ui.frame.textContent = "프레임 " + i + " / " + (f.length - 1) + " · " + f[i].t.toFixed(3) + "초" + tag;
   const my = ++showing;
   try { await seekVideo(ui.video, f[i].t + gap() / 2); } catch (e) { /* 영상 재생기로 못 열면 검은 바탕에 뼈대만 */ }
@@ -488,6 +506,23 @@ function renderLegs(h) {
   ui.legs.append(el("p", "상체(골반–목 선)와 허벅지(엉덩이–무릎 선) 사이 각도가 이륙 때보다 " + HOLD_TOL + "° 넘게 줄어든 뒤 다시 안 펴지는 순간을 당기기 시작으로 봐요. 무릎 아래는 접혀도 돼요.", "lead"));
 }
 
+// 리듬 판단 (글자는 모두 textContent로)
+function renderRhythm(h) {
+  ui.rhythm.replaceChildren();
+  if (!h.ok) { ui.rhythm.append(el("p", "판단 못 함: " + h.reason, "big")); return; }
+  const s = (x) => x.toFixed(3) + "초";
+  const main = h.verdict === "일치" ? "리듬이 일치해요." : h.verdict + ". " + s(h.slowBy) + " 느려요.";
+  ui.rhythm.append(el("p", main + (h.fullPush ? "" : " 다리 힘을 다 못 주었어요."), "big"));
+  const dl = el("dl"), add = (k, v) => dl.append(el("dt", k), el("dd", v));
+  add("팔치기 최고점", s(h.armPeak.t) + " (프레임 " + h.armPeak.i + ", 팔 " + Math.round(h.armPeak.a) + "°)");
+  add("다리 일자", s(h.straight.t) + " (프레임 " + h.straight.i + ", 무릎 " + (h.straight.knee === null ? "-" : Math.round(h.straight.knee) + "°") + ")" + (h.straight.assumed ? " · 발이 떨어지기 직전으로 봄" : ""));
+  add("차이 (다리 − 팔)", (h.diff > 0 ? "+" : "") + s(h.diff) + " · " + (Math.abs(h.diff) <= h.tol ? "일치 (" + s(h.tol) + " 이내)" : h.diff > 0 ? "다리가 늦음" : "팔이 늦음"));
+  add("다리 힘", h.fullPush ? "끝까지 밀었어요 (무릎 " + STRAIGHT_KNEE + "° 이상)" : "다리 힘을 다 못 주었어요 (발이 떨어질 때까지 무릎이 " + STRAIGHT_KNEE + "°까지 안 펴짐)");
+  add("발이 떨어진 순간", s(h.leave.t) + " (프레임 " + h.leave.i + ")");
+  ui.rhythm.append(dl);
+  ui.rhythm.append(el("p", "팔은 상체(골반–목 선) 기준 어깨–팔꿈치 각도, 다리는 엉덩이–무릎–발목 각도로 봐요. 다리 일자 = 가장 굽힌 뒤 무릎이 처음 " + STRAIGHT_KNEE + "° 이상이 된 순간. 발이 그 전에 떨어지면 떨어지기 직전 프레임을 일자로 봐요.", "lead"));
+}
+
 // ---------- 흐름 ----------
 function setControls(on) {
   for (const b of [ui.seek, ui.first, ui.prev, ui.next]) b.disabled = !on;
@@ -495,6 +530,8 @@ function setControls(on) {
   ui.goLand.disabled = !(on && LJ.result && LJ.result.ok);
   ui.goToe.disabled = !(on && LJ.legs && LJ.legs.toeOff);
   ui.goPull.disabled = !(on && LJ.legs && LJ.legs.pull);
+  ui.goArm.disabled = !(on && LJ.rhythm && LJ.rhythm.ok);
+  ui.goStraight.disabled = !(on && LJ.rhythm && LJ.rhythm.ok);
 }
 let url = null, running = Promise.resolve(), myRun = 0;
 const alive = () => myRun === runId;
@@ -503,8 +540,9 @@ async function reset() {
   const id = ++runId;
   await Promise.race([running.catch(() => {}), new Promise((r) => setTimeout(r, 8000))]);
   if (id !== runId) return false;   // 그 사이 또 다른 요청이 들어옴
-  Object.assign(LJ, { frames: [], result: null, legs: null, done: false, cur: 0, mode: "", ms: 0 });
+  Object.assign(LJ, { frames: [], result: null, legs: null, rhythm: null, done: false, cur: 0, mode: "", ms: 0 });
   ui.legs.replaceChildren(el("p", "아직 분석한 영상이 없어요."));
+  ui.rhythm.replaceChildren(el("p", "아직 분석한 영상이 없어요."));
   track = null; stale = 0; refArea = 0; lastSeen = null; setControls(false); ui.bar.value = 0;
   ui.video.removeAttribute("src"); ui.video.load();
   if (url) { URL.revokeObjectURL(url); url = null; }
@@ -547,9 +585,12 @@ async function analyze(file) {
   renderResult(r, mode);
   const h = (LJ.legs = analyzeLegHold(LJ.frames, r));
   renderLegs(h);
+  const rh = (LJ.rhythm = analyzeRhythm(LJ.frames, r, h.ok ? h.toeOff : undefined));
+  renderRhythm(rh);
   ui.seek.max = LJ.frames.length - 1; setControls(true);
   const legMsg = h.ok ? (h.pass ? " · 다리 각도 유지: 자세가 완벽해요" : " · 다리 각도 유지: 문제 있음") : " · 다리 각도 유지: 판단 못 함";
-  say((r.ok ? "분석 완료: 착지 " + r.first.t.toFixed(3) + "초" : "분석 완료: 착지를 찾지 못했어요") + legMsg, !r.ok || (h.ok && !h.pass));
+  const rhMsg = rh.ok ? " · 리듬: " + (rh.verdict === "일치" ? "일치" : rh.verdict + " " + rh.slowBy.toFixed(3) + "초") : " · 리듬: 판단 못 함";
+  say((r.ok ? "분석 완료: 착지 " + r.first.t.toFixed(3) + "초" : "분석 완료: 착지를 찾지 못했어요") + legMsg + rhMsg, !r.ok || (h.ok && !h.pass));
   ui.bar.value = 1; LJ.done = true;
   await show(r.ok ? r.first.i : r.takeoff ? r.takeoff.i : 0);
 }
@@ -578,6 +619,8 @@ ui.goTake.addEventListener("click", () => LJ.result && LJ.result.takeoff && show
 ui.goLand.addEventListener("click", () => LJ.result && LJ.result.ok && show(LJ.result.first.i));
 ui.goToe.addEventListener("click", () => LJ.legs && LJ.legs.toeOff && show(LJ.legs.toeOff.i));
 ui.goPull.addEventListener("click", () => LJ.legs && LJ.legs.pull && show(LJ.legs.pull.i));
+ui.goArm.addEventListener("click", () => LJ.rhythm && LJ.rhythm.ok && show(LJ.rhythm.armPeak.i));
+ui.goStraight.addEventListener("click", () => LJ.rhythm && LJ.rhythm.ok && show(LJ.rhythm.straight.i));
 document.addEventListener("keydown", (e) => {
   if (!LJ.done || e.target.closest("input, select")) return;
   if (e.key === "ArrowLeft") { show(LJ.cur - 1); e.preventDefault(); }

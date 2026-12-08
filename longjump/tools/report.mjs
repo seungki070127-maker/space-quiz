@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { analyzeLanding } from "../landing.js";
 import { analyzeLegHold, HOLD_TOL } from "../legs.js";
-import { analyzeArmSwing } from "../arms.js";
+import { analyzeArmSwing, analyzeRhythm } from "../arms.js";
 
 const dir = process.argv[2];
 const info = JSON.parse(fs.readFileSync(path.join(dir, "video.json"), "utf8"));
@@ -31,6 +31,7 @@ frames.forEach((f, i) => {
 const r = analyzeLanding(frames);
 const h = analyzeLegHold(frames, r);
 const a = analyzeArmSwing(frames, r);
+const rh = analyzeRhythm(frames, r, h.ok ? h.toeOff : undefined);
 const warn = [];
 const fps = 1 / dt;
 // 화면 녹화는 같은 화면이 두 번씩 저장되기도 함 → 실제 프레임 수로 계산
@@ -111,6 +112,11 @@ if (a.ok) {
   line("팔치기", a.peak.i === a.full.i ? "다리가 다 펴진 순간이 바로 팔치기 최고점 (더 안 올라감)"
     : a.peakedBefore ? `이미 최고점을 지남 (다리가 펴지기 ${(frames[a.full.i].t - a.peak.t).toFixed(3)}초 전, 그 뒤 ${(a.peak.a - a.armAtFull).toFixed(0)}° 내려옴)` : `${a.rise.toFixed(0)}° 더 올라감 (${a.riseTime.toFixed(3)}초)`);
 } else line("팔치기", "판단 못 함: " + a.reason);
+if (rh.ok) {
+  line("리듬", (rh.verdict === "일치" ? "일치" : `${rh.verdict} (${rh.slowBy.toFixed(3)}초)`) + (rh.fullPush ? "" : " · 다리 힘을 다 못 주었어요"));
+  line("리듬: 팔치기 최고점", `${fr(rh.armPeak.i)} 팔 ${rh.armPeak.a.toFixed(0)}°`);
+  line("리듬: 다리 일자", `${fr(rh.straight.i)} 무릎 ${rh.straight.knee === null ? "-" : rh.straight.knee.toFixed(0) + "°"}${rh.straight.assumed ? " (발이 떨어지기 직전으로 봄)" : ""}`);
+} else line("리듬", "판단 못 함: " + rh.reason);
 console.log();
 const verdict = !h.ok ? "판단 못 함: " + h.reason
   : h.pass ? `자세가 완벽해요. 발끝이 떨어진 뒤 ${h.hold.toFixed(3)}초 동안 다리 각도를 유지했어요.`
@@ -121,6 +127,7 @@ if (warn.length) { console.log("\n경고:"); for (const w of warn) console.log("
 const keyFrames = r.ok ? { legFull: a.ok ? a.full.i : null, armPeak: a.ok ? a.peak.i : null, toeOff: h.ok ? h.toeOff.i : null, pull: h.ok && h.pull ? h.pull.i : null, landing: r.first.i, touch } : {};
 fs.writeFileSync(path.join(dir, "summary.json"), JSON.stringify({
   verdict, warn, keyFrames, fps,
+  rhythm: rh.ok ? { verdict: rh.verdict, diff: rh.diff, slowBy: rh.slowBy, fullPush: rh.fullPush, armPeak: rh.armPeak, straight: rh.straight, leave: rh.leave } : { reason: rh.reason },
   arms: a.ok ? { full: a.full, kneeLine: a.kneeLine, leave: a.leave, armAtFull: a.armAtFull, peak: a.peak, rise: a.rise, riseTime: a.riseTime, angles: a.series.map((v) => (v === null ? null : Math.round(v))) } : { reason: a.reason },
   landing: r.ok ? { takeoff: r.takeoff, first: r.first, both: r.both, leg: r.leg } : { reason: r.reason },
   legs: h.ok ? { toeOff: h.toeOff, angle0: h.angle0, pull: h.pull, hold: h.hold, flight: h.flight, holdPct: h.holdPct, dip: h.dip, pass: h.pass,

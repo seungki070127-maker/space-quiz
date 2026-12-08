@@ -48,3 +48,53 @@ test("arm already at its peak before the legs are fully extended", () => {
   assert.equal(a.peakedBefore, true);
   assert.equal(a.rise, 0);
 });
+
+// ---------- 리듬: 팔치기 최고점 시각 vs 다리(엉덩이–무릎–발목) 일자 시각 ----------
+import { analyzeRhythm, STRAIGHT_KNEE } from "../arms.js";
+// 60fps. 무릎: 10프레임에 가장 굽힘(90°) → kneeStraightAt에 kneeTop°까지 폄. 팔: armPeakAt에 160°로 최고점.
+function rhythmJump({ kneeStraightAt = 30, kneeTop = 178, armPeakAt = 30 } = {}) {
+  const frames = [];
+  for (let i = 0; i < 80; i++) {
+    const arm = i <= armPeakAt ? -40 + (200 * i) / armPeakAt : 160 - (i - armPeakAt) * 2;
+    const kp = body(arm);
+    const knee = i < 10 ? 170 - 8 * i : i <= kneeStraightAt ? 90 + ((kneeTop - 90) * (i - 10)) / (kneeStraightAt - 10) : kneeTop;
+    const hip = [500, 500], r = ((180 - knee) * Math.PI) / 180;
+    const kn = [500 + 100 * Math.sin(r), 600];         // 무릎이 앞으로 나오며 굽음
+    const an = [kn[0] - 100 * Math.sin(r) * 0, kn[1] + 100]; // 정강이는 아래로
+    // 무릎 각도를 정확히 맞추려고 발목 위치를 각도로 정함
+    const th = Math.atan2(hip[1] - kn[1], hip[0] - kn[0]) + (knee * Math.PI) / 180;
+    an[0] = kn[0] + 100 * Math.cos(th); an[1] = kn[1] + 100 * Math.sin(th);
+    kp[11] = kp[12] = [...hip, 0.9]; kp[13] = kp[14] = [...kn, 0.9]; kp[15] = kp[16] = [...an, 0.9];
+    if (i >= 40) for (const p of kp) p[0] += 300;      // 착지 뒤 오른쪽으로 나감
+    frames.push({ t: i / 60, kp });
+  }
+  return frames;
+}
+const rr = { ok: true, takeoff: { i: 33, t: 33 / 60 }, first: { i: 60, t: 1 }, leg: 200 };
+const toe = { i: 34, t: 34 / 60 };
+test("rhythm matches when arm peak and straight legs happen together", () => {
+  const h = analyzeRhythm(rhythmJump({ kneeStraightAt: 30, armPeakAt: 30 }), rr, toe);
+  assert.equal(h.ok, true, h.reason);
+  assert.equal(h.verdict, "일치");
+  assert.equal(h.fullPush, true);
+});
+test("legs slow: legs straighten after the arm peak, by how many seconds", () => {
+  const h = analyzeRhythm(rhythmJump({ kneeStraightAt: 32, armPeakAt: 20 }), rr, toe);
+  assert.equal(h.verdict, "다리가 느려요");
+  // 무릎은 10→32프레임에 90°→178°로 펴져서 30프레임에 처음 170° 이상(일자) → 팔(20프레임)보다 10프레임 늦음
+  assert.equal(h.straight.i, 30);
+  assert.ok(Math.abs(h.slowBy - 10 / 60) <= 1e-6, `느린 시간 ${h.slowBy}`);
+});
+test("arm slow: arm peaks after the legs are straight", () => {
+  const h = analyzeRhythm(rhythmJump({ kneeStraightAt: 22, armPeakAt: 36 }), rr, toe);
+  assert.equal(h.verdict, "팔이 느려요");
+  assert.ok(h.slowBy > 0.15, `느린 시간 ${h.slowBy}`);
+});
+test("foot leaves before the legs straighten: use the frame just before it, and say the push was incomplete", () => {
+  const h = analyzeRhythm(rhythmJump({ kneeStraightAt: 40, kneeTop: 160, armPeakAt: 30 }), rr, toe);
+  assert.equal(h.ok, true, h.reason);
+  assert.equal(h.fullPush, false);
+  assert.equal(h.straight.i, toe.i - 1);
+  assert.equal(h.straight.assumed, true);
+  assert.ok(STRAIGHT_KNEE >= 165);
+});

@@ -127,3 +127,62 @@ export function analyzeArmSwing(frames, r) {
     peakedBefore: peak.i <= full.i, series: arm,
   };
 }
+
+// ---------- 리듬 (2026-12-08 사용자 기준) ----------
+// 팔치기 최고점(어깨–팔꿈치) 시각을 기준으로 다리(엉덩이–무릎–발목)가 일자가 된 시각이 얼마나 차이 나는지.
+//  1) 가장 굽힘 = 뒤꿈치 이륙 0.8초 전 ~ 발이 떨어지기 직전 사이에서 무릎 각도가 가장 작은 프레임
+//  2) 다리 일자 = 가장 굽힌 뒤 무릎이 처음 STRAIGHT_KNEE° 이상이 된 프레임 (발이 떨어지기 직전까지).
+//     발이 떨어질 때까지 일자가 안 되면, 발이 떨어지기 직전 프레임을 일자로 보고 "다리 힘을 다 못 줌".
+//  3) 팔치기 최고점 = 가장 굽힌 뒤 ~ 착지 사이에서 팔 각도가 가장 큰 프레임
+//  4) 차이 = 다리 일자 시각 − 팔 최고점 시각. RHYTHM_TOL 안이면 "일치",
+//     + 면 다리가 늦음 → "다리가 느려요", − 면 팔이 늦음 → "팔이 느려요". 몇 초 느린지 함께.
+export const STRAIGHT_KNEE = 170;  // 이 각도 이상이면 엉덩이–무릎–발목이 일자 (임시)
+export const BEND_BEFORE = 0.8;    // 뒤꿈치 이륙 이만큼(초) 전부터 가장 굽힌 순간을 찾음
+export const RHYTHM_TOL = 0.035;   // 이 시간(초) 이하 차이는 일치 (30fps 영상의 1프레임 정도, 임시)
+
+export function analyzeRhythm(frames, r, toe = r && r.ok ? findToeOff(frames, r) : null) {
+  const fail = (reason) => ({ ok: false, reason });
+  if (!r || !r.ok) return fail("착지를 찾지 못해서 리듬을 볼 수 없어요.");
+  if (!toe) toe = r.takeoff;
+  const land = r.first.i, last = toe.i - 1;   // 발이 떨어지기 직전 프레임
+  if (last < 1) return fail("발이 떨어지기 전 프레임이 없어요.");
+  const meanX = (from, to) => {
+    const xs = [];
+    for (let i = Math.max(0, from); i <= Math.min(frames.length - 1, to); i++) {
+      const kp = frames[i].kp;
+      if (kp) for (const q of kp) if (q[2] >= REL) xs.push(q[0]);
+    }
+    return xs.length ? xs.reduce((x, y) => x + y, 0) / xs.length : null;
+  };
+  const x0 = meanX(r.takeoff.i - 5, r.takeoff.i), x1 = meanX(land, land + 5);
+  if (x0 === null || x1 === null || x0 === x1) return fail("뛰는 방향을 알 수 없어요.");
+  const dir = Math.sign(x1 - x0);
+
+  const tStart = frames[r.takeoff.i].t - BEND_BEFORE;
+  const knees = [];
+  for (let i = 0; i <= last; i++) if (frames[i].t >= tStart - 1e-9) { const k = kneeAngle(frames[i].kp); if (k !== null) knees.push({ i, k }); }
+  if (knees.length < 3) return fail("발이 떨어지기 전 다리 관절이 잘 보이지 않아요.");
+  const bend = knees.reduce((a, b) => (b.k < a.k ? b : a));
+  const up = knees.find((x) => x.i > bend.i && x.k >= STRAIGHT_KNEE);
+  const fullPush = !!up;
+  const sIdx = up ? up.i : last;
+  const sKnee = up ? up.k : kneeAngle(frames[last].kp);
+  const straight = { i: sIdx, t: frames[sIdx].t, knee: sKnee, assumed: !up };
+
+  const raw = frames.map((f) => armAngle(f.kp, dir));
+  const arm = raw.map((a, i) => { if (a === null) return null; const n = [raw[i - 1], a, raw[i + 1]].filter((v) => v !== null && v !== undefined); return median(n); });
+  let peak = null;
+  for (let i = bend.i; i <= land; i++) if (arm[i] !== null && (!peak || arm[i] > peak.a)) peak = { i, t: frames[i].t, a: arm[i] };
+  if (!peak) return fail("팔 관절이 잘 보이지 않아요.");
+  for (let i = Math.min(straight.i, peak.i), gap = null; i <= Math.max(straight.i, peak.i); i++) {
+    if (frames[i].kp) { gap = null; continue; }
+    if (gap === null) gap = frames[i].t;
+    if (frames[i].t - gap >= 0.1 - 1e-9) return fail("다리가 펴지는 순간과 팔치기 최고점 사이에 사람이 흐려서 잘 보이지 않아요.");
+  }
+  const diff = straight.t - peak.t;
+  const verdict = Math.abs(diff) <= RHYTHM_TOL + 1e-9 ? "일치" : diff > 0 ? "다리가 느려요" : "팔이 느려요";
+  return {
+    ok: true, dir, bend: { i: bend.i, t: frames[bend.i].t, knee: bend.k }, straight, armPeak: peak,
+    leave: { i: toe.i, t: frames[toe.i].t }, fullPush, diff, verdict, slowBy: verdict === "일치" ? 0 : Math.abs(diff), tol: RHYTHM_TOL,
+  };
+}
