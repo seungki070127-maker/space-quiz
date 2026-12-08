@@ -11,6 +11,8 @@
 //     최댓값의 3° 안에 처음 들어온 프레임 = "다리가 다 펴진 순간".
 //  3) 팔치기 최고점 = 다리가 다 펴진 순간 0.4초 전 ~ 착지 사이에서 팔 각도가 가장 큰 프레임.
 //  3-1) 엉덩이–무릎–발목 일자 = 같은 구간에서 무릎 각도(엉덩이–무릎–발목)가 최댓값의 3° 안에 처음 들어온 프레임.
+//  3-2) 뛴 순간 = 발이 조금이라도 바닥에서 떨어진 순간(발끝 이륙). 다리가 조금 굽어 있어도 뛴 것으로 보고,
+//       그때 무릎이 170° 미만이면 "발의 힘을 끝까지 못 줌"으로 표시 (사용자 요청 2026-12-08).
 //  4) 결과: 다 펴진 순간 팔 각도, 최고점, 더 올라간 각도(최고점 − 그 순간)와 시간.
 import { trunkThighAngle, findToeOff } from "./legs.js";
 
@@ -18,6 +20,7 @@ export const REL = 0.5;
 export const EXT_TOL = 3;          // 다리 펴짐 최댓값에서 이만큼(°) 안이면 다 펴진 것
 export const EXT_BEFORE = 0.4;     // 뒤꿈치 이륙 이만큼(초) 전부터 다리 펴짐을 봄
 export const EXT_AFTER = 0.1;      // 발끝 이륙 이만큼(초) 뒤까지
+export const PUSH_KNEE = 170;      // 발이 바닥에서 떨어질 때 무릎이 이 각도 미만이면 힘을 끝까지 못 준 것 (임시)
 export const ARM_BEFORE = 0.4;     // 다리가 다 펴진 순간 이만큼(초) 전부터 팔 최고점을 봄
 
 const good = (kp, j) => kp && kp[j] && kp[j][2] >= REL;
@@ -100,6 +103,9 @@ export function analyzeArmSwing(frames, r) {
   const kMax = Math.max(...kn.map((x) => x.k));
   const kf = kn.find((x) => x.k >= kMax - EXT_TOL);
   const kneeLine = { i: kf.i, t: frames[kf.i].t, knee: kf.k, kneeMax: kMax };
+  // 발이 조금이라도 바닥에서 떨어진 순간(발끝 이륙)을 뛴 순간으로 봄. 그때 다리가 덜 펴졌으면 힘을 끝까지 못 준 것
+  const kneeAtLeave = [toe.i, toe.i - 1, toe.i + 1].map((i) => frames[i] && kneeAngle(frames[i].kp)).find((k) => k !== null && k !== undefined) ?? null;
+  const leave = { i: toe.i, t: frames[toe.i].t, knee: kneeAtLeave, fullPush: kneeAtLeave === null ? null : kneeAtLeave >= PUSH_KNEE };
 
   let peak = null;
   for (let i = 0; i <= land; i++) {
@@ -116,7 +122,7 @@ export function analyzeArmSwing(frames, r) {
   if (!peak || armAtFull === null || armAtFull === undefined) return fail("팔 관절이 잘 보이지 않아요.");
   const rise = peak.i > full.i ? peak.a - armAtFull : 0;
   return {
-    ok: true, dir, full: { i: full.i, t: frames[full.i].t, ext: full.e, extMax: eMax }, kneeLine,
+    ok: true, dir, full: { i: full.i, t: frames[full.i].t, ext: full.e, extMax: eMax }, kneeLine, leave,
     armAtFull, peak, rise, riseTime: peak.i > full.i ? peak.t - frames[full.i].t : 0,
     peakedBefore: peak.i <= full.i, series: arm,
   };

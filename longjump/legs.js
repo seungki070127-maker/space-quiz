@@ -16,7 +16,7 @@
 
 export const REL = 0.5;            // 각도 계산에 쓰는 관절 신뢰도 하한
 export const TOE_MIN = 0.3;        // 발끝 위치에 쓰는 신뢰도 하한
-export const TOE_MOVE = 0.06;      // 발끝이 바닥 위치에서 이만큼(다리 길이 비율) 넘게 떨어지면 뜸
+export const TOE_MOVE = 0.06;      // 발끝이 바닥 위치보다 이만큼(다리 길이 비율) 넘게 위로 올라가면 뜸
 export const TOE_BASE_TIME = 0.25; // 발끝 바닥 위치를 잡는 시간(초)
 export const TOE_LOOKBACK = 0.15;  // 뒤꿈치 이륙보다 이만큼(초) 앞부터 발끝을 봄
 export const HOLD_TOL = 15;        // 유지로 보는 각도 여유(°)
@@ -45,7 +45,8 @@ export function findToeOff(frames, r) {
   const state = (i, s) => {
     const q = toePoint(frames[i].kp, s);
     if (!q || !ground[s]) return null;
-    return Math.hypot(q[0] - ground[s][0], q[1] - ground[s][1]) > TOE_MOVE * leg ? "off" : "on";
+    // 위로 뜬 높이만 봄: 바닥에서 발을 굴리며 옆으로 밀리거나 관절이 옆으로 흔들린 것은 뜬 것이 아님
+    return ground[s][1] - q[1] > TOE_MOVE * leg ? "off" : "on";
   };
   // 보이는 발끝이 모두 떠 있으면 뜬 것 (한쪽 발끝이 가려진 경우도 다룸)
   const airborne = (i) => { const a = state(i, "L"), b = state(i, "R"); return (a || b) && a !== "on" && b !== "on"; };
