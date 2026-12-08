@@ -1,7 +1,8 @@
 """영상 속 사람을 RTMDet + RTMPose(Halpe26)로 찾아 관절 위치를 CSV로 저장해요.
 사용: python3 -I pose_csv.py <입력 영상> <출력 폴더> [--video]
   --video : 뼈대만 그린 영상(pose_only.mp4)과 원본 위에 그린 영상(pose_overlay.mp4)도 만들어요.
-화면 녹화의 검은 테두리는 자동으로 잘라내요. 모델은 ../rtm 의 base64 파일에서 풀어 캐시에 둬요.
+  --crop=w:h:x:y : 자를 범위를 직접 정해요.
+화면 녹화의 검은 테두리와 움직이지 않는 글자·버튼(인스타그램 화면 등)은 자동으로 잘라내요. 모델은 ../rtm 의 base64 파일에서 풀어 캐시에 둬요.
 착지 시험 페이지(longjump/index.html)와 같은 전처리·후처리·사람 고르기를 써요."""
 import sys, csv, os, subprocess, json, base64, re
 import numpy as np, cv2, onnxruntime as ort
@@ -9,6 +10,7 @@ import numpy as np, cv2, onnxruntime as ort
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 src, out = args[0], args[1]
 MAKE_VIDEO = "--video" in sys.argv
+CROP = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--crop=")), None)   # 직접 자르기 w:h:x:y
 os.makedirs(out, exist_ok=True)
 
 def models():
@@ -132,10 +134,40 @@ def draw(canvas, kp, w):
         cv2.circle(canvas, (round(x), round(y)), rad, (20, 20, 20), 1, cv2.LINE_AA)
 
 # 검은 테두리 자동 자르기: 10프레임마다 보면서 테두리 밖 전체를 합친 범위
-cd = subprocess.run(["ffmpeg", "-v", "info", "-i", src, "-vf", "select='not(mod(n\\,10))',cropdetect=24:2:0", "-f", "null", "-"],
-                    capture_output=True, text=True).stderr
-crops = re.findall(r"crop=(\d+:\d+:\d+:\d+)", cd)
-vf = ["-vf", "crop=" + crops[-1]] if crops else []
+def auto_crop():
+    """화면 녹화에서 영상이 실제로 움직이는 띠만 남겨요. 10프레임마다 흑백으로 읽어,
+    행·열마다 프레임 사이 변화량(95번째 백분위)이 큰 가장 긴 연속 구간을 고르고 여백을 조금 둬요."""
+    info = json.loads(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                                      "-of", "json", src], capture_output=True, text=True).stdout)["streams"][0]
+    png = subprocess.run(["ffmpeg", "-v", "error", "-i", src, "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"], capture_output=True).stdout
+    h0, w0 = cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_GRAYSCALE).shape   # 회전 적용된 크기
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", src, "-vf", "select='not(mod(n\\,10))'", "-fps_mode", "passthrough",
+                          "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True).stdout
+    a = np.frombuffer(raw, np.uint8)[: (len(raw) // (w0 * h0)) * w0 * h0].reshape(-1, h0, w0).astype(np.float32)
+    if len(a) < 3: return None
+    sd = a.std(0)
+    def span(prof, n):
+        best, cur = (0, 0), None   # 가장 긴 연속 구간 [시작, 끝)
+        for i, v in enumerate(list(prof > 12) + [False]):
+            if v and cur is None: cur = i
+            if not v and cur is not None:
+                if i - cur > best[1] - best[0]: best = (cur, i)
+                cur = None
+        if best[1] - best[0] < 0.2 * n: return 0, n
+        m = round(0.01 * n)
+        return max(0, best[0] - m), min(n, best[1] + m)
+    y0, y1 = span(np.percentile(sd, 95, axis=1), h0)
+    x0, x1 = span(np.percentile(sd[y0:y1], 95, axis=0), w0)
+    if (x1 - x0) * (y1 - y0) > 0.7 * w0 * h0: return None   # 글자·버튼이 크게 차지할 때만 (보통 영상은 검은 테두리만)
+    return f"{x1 - x0}:{y1 - y0}:{x0}:{y0}"
+def black_border():
+    cd = subprocess.run(["ffmpeg", "-v", "info", "-i", src, "-vf", "select='not(mod(n\\,10))',cropdetect=24:2:0", "-f", "null", "-"],
+                        capture_output=True, text=True).stderr
+    found = re.findall(r"crop=(\d+:\d+:\d+:\d+)", cd)
+    return found[-1] if found else None
+crop = CROP or auto_crop() or black_border()
+crops = [crop] if crop else []
+vf = ["-vf", "crop=" + crop] if crop else []
 
 def first_frame():
     png = subprocess.run(["ffmpeg", "-v", "error", "-i", src, *vf, "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"],

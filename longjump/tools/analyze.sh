@@ -13,7 +13,8 @@ flags=("$@")
 want_frames=0
 for f in "${flags[@]}"; do [[ "$f" == "--frames" ]] && want_frames=1; done
 pyflags=()
-for f in "${flags[@]}"; do [[ "$f" == "--video" || "$f" == "--frames" ]] && pyflags=(--video); done
+for f in "${flags[@]}"; do [[ "$f" == --crop=* ]] && pyflags+=("$f"); done
+for f in "${flags[@]}"; do [[ "$f" == "--video" || "$f" == "--frames" ]] && pyflags+=(--video); done
 
 python3 -I "$here/pose_csv.py" "$video" "$out" "${pyflags[@]}"
 node "$here/report.mjs" "$out"
