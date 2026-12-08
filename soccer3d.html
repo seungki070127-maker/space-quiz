@@ -775,7 +775,8 @@ const CONFIG = {
   ball:   { g: 9.8, bounce: 0.55, roll: 0.5, rollFlat: 1.2, drag: 0.0133, skid: 0.12, skidDecel: 3.9 },   // drag: 실제 축구공 공기 저항(속도²에 비례, 1/m — 경기장 100 기준으로 맞춰 씀), skid: 패스 처음 미끄러지는 시간(초)과 그동안 더 줄어드는 속도
   tackle: { user: 3.0, cpu: 1.2, slideSpeed: 9, slideTime: 0.55 },       // 초당 공 뺏기 확률(상대 팀만 씀. 우리 팀은 발 뻗기 접촉으로만 뺏음)
   body:   { radius: 0.2, ownerStrength: 0.55, block: 0.8, ownerSlow: 0.35, loseTime: 0.7, recover: 1.5, spill: 2.8 },   // 몸싸움: 몸통 반지름(키 배율), 공 가진 선수 힘(1보다 작으면 더 밀림), 붙어서 이 시간(초) 밀리면 공을 흘림
-  goalKick: { show: 1.0, fadeIn: 0.45, fadeOut: 0.5, fwGap: 12, mfX: 4, dfX: 22 },   // 골킥: 공 없는 채로 show(초) → 검은 화면으로 fadeIn(초) → 선수 배치 → fadeOut(초) 밝아짐. 상대 공격수는 골킥 팀 수비 줄에서 fwGap(m) 떨어져(하프라인 쪽) 서고, 미드필더는 하프라인에서 mfX(m) 골킥 팀 진영 안, 수비수는 자기 진영 dfX(m)
+  restart: { show: 1.0, fadeIn: 0.45, fadeOut: 0.5 },   // 공이 나가면(골킥·스로인·코너킥·오프사이드 프리킥): 공 없는 채로 show(초) → 검은 화면으로 fadeIn(초) → 다들 자리 잡음 → fadeOut(초) 밝아짐
+  goalKick: { fwGap: 12, mfX: 4, dfX: 22 },   // 골킥: 공 없는 채로 show(초) → 검은 화면으로 fadeIn(초) → 선수 배치 → fadeOut(초) 밝아짐. 상대 공격수는 골킥 팀 수비 줄에서 fwGap(m) 떨어져(하프라인 쪽) 서고, 미드필더는 하프라인에서 mfX(m) 골킥 팀 진영 안, 수비수는 자기 진영 dfX(m)
   throwIn: { dist: [4, 15], angle: 28, speed: 1.7, time: 0.42, keep: 2 },   // speed: 던지는 속도 배율(같은 거리에 떨어지도록 더 낮고 곧게 던짐). 스로인: 던지는 거리(경기장 100 기준, 세기 0%~100% — 패스 최대의 절반), 던지는 각도, 동작 시간, 상대가 떨어져 있는 거리(m)
   kickoffAuto: { wait: 8, maxPower: 0.3 },   // 내 킥오프를 wait 초 안 차면 가까운 동료에게 약한(최대 maxPower) 패스
   offside: { tol: 0.15 },
@@ -1315,6 +1316,14 @@ function goal(team){
   $("live").textContent=`${TEAM[team]} 골! ${S.score[0]} 대 ${S.score[1]}`;
   S.pending={ t:2.8, fn:()=>kickoff(1-team) };
 }
+function restartLayout(team,label){                         // 스로인·코너킥·오프사이드 프리킥: 새 공 자리를 기준으로 각자 대형 자리에 서서 기다림
+  S.poss=team; S.side=team;
+  for (const p of players){
+    p.vx=p.vz=0; p.slideT=p.stun=p.cool=p.dive=0; p.rt=null; p.open=null; p.runPh=null; p.kickT=0;
+    const [x,z]=p.gk?[-HL*p.dir+p.dir*3,0]:formation(p); p.x=x; p.z=z; p.a=Math.atan2(ball.z-z,ball.x-x); p.gkSpot=[x,z]; p.spotFor=label;
+  }
+  S.recv[0]=S.recv[1]=null;
+}
 function goalKickLayout(team){                              // 골킥 팀은 킥오프처럼 자기 진영 기본 자리, 상대는 조금만 올라옴(공격수만 수비 줄 근처, 조금 떨어져서)
   const c=CONFIG.goalKick, d=players.find(p=>p.team===team).dir;   // d: 골킥 팀이 공격하는 방향(+1 / -1)
   const dfs=players.filter(p=>p.team===team&&p.role==="DF"), dfX=(dfs.reduce((a,p)=>a+p.hx,0)/(dfs.length||1))*d;
@@ -1325,18 +1334,19 @@ function goalKickLayout(team){                              // 골킥 팀은 킥
     else if (p.role==="FW"){ p.x=dfX+d*c.fwGap; p.z=p.hz*0.8; }
     else if (p.role==="MF"){ p.x=-d*c.mfX+d*(p.hx+44)*0.15; p.z=p.hz*0.9; }
     else { p.x=d*c.dfX; p.z=p.hz*0.9; }
-    p.a=Math.atan2(-p.z*0.1,(p.team===team?d:-d)); p.gkSpot=[p.x,p.z];   // 골킥을 찰 때까지 이 자리 유지
+    p.a=Math.atan2(-p.z*0.1,(p.team===team?d:-d)); p.gkSpot=[p.x,p.z]; p.spotFor="골킥";   // 골킥을 찰 때까지 이 자리 유지
   }
   S.recv[0]=S.recv[1]=null;
 }
 function setPiece(team,x,z,label,byGk){
   S.restart=label; S.offside=null;
   S.dead=true; S.charge=null; S.press=0; S.air=null; say(label,1.1); sfx.whistle();
-  const GKc=CONFIG.goalKick, isGK=label==="골킥";
-  if (isGK){ S.ballHidden=true; S.fade={ a:S.time+GKc.show, b:S.time+GKc.show+GKc.fadeIn, c:S.time+GKc.show+GKc.fadeIn+GKc.fadeOut }; }   // 골킥: 공을 숨기고 잠깐 뒤 검은 화면 전환
-  S.pending={ t:isGK?GKc.show+GKc.fadeIn:0.9, fn:()=>{
-    if (isGK){ goalKickLayout(team); S.ballHidden=false; }   // 화면이 가장 어두울 때 선수 배치
+  const R=CONFIG.restart, isGK=label==="골킥";
+  S.ballHidden=true; S.fade={ a:S.time+R.show, b:S.time+R.show+R.fadeIn, c:S.time+R.show+R.fadeIn+R.fadeOut };   // 공을 숨기고 잠깐 뒤 검은 화면 전환
+  S.pending={ t:R.show+R.fadeIn, fn:()=>{
     Object.assign(ball,{ x, y:BR, z, vx:0, vy:0, vz:0, owner:null }); ballReset();
+    if (isGK) goalKickLayout(team); else restartLayout(team,label);   // 화면이 가장 어두울 때: 다들 진영 잡고 섬
+    S.ballHidden=false;
     let taker=null, bd=1e9;
     for (const p of players) if (p.team===team && p.gk===byGk){ const d=hyp(p.x-x,p.z-z); if (d<bd){bd=d;taker=p;} }
     taker.x=x; taker.z=z; taker.vx=taker.vz=0; taker.a=Math.atan2(-z,-x*0.2); taker.stun=taker.cool=taker.slideT=0;
@@ -2015,7 +2025,7 @@ function openSpace(p,o){                                   // 공 가진 선수�
 }
 function aiTarget(p,near){
   const o=ball.owner;
-  if (S.restart==="골킥" && S.hold && p.gkSpot && !p.gk) return p.gkSpot;   // 골킥 전: 배치한 자리에서 기다림
+  if (S.hold && p.gkSpot && p.spotFor===S.restart && !p.gk) return p.gkSpot;   // 골킥·스로인·코너킥·프리킥 전: 배치한 자리에서 기다림
   if (S.dead) return formation(p);
   if (o===p){
     if (p.think<=0){ p.think=CONFIG.cpu.think; cpuThink(p); }
