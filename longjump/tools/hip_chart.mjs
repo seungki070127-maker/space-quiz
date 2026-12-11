@@ -1,7 +1,7 @@
 // 엉덩이 높이 그래프 (SVG를 담은 HTML). hip_height.mjs 결과(JSON)를 받아요.
 // 한 영상:  node hip_chart.mjs one <hip.json> <out.html> <제목>
 // 비교:     node hip_chart.mjs compare <out.html> <이름1>=<hip1.json> <이름2>=<hip2.json> ...
-//           (발이 떨어진 순간을 0초로 맞춰 겹침)
+//           (발이 떨어진 순간을 0초로 맞춰 겹침). 이름 앞에 ~ 를 붙이면 회색 배경선 (이름표 없음)
 import fs from "node:fs";
 const [mode, ...args] = process.argv.slice(2);
 const COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"]; // 검증한 기본 순서 (밝은 화면)
@@ -40,21 +40,25 @@ if (mode === "one") {
   fs.writeFileSync(out, `<!doctype html><meta charset="utf-8"><style>${css}</style><div class="wrap"><h1>${esc(title)}</h1><p>바닥에서 엉덩이까지 높이, 서 있을 때 = 100% (점선). 바닥 기울기와 멀어지며 작아지는 것은 보정했어요.</p><svg width="${W}" height="${H}" role="img" aria-label="${esc(title)}">${g}</svg>${warn}</div>`);
 } else if (mode === "compare") {
   const [out, ...pairs] = args;
-  const S = pairs.map((p, n) => { const [name, file] = p.split("="); const j = JSON.parse(fs.readFileSync(file)); const t0 = j.events.find((e) => e.k === "leave").t; return { name, color: COLORS[n], j, d: j.series.map((r) => ({ t: r.t - t0, h: r.h })) }; });
+  let ci = 0;
+  const S = pairs.map((p) => { const [raw, file] = p.split("="); const bg = raw.startsWith("~"), name = bg ? raw.slice(1) : raw; const j = JSON.parse(fs.readFileSync(file)); const t0 = j.events.find((e) => e.k === "leave").t; return { name, bg, color: bg ? "#c8c8c8" : COLORS[ci++], j, d: j.series.map((r) => ({ t: r.t - t0, h: r.h })) }; });
+  S.sort((a, b) => b.bg - a.bg);   // 회색 선을 먼저(아래에) 그림
   const all = S.flatMap((s) => s.d), x0 = Math.min(...all.map((r) => r.t)), x1 = Math.max(...all.map((r) => r.t));
   const y0 = Math.min(0, Math.floor(Math.min(...all.map((r) => r.h)) / 20) * 20), y1 = Math.max(120, Math.ceil(Math.max(...all.map((r) => r.h)) / 20) * 20);
   const X = (t) => m.l + ((t - x0) / (x1 - x0)) * (W - m.l - m.r), Y = (h) => m.t + (1 - (h - y0) / (y1 - y0)) * (H - m.t - m.b);
   let g = frame(x0, x1, y0, y1, X, Y, "발이 떨어진 순간 기준 시각 (초)", 0.2);
   g += `<line x1="${X(0)}" x2="${X(0)}" y1="${m.t}" y2="${H - m.b}" stroke="#9c9c9c" stroke-dasharray="3 3"/><text x="${X(0)}" y="${m.t - 8}" class="sub" text-anchor="middle">발 떨어짐</text>`;
   // 선끝 이름: 겹치지 않게 14px 간격으로 밀어냄
-  const ends = S.map((s) => ({ s, y: Y(s.d.at(-1).h), x: X(s.d.at(-1).t) })).sort((a, b) => a.y - b.y);
+  const ends = S.filter((s) => !s.bg).map((s) => ({ s, y: Y(s.d.at(-1).h), x: X(s.d.at(-1).t) })).sort((a, b) => a.y - b.y);
   for (let k = 1; k < ends.length; k++) if (ends[k].y - ends[k - 1].y < 15) ends[k].y = ends[k - 1].y + 15;
   for (const s of S) {
-    g += `<path d="${s.d.map((r, k) => `${k ? "L" : "M"}${X(r.t).toFixed(1)},${Y(r.h).toFixed(1)}`).join("")}" class="line" stroke="${s.color}"/>`;
+    g += `<path d="${s.d.map((r, k) => `${k ? "L" : "M"}${X(r.t).toFixed(1)},${Y(r.h).toFixed(1)}`).join("")}" class="line" stroke="${s.color}"${s.bg ? ' stroke-width="1.5"' : ""}/>`;
+    if (s.bg) continue;
     const pk = s.j.events.find((e) => e.k === "peak");
     if (pk) { const t = pk.t - s.j.events.find((e) => e.k === "leave").t; g += `<circle cx="${X(t)}" cy="${Y(pk.h)}" r="4.5" class="dot" fill="${s.color}"/>`; }
   }
   for (const e of ends) g += `<text x="${e.x + 8}" y="${e.y + 4}" class="lab">${esc(e.s.name)}</text>`;
-  const legend = `<div class="legend">${S.map((s) => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join("")}</div>`;
+  const bgNames = S.filter((s) => s.bg).map((s) => s.name);
+  const legend = `<div class="legend">${S.filter((s) => !s.bg).map((s) => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join("")}${bgNames.length ? `<span><i style="background:#c8c8c8"></i>${esc(bgNames.join(", "))}</span>` : ""}</div>`;
   fs.writeFileSync(out, `<!doctype html><meta charset="utf-8"><style>${css}</style><div class="wrap"><h1>엉덩이 높이 비교</h1><p>서 있을 때 = 100%. 발이 떨어진 순간을 0초로 맞췄어요. 점 = 공중 최고점.</p>${legend}<svg width="${W}" height="${H}" role="img" aria-label="엉덩이 높이 비교">${g}</svg></div>`);
 }

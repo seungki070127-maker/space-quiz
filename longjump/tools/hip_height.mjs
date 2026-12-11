@@ -6,7 +6,7 @@
 //  - 발이 떨어진 순간: 발끝이 직전 6프레임 중앙값보다 발 길이의 30% 넘게 올라가고 다음 2프레임도 떠 있는 첫 프레임
 //  - 가장 웅크림: 발이 떨어지기 전 1초 안에서 무릎이 가장 굽은 프레임
 //  - 서 있을 때: 가장 웅크림 2초 전 ~ 0.3초 전 사이 무릎 165° 이상 프레임 (없으면 160° 이상)
-//  - 착지: 공중 최고점 뒤 발이 착지 바닥(발이 3프레임 동안 발 길이 15% 안에 머문 곳) 높이의 25% 안까지 내려온 첫 프레임
+//  - 착지: 공중 최고점 뒤 발이 착지 바닥(0.1초 동안 발이 발 길이 30% 안에 머문 곳) 높이의 25% 안까지 내려온 첫 프레임
 //  - 바닥선: 서 있을 때 발과 착지 뒤 발을 잇는 선 (화면에서 바닥이 기울어 보이는 것 보정)
 //  - 크기 보정: 다리 길이(허벅지+정강이)를 서 있을 때와 착지 뒤에 재서 x에 따라 이어 줌 (0.8~1.2로 제한)
 //  - 착지 끝: 착지 뒤 0.6초 안에서 엉덩이가 가장 낮은 프레임
@@ -16,6 +16,8 @@ const L = new URL("../", import.meta.url).pathname;
 const { kneeAngle } = await import(L + "arms.js");
 
 const dir = process.argv[2];
+// 직접 지정: --land=<처음 닿은 프레임> (카메라가 따라 움직여 착지를 못 찾을 때), --flat (바닥을 수평으로)
+const opt = Object.fromEntries(process.argv.slice(3).filter((a) => a.startsWith("--")).map((a) => { const [k, v] = a.slice(2).split("="); return [k, v === undefined ? true : +v]; }));
 const info = JSON.parse(fs.readFileSync(path.join(dir, "video.json"), "utf8"));
 const by = new Map();
 for (const l of fs.readFileSync(path.join(dir, "keypoints.csv"), "utf8").replace(/^﻿/, "").trim().split("\n").slice(1)) {
@@ -66,12 +68,19 @@ if (stand.length < 2) fail("뛰기 전에 서 있는 자세가 영상에 없어�
 const air = VF.filter((r) => r.i > leave.i && r.t <= leave.t + 1.2);
 const footTop = air.length ? air.reduce((a, b) => (b.foot[1] < a.foot[1] ? b : a)) : null;
 let landK = -1;
-if (footTop) for (let k = VF.indexOf(footTop) + 1; k + 2 < VF.length && VF[k].t <= leave.t + 1.5; k++) {
-  const a = VF[k], b = VF[k + 1], c = VF[k + 2];
-  if (c.i - a.i <= 4 && Math.hypot(b.foot[0] - a.foot[0], b.foot[1] - a.foot[1]) < 0.15 * FL && Math.hypot(c.foot[0] - a.foot[0], c.foot[1] - a.foot[1]) < 0.15 * FL) { landK = k; break; }
+// 0.1초(최소 3프레임) 동안 발이 모두 그 구간 가운데 위치에서 발 길이 30% 안에 있으면 멈춘 것 (관절 흔들림 허용)
+if (footTop) for (let k = VF.indexOf(footTop) + 1; k < VF.length && VF[k].t <= leave.t + 1.5; k++) {
+  const w = []; for (let j = k; j < VF.length && VF[j].t <= VF[k].t + 0.1 + 1e-9; j++) w.push(VF[j]);
+  if (w.length < 3 || w.at(-1).i - w[0].i > w.length + 2) continue;
+  const cx = med(w.map((r) => r.foot[0])), cy = med(w.map((r) => r.foot[1]));
+  if (w.every((r) => Math.hypot(r.foot[0] - cx, r.foot[1] - cy) < 0.3 * FL)) { landK = k; break; }
 }
 let after;
-if (landK >= 0) after = VF.slice(landK, landK + 5);
+if (opt.land) {
+  landK = VF.findIndex((r) => r.i >= opt.land);
+  after = VF.filter((r) => r.i >= opt.land && r.t <= VF[landK].t + 0.2);
+  warn.push(`착지를 ${opt.land}번 프레임으로 직접 정했어요.`);
+} else if (landK >= 0) after = VF.slice(landK, landK + 5);
 else {
   // 착지 뒤가 거의 안 찍힘: 바닥이 수평이라고 보고, 발이 서 있을 때 높이 근처까지 내려온 프레임을 착지로
   const gy = med(stand.map((r) => r.foot[1]));
@@ -80,9 +89,11 @@ else {
   else { after = null; warn.push("착지가 영상에 없어요 (사람이 화면 밖으로 나감). 보이는 데까지만 그렸어요."); }
 }
 const g0 = [med(stand.map((r) => r.foot[0])), med(stand.map((r) => r.foot[1]))];
-const g1 = after ? [med(after.map((r) => r.foot[0])), med(after.map((r) => r.foot[1]))] : [g0[0], g0[1]];
+let g1 = after ? [med(after.map((r) => r.foot[0])), med(after.map((r) => r.foot[1]))] : [g0[0], g0[1]];
+const g1real = g1;
+if (opt.flat) { g1 = [g1[0], g0[1]]; warn.push("바닥을 수평으로 보고 계산했어요."); }
 // 착지 = 공중 최고점 뒤 발이 착지 바닥 높이의 발 길이 25% 안까지 처음 내려온 프레임
-const land = landK < 0 ? null : VF.slice(VF.indexOf(footTop) + 1, landK + 1).find((r) => r.foot[1] >= g1[1] - 0.25 * FL) || VF[landK];
+const land = landK < 0 ? null : opt.land ? VF[landK] : VF.slice(VF.indexOf(footTop) + 1, landK + 1).find((r) => r.foot[1] >= g1[1] - 0.25 * FL) || VF[landK];
 const dx = g1[0] - g0[0];
 const groundY = (x) => (Math.abs(dx) < 1 ? g0[1] : g0[1] + ((x - g0[0]) * (g1[1] - g0[1])) / dx);
 const s0 = med(stand.map((r) => r.leg).filter(Boolean));
@@ -105,7 +116,7 @@ const series = V.filter((r) => r.t >= leave.t - 1 - 1e-9 && r.i <= end.i).map((r
 const pick = (r) => series.find((s) => s.i === r.i);
 const crouch = series.filter((s) => s.i < leave.i).reduce((a, b) => (b.h < a.h ? b : a));
 const peak = series.filter((s) => s.i > leave.i && (!land || s.i < land.i)).reduce((a, b) => (b.h > a.h ? b : a), { h: -1 });
-const dirX = Math.sign(g1[0] - g0[0]);
+const dirX = Math.sign(g1[0] - g0[0]) || Math.sign(V.at(-1).hip[0] - leave.hip[0]);
 console.log(JSON.stringify({
   ok: true, warn, fps: info.fps, ground: { g0: g0.map((v) => +v.toFixed(1)), g1: g1.map((v) => +v.toFixed(1)) }, dir: dirX < 0 ? "왼쪽" : "오른쪽", ratio: +ratio.toFixed(2), H0px: Math.round(H0),
   standFrames: [stand[0].i, stand.at(-1).i], series,

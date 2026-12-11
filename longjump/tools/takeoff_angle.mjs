@@ -7,6 +7,8 @@
 import fs from "node:fs";
 import path from "node:path";
 const [dir, hipFile] = process.argv.slice(2);
+// --air-end=<프레임>: 날아가는 각도를 이 프레임까지만 맞춤 (카메라가 따라 움직이기 시작하기 전까지)
+const airEnd = +((process.argv.find((a) => a.startsWith("--air-end=")) || "=").split("=")[1]) || null;
 const hip = JSON.parse(fs.readFileSync(hipFile, "utf8"));
 if (!hip.ok) {
   console.log(JSON.stringify({ ok: false, reason: hip.reason }));
@@ -50,7 +52,7 @@ const body = (i) => {
 };
 const before = body(L - 1), after = body(L);
 
-const endI = ev.land ? ev.land.i - 1 : Math.max(...hip.series.map((r) => r.i));
+const endI = airEnd || (ev.land ? ev.land.i - 1 : Math.max(...hip.series.map((r) => r.i)));
 const pts = [];
 for (let i = L; i <= endI; i++) { const f = by.get(i), c = f && com(f.kp); if (c) pts.push({ t: f.t - by.get(L).t, x: c[0], y: c[1] }); }
 let launch = null;
