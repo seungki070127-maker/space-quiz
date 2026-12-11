@@ -45,7 +45,9 @@ const ev = Object.fromEntries(hip.events.map((e) => [e.k, e]));
 const L = ev.leave.i;
 const body = (i) => {
   const f = by.get(i); if (!f) return null;
-  const c = com(f.kp), k = f.kp, toes = [20, 21].filter((j) => ok(k, j));
+  // 발끝 점이 발목에서 정강이 길이보다 멀면 잘못 찍힌 점이라 버림
+  const k = f.kp, near = (toe, ank, knee) => !ok(k, ank) || !ok(k, knee) || Math.hypot(k[toe][0] - k[ank][0], k[toe][1] - k[ank][1]) < Math.hypot(k[knee][0] - k[ank][0], k[knee][1] - k[ank][1]);
+  const c = com(k), toes = [[20, 15, 13], [21, 16, 14]].filter(([j, a, n]) => ok(k, j) && near(j, a, n)).map(([j]) => j);
   if (!c || !toes.length) return null;
   const toe = [toes.reduce((a, j) => a + k[j][0], 0) / toes.length, toes.reduce((a, j) => a + k[j][1], 0) / toes.length];
   return { i, t: f.t, deg: angle(c[0] - toe[0], c[1] - toe[1]) };
