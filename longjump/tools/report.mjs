@@ -6,6 +6,7 @@ import path from "node:path";
 import { analyzeLanding } from "../landing.js";
 import { analyzeLegHold, HOLD_TOL } from "../legs.js";
 import { analyzeArmSwing, analyzeRhythm } from "../arms.js";
+import { analyzeJump } from "../jump.js";
 
 const dir = process.argv[2];
 const info = JSON.parse(fs.readFileSync(path.join(dir, "video.json"), "utf8"));
@@ -32,6 +33,7 @@ const r = analyzeLanding(frames);
 const h = analyzeLegHold(frames, r);
 const a = analyzeArmSwing(frames, r);
 const rh = analyzeRhythm(frames, r, h.ok ? h.toeOff : undefined);
+const jp = analyzeJump(frames);
 const warn = [];
 const fps = 1 / dt;
 // 화면 녹화는 같은 화면이 두 번씩 저장되기도 함 → 실제 프레임 수로 계산
@@ -117,6 +119,10 @@ if (rh.ok) {
   line("리듬: 팔치기 최고점", `${fr(rh.armPeak.i)} 팔 ${rh.armPeak.a.toFixed(0)}°`);
   line("리듬: 다리 일자", `${fr(rh.straight.i)} 무릎 ${rh.straight.knee === null ? "-" : rh.straight.knee.toFixed(0) + "°"}${rh.straight.assumed ? " (발이 떨어지기 직전으로 봄)" : ""}`);
 } else line("리듬", "판단 못 함: " + rh.reason);
+if (jp.ok) {
+  line("점프 판단 (제멀 방식)", `${jp.verdict.label} · 엉덩이 최고점 ${jp.peak.h.toFixed(0)}%, 몸 기울기(발 뜬 직후) ${jp.leanAfter.toFixed(0)}°, 추가 상승 +${jp.rise.toFixed(0)}, 날아가는 각도 ${jp.launch === null ? "-" : jp.launch.toFixed(0) + "°"}`);
+  for (const w of jp.warn) warn.push("점프 판단: " + w);
+} else line("점프 판단 (제멀 방식)", "판단 못 함: " + jp.reason);
 console.log();
 const verdict = !h.ok ? "판단 못 함: " + h.reason
   : h.pass ? `자세가 완벽해요. 발끝이 떨어진 뒤 ${h.hold.toFixed(3)}초 동안 다리 각도를 유지했어요.`
@@ -127,6 +133,7 @@ if (warn.length) { console.log("\n경고:"); for (const w of warn) console.log("
 const keyFrames = r.ok ? { legFull: a.ok ? a.full.i : null, armPeak: a.ok ? a.peak.i : null, toeOff: h.ok ? h.toeOff.i : null, pull: h.ok && h.pull ? h.pull.i : null, landing: r.first.i, touch } : {};
 fs.writeFileSync(path.join(dir, "summary.json"), JSON.stringify({
   verdict, warn, keyFrames, fps,
+  jump: jp.ok ? { verdict: jp.verdict.label, peak: jp.peak, leave: jp.leave, rise: jp.rise, leanBefore: jp.leanBefore, leanAfter: jp.leanAfter, launch: jp.launch } : { reason: jp.reason },
   rhythm: rh.ok ? { verdict: rh.verdict, diff: rh.diff, slowBy: rh.slowBy, fullPush: rh.fullPush, armPeak: rh.armPeak, straight: rh.straight, leave: rh.leave } : { reason: rh.reason },
   arms: a.ok ? { full: a.full, kneeLine: a.kneeLine, leave: a.leave, armAtFull: a.armAtFull, peak: a.peak, rise: a.rise, riseTime: a.riseTime, angles: a.series.map((v) => (v === null ? null : Math.round(v))) } : { reason: a.reason },
   landing: r.ok ? { takeoff: r.takeoff, first: r.first, both: r.both, leg: r.leg } : { reason: r.reason },

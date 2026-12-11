@@ -57,6 +57,13 @@ dd { margin: 0; font-variant-numeric: tabular-nums; }
 .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: .9rem; color: var(--muted); margin-top: 8px; }
 .legend span::before { content: ""; display: inline-block; width: 12px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; background: var(--c); }
 small { color: var(--muted); }
+.crit { margin: 12px 0 0; }
+.crit img { display: block; width: 100%; max-width: 560px; height: auto; border-radius: 8px; border: 1px solid var(--line); }
+.crit figcaption { color: var(--muted); font-size: .9rem; margin-top: 6px; }
+.rules { width: 100%; max-width: 560px; border-collapse: collapse; margin-top: 10px; font-size: .95rem; }
+.rules th, .rules td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; }
+.rules th { color: var(--muted); font-weight: 600; }
+.rules tr.hit td { font-weight: 700; color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
 </style>
 </head>
@@ -121,8 +128,30 @@ small { color: var(--muted); }
     </div>
   </section>
 
+  <section aria-labelledby="lj-jump-title">
+    <h2 id="lj-jump-title">5. 점프 판단 (제멀 방식)</h2>
+    <div id="lj-jump" aria-live="polite"><p>아직 분석한 영상이 없어요.</p></div>
+    <div class="row" style="margin-top:12px">
+      <button id="lj-go-leave" type="button" disabled>발 떨어짐 프레임</button>
+      <button id="lj-go-peak" type="button" disabled>공중 최고점 프레임</button>
+    </div>
+    <figure class="crit">
+      <img src="criteria.jpg" width="820" height="584" alt="손글씨 기준: 점프를 한 기준(제멀식). 엉덩이 높이 107% 이상(아직 미완성, 개선 가능). 몸의 기울기 47° 이상이면 제멀식 점프는 아님. 각도가 맞는데 엉덩이가 높으면 일치, 각도가 맞는데 엉덩이가 낮으면 점프 못함, 각도가 더 높은데 엉덩이가 높으면 수직적 점프, 각도가 더 높은데 엉덩이가 낮으면 심각.">
+      <figcaption>점프 판단 기준 (사진). 엉덩이 높이 = 공중 최고점, 서 있을 때 = 100%. 몸의 기울기 = 발이 뜬 직후 발끝 → 몸 무게중심 선의 각도 (90° = 똑바로).</figcaption>
+    </figure>
+    <table class="rules" id="lj-rules">
+      <thead><tr><th scope="col">몸 기울기</th><th scope="col">엉덩이 높이</th><th scope="col">결과</th></tr></thead>
+      <tbody>
+        <tr data-key="ok-high"><td>47° 미만 (맞음)</td><td>107% 이상 (높음)</td><td>일치</td></tr>
+        <tr data-key="ok-low"><td>47° 미만 (맞음)</td><td>107% 미만 (낮음)</td><td>점프 못함</td></tr>
+        <tr data-key="steep-high"><td>47° 이상 (더 높음)</td><td>107% 이상 (높음)</td><td>수직적 점프</td></tr>
+        <tr data-key="steep-low"><td>47° 이상 (더 높음)</td><td>107% 미만 (낮음)</td><td>심각</td></tr>
+      </tbody>
+    </table>
+  </section>
+
   <section aria-labelledby="lj-res-title">
-    <h2 id="lj-res-title">5. 착지 결과</h2>
+    <h2 id="lj-res-title">6. 착지 결과</h2>
     <div id="lj-result" aria-live="polite"><p>아직 분석한 영상이 없어요.</p></div>
   </section>
 </main>
@@ -132,16 +161,18 @@ small { color: var(--muted); }
 import { analyzeLanding, KPT_MIN } from "./landing.js";
 import { analyzeLegHold, trunkThighAngle, HOLD_TOL } from "./legs.js";
 import { analyzeRhythm, armAngle, kneeAngle, STRAIGHT_KNEE } from "./arms.js";
+import { analyzeJump, HIP_MIN, LEAN_MAX } from "./jump.js";
 
 const $ = (id) => document.getElementById(id);
 const abs = (p) => new URL(p, document.baseURI).href;
-const LJ = (window.LJ = { frames: [], result: null, legs: null, rhythm: null, done: false, cur: 0, mode: "", ms: 0 });
+const LJ = (window.LJ = { frames: [], result: null, legs: null, rhythm: null, jump: null, done: false, cur: 0, mode: "", ms: 0 });
 const ui = {
   file: $("lj-file"), clear: $("lj-clear"), name: $("lj-name"), status: $("lj-status"), bar: $("lj-bar"), fps: $("lj-fps"),
   view: $("lj-view"), video: $("lj-video"), seek: $("lj-seek"), frame: $("lj-frame"), result: $("lj-result"),
   first: $("lj-first"), prev: $("lj-prev"), next: $("lj-next"), goTake: $("lj-go-takeoff"), goLand: $("lj-go-land"),
   legs: $("lj-legs"), goToe: $("lj-go-toe"), goPull: $("lj-go-pull"),
   rhythm: $("lj-rhythm"), goArm: $("lj-go-arm"), goStraight: $("lj-go-straight"),
+  jump: $("lj-jump"), goLeave: $("lj-go-leave"), goPeak: $("lj-go-peak"), rules: $("lj-rules"),
 };
 const vctx = ui.view.getContext("2d");
 function say(msg, warn = false) { ui.status.textContent = msg; ui.status.classList.toggle("warn", warn); }
@@ -443,6 +474,9 @@ async function show(i) {
   const rh = LJ.rhythm;
   if (rh && rh.ok && i === rh.armPeak.i) tag += " · 팔치기 최고점";
   if (rh && rh.ok && i === rh.straight.i) tag += rh.straight.assumed ? " · 다리 일자(발이 떨어지기 직전)" : " · 다리 일자";
+  const jp = LJ.jump;
+  if (jp && jp.ok && i === jp.leave.i) tag += " · 발 떨어짐(점프)";
+  if (jp && jp.ok && i === jp.peak.i) tag += " · 공중 최고점 " + Math.round(jp.peak.h) + "%";
   const ta = trunkThighAngle(f[i].kp);
   if (ta !== null) tag += " · 상체–허벅지 " + Math.round(ta) + "°";
   const ka = kneeAngle(f[i].kp);
@@ -523,6 +557,25 @@ function renderRhythm(h) {
   ui.rhythm.append(el("p", "팔은 상체(골반–목 선) 기준 어깨–팔꿈치 각도, 다리는 엉덩이–무릎–발목 각도로 봐요. 다리 일자 = 가장 굽힌 뒤 무릎이 처음 " + STRAIGHT_KNEE + "° 이상이 된 순간. 발이 그 전에 떨어지면 떨어지기 직전 프레임을 일자로 봐요.", "lead"));
 }
 
+// 점프 판단 (글자는 모두 textContent로)
+function renderJump(j) {
+  ui.jump.replaceChildren();
+  for (const tr of ui.rules.querySelectorAll("tbody tr")) tr.classList.toggle("hit", !!(j.ok && tr.dataset.key === j.verdict.key));
+  if (!j.ok) { ui.jump.append(el("p", "판단 못 함: " + j.reason, "big")); return; }
+  ui.jump.append(el("p", "점프 결과: " + j.verdict.label, "big"), el("p", j.verdict.text));
+  const dl = el("dl"), add = (k, v) => dl.append(el("dt", k), el("dd", v));
+  add("엉덩이 높이 (공중 최고점)", Math.round(j.peak.h) + "% · " + (j.verdict.high ? "높음" : "낮음") + " (기준 " + HIP_MIN + "% 이상, 서 있을 때 = 100%)");
+  add("몸 기울기 (발이 뜬 직후)", Math.round(j.leanAfter) + "° · " + (j.verdict.steep ? "더 높음" : "맞음") + " (기준 " + LEAN_MAX + "° 미만)");
+  add("발 떨어진 뒤 추가로 오른 높이", "+" + Math.round(j.rise) + " (발 떨어질 때 " + Math.round(j.leave.h) + "% → " + Math.round(j.peak.h) + "%)");
+  if (j.launch !== null) add("날아가는 각도 (참고)", Math.round(j.launch) + "°");
+  if (j.leanBefore !== null) add("몸 기울기 (도약 직전, 참고)", Math.round(j.leanBefore) + "°");
+  add("발 떨어짐", j.leave.t.toFixed(3) + "초 (프레임 " + j.leave.i + ")");
+  add("공중 최고점", j.peak.t.toFixed(3) + "초 (프레임 " + j.peak.i + ")");
+  ui.jump.append(dl);
+  for (const w of j.warn) ui.jump.append(el("p", "주의: " + w, "lead"));
+  ui.jump.append(el("p", "옆에서 고정 카메라로 찍은 영상에서 맞아요. 카메라가 사람을 따라 움직이면 높이와 각도가 틀릴 수 있어요.", "lead"));
+}
+
 // ---------- 흐름 ----------
 function setControls(on) {
   for (const b of [ui.seek, ui.first, ui.prev, ui.next]) b.disabled = !on;
@@ -532,6 +585,8 @@ function setControls(on) {
   ui.goPull.disabled = !(on && LJ.legs && LJ.legs.pull);
   ui.goArm.disabled = !(on && LJ.rhythm && LJ.rhythm.ok);
   ui.goStraight.disabled = !(on && LJ.rhythm && LJ.rhythm.ok);
+  ui.goLeave.disabled = !(on && LJ.jump && LJ.jump.ok);
+  ui.goPeak.disabled = !(on && LJ.jump && LJ.jump.ok);
 }
 let url = null, running = Promise.resolve(), myRun = 0;
 const alive = () => myRun === runId;
@@ -540,9 +595,11 @@ async function reset() {
   const id = ++runId;
   await Promise.race([running.catch(() => {}), new Promise((r) => setTimeout(r, 8000))]);
   if (id !== runId) return false;   // 그 사이 또 다른 요청이 들어옴
-  Object.assign(LJ, { frames: [], result: null, legs: null, rhythm: null, done: false, cur: 0, mode: "", ms: 0 });
+  Object.assign(LJ, { frames: [], result: null, legs: null, rhythm: null, jump: null, done: false, cur: 0, mode: "", ms: 0 });
   ui.legs.replaceChildren(el("p", "아직 분석한 영상이 없어요."));
   ui.rhythm.replaceChildren(el("p", "아직 분석한 영상이 없어요."));
+  ui.jump.replaceChildren(el("p", "아직 분석한 영상이 없어요."));
+  for (const tr of ui.rules.querySelectorAll("tbody tr")) tr.classList.remove("hit");
   track = null; stale = 0; refArea = 0; lastSeen = null; setControls(false); ui.bar.value = 0;
   ui.video.removeAttribute("src"); ui.video.load();
   if (url) { URL.revokeObjectURL(url); url = null; }
@@ -587,10 +644,13 @@ async function analyze(file) {
   renderLegs(h);
   const rh = (LJ.rhythm = analyzeRhythm(LJ.frames, r, h.ok ? h.toeOff : undefined));
   renderRhythm(rh);
+  const jp = (LJ.jump = analyzeJump(LJ.frames));
+  renderJump(jp);
   ui.seek.max = LJ.frames.length - 1; setControls(true);
   const legMsg = h.ok ? (h.pass ? " · 다리 각도 유지: 자세가 완벽해요" : " · 다리 각도 유지: 문제 있음") : " · 다리 각도 유지: 판단 못 함";
   const rhMsg = rh.ok ? " · 리듬: " + (rh.verdict === "일치" ? "일치" : rh.verdict + " " + rh.slowBy.toFixed(3) + "초") : " · 리듬: 판단 못 함";
-  say((r.ok ? "분석 완료: 착지 " + r.first.t.toFixed(3) + "초" : "분석 완료: 착지를 찾지 못했어요") + legMsg + rhMsg, !r.ok || (h.ok && !h.pass));
+  const jpMsg = " · 점프: " + (jp.ok ? jp.verdict.label : "판단 못 함");
+  say((r.ok ? "분석 완료: 착지 " + r.first.t.toFixed(3) + "초" : "분석 완료: 착지를 찾지 못했어요") + legMsg + rhMsg + jpMsg, !r.ok || (h.ok && !h.pass));
   ui.bar.value = 1; LJ.done = true;
   await show(r.ok ? r.first.i : r.takeoff ? r.takeoff.i : 0);
 }
@@ -621,6 +681,8 @@ ui.goToe.addEventListener("click", () => LJ.legs && LJ.legs.toeOff && show(LJ.le
 ui.goPull.addEventListener("click", () => LJ.legs && LJ.legs.pull && show(LJ.legs.pull.i));
 ui.goArm.addEventListener("click", () => LJ.rhythm && LJ.rhythm.ok && show(LJ.rhythm.armPeak.i));
 ui.goStraight.addEventListener("click", () => LJ.rhythm && LJ.rhythm.ok && show(LJ.rhythm.straight.i));
+ui.goLeave.addEventListener("click", () => LJ.jump && LJ.jump.ok && show(LJ.jump.leave.i));
+ui.goPeak.addEventListener("click", () => LJ.jump && LJ.jump.ok && show(LJ.jump.peak.i));
 document.addEventListener("keydown", (e) => {
   if (!LJ.done || e.target.closest("input, select")) return;
   if (e.key === "ArrowLeft") { show(LJ.cur - 1); e.preventDefault(); }
