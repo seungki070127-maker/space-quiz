@@ -107,7 +107,7 @@ const crouch = series.filter((s) => s.i < leave.i).reduce((a, b) => (b.h < a.h ?
 const peak = series.filter((s) => s.i > leave.i && (!land || s.i < land.i)).reduce((a, b) => (b.h > a.h ? b : a), { h: -1 });
 const dirX = Math.sign(g1[0] - g0[0]);
 console.log(JSON.stringify({
-  ok: true, warn, fps: info.fps, dir: dirX < 0 ? "왼쪽" : "오른쪽", ratio: +ratio.toFixed(2), H0px: Math.round(H0),
+  ok: true, warn, fps: info.fps, ground: { g0: g0.map((v) => +v.toFixed(1)), g1: g1.map((v) => +v.toFixed(1)) }, dir: dirX < 0 ? "왼쪽" : "오른쪽", ratio: +ratio.toFixed(2), H0px: Math.round(H0),
   standFrames: [stand[0].i, stand.at(-1).i], series,
   events: [
     { k: "crouch", label: "가장 웅크림", ...crouch },
