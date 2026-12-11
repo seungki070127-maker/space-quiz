@@ -407,6 +407,7 @@ async function readWithVideo(file, onFrame) {
   const v = ui.video;
   await videoReady(v);
   const fps = parseInt(ui.fps.value, 10) || 30, W = v.videoWidth, H = v.videoHeight;
+  if (!W || !H) throw new Error("이 브라우저는 이 영상 형식(예: HEVC/H.265)을 열 수 없어요. 다른 브라우저로 열거나 H.264(MP4)로 바꿔서 넣어 주세요");
   // 휴대폰 화면 녹화 webm처럼 길이가 저장 안 된 영상은 끝으로 한 번 옮겨서 길이를 알아내요
   if (!Number.isFinite(v.duration)) { await seekVideo(v, 1e7).catch(() => {}); }
   const dur = Number.isFinite(v.duration) ? v.duration : null;
