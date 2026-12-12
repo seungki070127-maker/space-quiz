@@ -15,6 +15,7 @@
 | 코드 저장소 | GitHub `seungki070127-maker/space-quiz`, 브랜치 `claude/beautiful-feynman-cpp9s7`, 폴더 `ai-sargent/` |
 | 다른 사이트 | 3AK 운동 사이트 (`3ak/index.html`) |
 | 멀리뛰기 착지 시험 | https://claude.ai/artifact/PMMZfaL2US8XMRbgurrR2q (폴더 `longjump/`, 기존 앱과 분리) |
+| 제멀 영상 DB | https://claude.ai/artifact/VqNvwgkTRSHz7GVLKm8KGE (영상 25개 + 영상별 분석, 페이지 `longjump/db/index.html`) |
 
 ### 앱의 목표 (가장 중요)
 - 점프 측정 매트가 없는 사람도 **평범한 바닥에서 뛰고 휴대폰으로 찍으면, 매트와 거의 같은 기록**이 나오게 하는 것.
@@ -479,6 +480,15 @@ longjump/tools/analyze.sh <영상> [출력 폴더] [--video] [--frames]
 | 영상11 | 72% | 101% | 114% | +13 | 55° / 50° | 카메라가 따라감 |
 | 영상12 | 67% | 92% | 110% | +18 | 43° / 38° | 카메라가 따라감 |
 | 영상13 | 74% | 98% | 111% | +13 | 47° / 41° | 카메라가 따라감 |
+
+### 제멀 영상 DB (2026-12-12) — https://claude.ai/artifact/VqNvwgkTRSHz7GVLKm8KGE
+- 사용자 요청: 영상 번호를 붙이고, 누르면 영상 + 그 영상의 분석(글·그래프)을 보고, 분석을 추가해 달라고 하면 추가
+- 구조: 페이지(`longjump/db/index.html`, `db` 기능) + 데이터 저장소 `videos` 컬렉션 문서 25개 (id v01~v14, h1~h5, v15~v20, `order` = 보낸 순서 1~25)
+  - 문서: `code`(영상1 / 엉덩이1 …), `file`(videos/vNN.mp4, 페이지와 함께 올린 H.264 영상), `source`(원본 파일 이름), `sentDate`, `about`, `analyses`[]
+  - `analyses` 항목: `{kind: "hip"|"table"|"text", title, date, verdict?, rows?[[이름, 값]], text?, note?, series?[[초, %]], events?[{label,t,h}]}` → 페이지가 종류에 맞춰 그래프·표·글로 그림
+- **분석 추가 방법**: 페이지를 다시 올리지 않고 ArtifactData로 해당 문서의 `analyses` 배열에 항목을 더해 `update` (if_version 필요). 새 영상은 영상 파일을 files로 올린 뒤 문서 `set`
+- 만든 스크립트: `longjump/db/gen_db.mjs` (작업 폴더 출력에서 문서 생성; 메모 문장은 대화 내용을 요약해 직접 적음)
+- 영상1~13의 점프 판단은 이번에 처음 계산: 영상1 일치, 영상2 수직적 점프(직후 49°), 영상3 점프 못함, 영상4 수직적 점프(48°), 영상5 일치, 영상6 점프 못함, 영상8 일치, 영상10 일치, 영상11 수직적 점프(50°), 영상12 일치, 영상13 일치 (영상7·9 판단 못 함)
 
 ### 남은 일
 - [ ] 고정 카메라 + 60fps 이상 영상으로 착지 판단 확인

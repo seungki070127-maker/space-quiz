@@ -1,0 +1,186 @@
+<title>제멀 영상 DB</title>
+<meta name="claude:search" content="제자리멀리뛰기(제멀) 영상 분석 모음. 번호가 붙은 영상 목록에서 하나를 누르면 영상을 재생하고 엉덩이 높이 그래프, 도약 각도, 점프 판단, 다리 각도 유지, 리듬 같은 분석 결과를 표와 글로 볼 수 있어요. 운동 동작 분석 기록장, 영상 라이브러리.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a coach's analysis record
+   IDEA an athletics results board: numbered lanes, a track-red accent, white lane lines
+   PICTURE the selected video playing large, with its hip-height curve right under it
+   COLOUR white ground, ink #13202e, track red #c8452c, lane blue #1f6fb2, muted greys
+   TYPE Outfit 600 for titles and numbers + Inter for text
+   LAYOUT laptop: numbered list column left, video + analyses right; phone: list, then detail */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1720);--panel:light-dark(#f5f6f8,#16212d);--ink:light-dark(#13202e,#e9eef3);--muted:light-dark(#5b6775,#9aa8b6);--line:light-dark(#dde2e8,#2a3746);--red:light-dark(#c8452c,#ef6a4f);--blue:light-dark(#1f6fb2,#5aa7e6);--sel:light-dark(#fff1ed,#2a1d1b)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1320px;margin:0 auto}
+h1{font:700 clamp(32px,4vw,44px)/1.05 Outfit,system-ui,sans-serif;letter-spacing:-.02em;margin:0}
+.top{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px;border-bottom:3px solid var(--red);padding-bottom:14px}
+.top p{margin:4px 0 0;color:var(--muted)}
+.counts{display:flex;gap:18px;flex-wrap:wrap}
+.counts div{font:600 15px Outfit,sans-serif;color:var(--muted)}
+.counts b{display:block;font-size:28px;color:var(--ink);line-height:1}
+.grid{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:28px;margin-top:22px}
+.list{display:flex;flex-direction:column;gap:6px;max-height:calc(100svh - 60px);overflow:auto;position:sticky;top:12px;padding-right:4px}
+.item{flex-shrink:0;display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;align-items:center;text-align:left;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;cursor:pointer;min-height:44px}
+.item:hover{border-color:var(--blue)}
+.item:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.item[aria-current=true]{background:var(--sel);border-color:var(--red)}
+.num{font:700 22px/1 Outfit,sans-serif;color:var(--red);text-align:center;font-variant-numeric:tabular-nums}
+.item .code{font:600 16px Outfit,sans-serif}
+.item .sub{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip{display:inline-block;font:600 12px Inter,sans-serif;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);margin-left:6px;white-space:nowrap}
+.chip.good{color:#fff;background:var(--blue);border-color:var(--blue)}
+.chip.bad{color:#fff;background:var(--red);border-color:var(--red)}
+.detail{display:flex;flex-direction:column;gap:18px}
+.head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px}
+.head h2{font:700 34px/1.05 Outfit,sans-serif;margin:0;letter-spacing:-.02em}
+.meta{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+video{display:block;width:100%;max-height:62svh;background:#000;border-radius:12px}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--bg)}
+.card h3{font:600 20px/1.2 Outfit,sans-serif;margin:0 0 4px;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.card .date{font-size:13px;color:var(--muted);margin:0 0 8px}
+.card p{margin:6px 0 0}
+.note{color:var(--muted);font-size:14px}
+.rows{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;margin:8px 0 0}
+.rows dt{color:var(--muted);font-size:14px}
+.rows dd{margin:0;font-weight:500;font-variant-numeric:tabular-nums}
+.memo{border-left:3px solid var(--red);padding-left:10px}
+.fig{position:relative;height:300px;margin-top:8px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;font:12px Inter,sans-serif;fill:var(--muted)}
+svg .lab{fill:var(--ink);font-weight:600;font-size:13px}
+.empty{padding:40px 0;color:var(--muted)}
+.back{display:none}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.list{position:static;max-height:none}.back{display:inline-block;font:600 15px Inter,sans-serif;color:var(--blue);background:none;border:0;padding:8px 0;cursor:pointer}}
+@media(max-width:600px){.head h2{font-size:28px}.fig{height:240px}}
+</style>
+
+<div class="band">
+  <div class="top">
+    <div>
+      <h1>제멀 영상 DB</h1>
+      <p>번호를 누르면 영상과 지금까지의 분석이 나와요.</p>
+    </div>
+    <div class="counts" aria-live="polite">
+      <div><b id="n-all">–</b>영상</div>
+      <div><b id="n-ok">–</b>점프 일치</div>
+      <div><b id="n-hip">–</b>엉덩이 그래프</div>
+    </div>
+  </div>
+  <div class="grid">
+    <nav class="list" id="list" aria-label="영상 목록"><p class="empty" id="status">영상 목록을 불러오는 중…</p></nav>
+    <main class="detail" id="detail" tabindex="-1"><p class="empty">왼쪽 목록에서 영상을 골라 주세요.</p></main>
+  </div>
+</div>
+
+<script>
+{
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined && text !== null) e.textContent = String(text); if (cls) e.className = cls; return e; };
+  let docs = [], current = null, chartObs = [];
+
+  const verdictOf = (d) => (d.analyses || []).find((a) => String(a.title || "").startsWith("점프 판단"))?.verdict || null;
+  const chipClass = (v) => (v === "일치" || v === "통과" ? "good" : v === "점프 못함" || v === "심각" || v === "문제" || v === "수직적 점프" ? "bad" : "");
+
+  function renderList() {
+    const list = $("list"); list.replaceChildren();
+    if (!docs.length) { list.append(el("p", "아직 등록된 영상이 없어요.", "empty")); return; }
+    for (const d of docs) {
+      const b = el("button", null, "item"); b.type = "button"; b.dataset.id = d.id;
+      b.setAttribute("aria-current", String(current === d.id));
+      const box = el("div");
+      const code = el("div", d.code, "code");
+      const v = verdictOf(d); if (v) code.append(el("span", v, "chip " + chipClass(v)));
+      box.append(code, el("div", d.about || d.source || "", "sub"));
+      b.append(el("div", d.order, "num"), box);
+      b.addEventListener("click", () => { location.hash = d.id; });
+      list.append(b);
+    }
+    $("n-all").textContent = docs.length;
+    $("n-ok").textContent = docs.filter((d) => verdictOf(d) === "일치").length;
+    $("n-hip").textContent = docs.filter((d) => (d.analyses || []).some((a) => a.kind === "hip")).length;
+  }
+
+  function hipChart(box, a) {
+    const s = (a.series || []).map((p) => [Number(p[0]), Number(p[1])]).filter((p) => isFinite(p[0]) && isFinite(p[1]));
+    const ev = (a.events || []).map((e) => ({ label: String(e.label || ""), t: Number(e.t), h: Number(e.h) })).filter((e) => isFinite(e.t) && isFinite(e.h));
+    if (s.length < 2) return;
+    const fig = el("div", null, "fig"); box.append(fig);
+    const draw = () => {
+      const W = fig.clientWidth, H = fig.clientHeight, m = { l: 44, r: 14, t: 28, b: 30 };
+      const t0 = s[0][0], t1 = s[s.length - 1][0];
+      const lo = Math.min(0, Math.floor(Math.min(...s.map((p) => p[1])) / 20) * 20), hi = Math.max(120, Math.ceil(Math.max(...s.map((p) => p[1])) / 20) * 20);
+      const X = (t) => m.l + ((t - t0) / (t1 - t0 || 1)) * (W - m.l - m.r), Y = (h) => m.t + (1 - (h - lo) / (hi - lo)) * (H - m.t - m.b);
+      let g = "";
+      for (let h = lo; h <= hi; h += 20) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(h)}" y2="${Y(h)}" stroke="${h === 100 ? "var(--muted)" : "var(--line)"}" ${h === 100 ? 'stroke-dasharray="4 4"' : ""}/><text x="${m.l - 6}" y="${Y(h) + 4}" text-anchor="end">${h}%</text>`;
+      const step = (t1 - t0) > 1.6 ? 0.4 : 0.2;
+      for (let t = Math.ceil(t0 / step) * step; t <= t1 + 1e-9; t += step) { if (W < 420 && Math.round(t / step) % 2) continue; g += `<text x="${X(t)}" y="${H - 8}" text-anchor="middle">${t.toFixed(1)}초</text>`; }
+      const lv = ev.find((e) => e.label === "발 떨어짐"), ld = ev.find((e) => e.label === "착지");
+      if (lv) g += `<rect x="${X(lv.t)}" y="${m.t}" width="${Math.max(0, X(ld ? ld.t : t1) - X(lv.t))}" height="${H - m.t - m.b}" fill="var(--blue)" opacity=".08"/>`;
+      g += `<path d="${s.map((p, k) => (k ? "L" : "M") + X(p[0]).toFixed(1) + "," + Y(p[1]).toFixed(1)).join("")}" fill="none" stroke="var(--red)" stroke-width="2.5" stroke-linejoin="round"/>`;
+      ev.forEach((e, k) => {
+        const x = X(e.t), y = Y(e.h), up = e.label === "공중 최고점" || e.label === "발 떨어짐";
+        const anchor = x < 90 ? "start" : x > W - 90 ? "end" : "middle";
+        g += `<circle cx="${x}" cy="${y}" r="4.5" fill="var(--red)" stroke="var(--bg)" stroke-width="2"/>`;
+        if (W >= 420 || e.label === "공중 최고점") g += `<text class="lab" x="${x}" y="${up ? y - 10 : y + 20}" text-anchor="${anchor}">${esc(e.label)} ${Math.round(e.h)}%</text>`;
+      });
+      fig.innerHTML = `<svg role="img" aria-label="엉덩이 높이 그래프">${g}</svg>`;
+    };
+    const ro = new ResizeObserver(draw); ro.observe(fig); chartObs.push(ro);
+  }
+
+  function renderDetail() {
+    chartObs.forEach((o) => o.disconnect()); chartObs = [];
+    const box = $("detail"); box.replaceChildren();
+    const d = docs.find((x) => x.id === current);
+    if (!d) { box.append(el("p", docs.length ? "왼쪽 목록에서 영상을 골라 주세요." : "", "empty")); return; }
+    const back = el("button", "← 목록으로", "back"); back.type = "button";
+    back.addEventListener("click", () => $("list").scrollIntoView({ block: "start" }));
+    const head = el("div", null, "head");
+    head.append(el("h2", `${d.order}. ${d.code}`));
+    const v = verdictOf(d); if (v) head.append(el("span", "점프 판단: " + v, "chip " + chipClass(v)));
+    box.append(back, head, el("div", `원본 ${d.source || "-"} · 받은 날 ${d.sentDate || "-"} · ${d.about || ""}`, "meta"));
+    if (/^videos\/[a-z0-9]+\.mp4$/.test(String(d.file || ""))) {
+      const vid = document.createElement("video"); vid.controls = true; vid.playsInline = true; vid.preload = "metadata"; vid.src = d.file;
+      vid.setAttribute("aria-label", d.code + " 영상"); box.append(vid);
+    } else box.append(el("p", "영상 파일이 없어요.", "note"));
+    for (const a of d.analyses || []) {
+      const c = el("section", null, "card" + (a.title === "메모" ? " memo" : ""));
+      const h = el("h3", a.title || "분석"); if (a.verdict) h.append(el("span", a.verdict, "chip " + chipClass(a.verdict)));
+      c.append(h);
+      if (a.date && a.title !== "메모") c.append(el("p", a.date + " 분석", "date"));
+      if (a.kind === "hip") hipChart(c, a);
+      if (Array.isArray(a.rows) && a.rows.length) {
+        const dl = el("dl", null, "rows");
+        for (const r of a.rows) dl.append(el("dt", r[0]), el("dd", r[1]));
+        c.append(dl);
+      }
+      if (a.text) c.append(el("p", a.text));
+      if (a.note) c.append(el("p", a.note, "note"));
+      box.append(c);
+    }
+  }
+
+  function route() {
+    const id = location.hash.slice(1);
+    current = docs.some((d) => d.id === id) ? id : (docs[0] && docs[0].id) || null;
+    renderList(); renderDetail();
+    if (id && window.innerWidth <= 860) $("detail").scrollIntoView({ block: "start" });
+  }
+  window.addEventListener("hashchange", route);
+
+  const timer = setTimeout(() => { if (!docs.length) $("status").textContent = "저장된 영상 목록에 아직 연결되지 않았어요. 잠시 뒤 다시 열어 주세요."; }, 10000);
+  window.claude?.use?.("db").then((db) => {
+    if (!db) { clearTimeout(timer); $("status").textContent = "이 화면에서는 저장된 영상 목록을 열 수 없어요. 로그인한 상태로 열어 주세요."; return; }
+    db.collection("videos").orderBy("order").onSnapshot((snap) => {
+      docs = snap.docs.filter((x) => x.exists).map((x) => ({ id: x.id, ...x.data() }));
+      if (!snap.metadata.fromCache) clearTimeout(timer);
+      route();
+    }, () => { clearTimeout(timer); $("status").textContent = "영상 목록을 불러오지 못했어요."; });
+  });
+}
+</script>
