@@ -16,7 +16,7 @@ const L = new URL("../", import.meta.url).pathname;
 const { kneeAngle } = await import(L + "arms.js");
 
 const dir = process.argv[2];
-// 직접 지정: --land=<처음 닿은 프레임> (카메라가 따라 움직여 착지를 못 찾을 때), --flat (바닥을 수평으로)
+// 직접 지정: --land=<처음 닿은 프레임> (카메라가 따라 움직여 착지를 못 찾을 때), --flat (바닥을 수평으로), --until=<마지막 프레임>
 const opt = Object.fromEntries(process.argv.slice(3).filter((a) => a.startsWith("--")).map((a) => { const [k, v] = a.slice(2).split("="); return [k, v === undefined ? true : +v]; }));
 const info = JSON.parse(fs.readFileSync(path.join(dir, "video.json"), "utf8"));
 const by = new Map();
@@ -33,6 +33,7 @@ const V = [];
 for (let i = 0; i < info.frames; i++) {
   const f = by.get(i);
   if (!f || !ok(f.kp, [11, 12])) continue;
+  if (opt.until !== undefined && i > opt.until) break;   // --until=N: 이 프레임까지만 (뒤에서 다른 사람이 가릴 때)
   const k = f.kp, hasFoot = ok(k, [20, 21, 24, 25]);
   V.push({ hasFoot,
     i, t: f.t, kp: k,
