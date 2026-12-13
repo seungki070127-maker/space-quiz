@@ -16,6 +16,7 @@
 | 다른 사이트 | 3AK 운동 사이트 (`3ak/index.html`) |
 | 멀리뛰기 착지 시험 | https://claude.ai/artifact/PMMZfaL2US8XMRbgurrR2q (폴더 `longjump/`, 기존 앱과 분리) |
 | 팔치기·상체 속도 비교 | https://claude.ai/artifact/CC3jvnmGfg9tmHSTYx4SjD (영상21·23~27, 번호 누르면 재생, 페이지 `longjump/speed/index.html`) |
+| DB 영상 팔치기 속도 | https://claude.ai/artifact/Kbcuu1jDTdqRGVjBH7Wx7Z (DB 영상 22개, 같은 모양, 페이지 `longjump/speed-db/index.html`) |
 | 제멀 영상 DB | https://claude.ai/artifact/VqNvwgkTRSHz7GVLKm8KGE (영상 25개 + 영상별 분석, 페이지 `longjump/db/index.html`) |
 
 ### 앱의 목표 (가장 중요)
@@ -545,7 +546,7 @@ longjump/tools/analyze.sh <영상> [출력 폴더] [--video] [--frames]
 - 영상23은 준비 구간에 옆 사람(흰 후드)과 겹쳐 목 높이가 옆 사람 것 → 상체 못 잼, 팔 값도 확실하지 않음
 - 팔이 빠른 영상(25·26)이 상체도 빠름, 느린 영상(21·24)은 둘 다 느림. 하지만 화면 기록(25: 322, 26: 327, 21: 324, 24: 335cm)과는 이 6개만으로는 관계가 안 보임
 
-### DB 영상 22개 팔치기·상체 속도 (2026-12-13) — 속도 비교 페이지 "DB 영상 22개" 탭
+### DB 영상 22개 팔치기·상체 속도 (2026-12-13) — 별도 페이지 https://claude.ai/artifact/Kbcuu1jDTdqRGVjBH7Wx7Z (사용자 요청으로 이번 6개 페이지와 분리)
 - 같은 방식(`swing_speed.mjs`)으로 DB 영상 측정. 영상7(차렷 자세 없음)·영상9(어두움) 제외. 팔 최대 속도가 1800°/초 넘거나 평균보다 작으면 튐으로 보고 뺌(영상4·5·8·11, 엉덩이2, 영상16·19)
 - 영상1~6 뼈대 영상은 예전에 안 만들어서 별도 폴더(ov_*)에서 다시 뽑아 만듦 (측정값은 예전 keypoints 그대로)
 

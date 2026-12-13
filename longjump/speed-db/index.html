@@ -1,0 +1,179 @@
+<title>DB 영상 팔치기 속도</title>
+<meta name="claude:search" content="제멀 영상 DB에 있는 제자리멀리뛰기 영상 22개의 팔치기 속도와 상체 수직 속도를 막대와 점 그래프로 비교하는 페이지. 영상 번호를 누르면 그 영상이 바로 재생되고, 점프 구간으로 이동하거나 느리게 보거나 뼈대 영상으로 바꿔 볼 수 있어요. 동작 분석 비교 차트, 영상 플레이어.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a coach's comparison sheet
+   IDEA an athletics results board: numbered lanes you can tap to replay the jump
+   PICTURE the selected jump playing large beside the speed chart, its lane highlighted
+   COLOUR white ground, ink #13202e, track red #c8452c for the selected video, lane blue #1f6fb2 for the rest
+   TYPE Outfit 700 for titles and numbers + Inter for text
+   LAYOUT laptop: player left, scatter right, bars below; phone: player, chips, scatter, bars */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1720);--panel:light-dark(#f4f6f8,#16212d);--ink:light-dark(#13202e,#e9eef3);--muted:light-dark(#5b6775,#9aa8b6);--line:light-dark(#dde2e8,#2a3746);--red:light-dark(#c8452c,#ef6a4f);--blue:light-dark(#1f6fb2,#5aa7e6);--track:light-dark(#eef1f4,#223040)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1280px;margin:0 auto}
+h1{font:700 clamp(30px,4vw,44px)/1.05 Outfit,system-ui,sans-serif;letter-spacing:-.02em;margin:0}
+.lead{color:var(--muted);margin:6px 0 0;max-width:70ch}
+.top{border-bottom:3px solid var(--red);padding-bottom:14px}
+.tabs{display:flex;gap:4px;margin:18px 0 0;border-bottom:1px solid var(--line)}
+.tab{font:600 16px Outfit,sans-serif;padding:10px 16px;border:0;border-bottom:3px solid transparent;background:none;color:var(--muted);cursor:pointer;min-height:44px}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--red)}
+.tab:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0}
+.chip{font:600 15px Inter,sans-serif;padding:10px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
+.chip small{color:var(--muted);font-weight:500;margin-left:6px}
+.chip:hover{border-color:var(--blue)}
+.chip:focus-visible,.vbtn:focus-visible,.ctl:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.chip[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.chip[aria-pressed=true] small{color:#fff}
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:28px;margin-top:20px;align-items:start}
+.player h2,.card h2{font:600 20px/1.2 Outfit,sans-serif;margin:0 0 8px}
+video{display:block;width:100%;aspect-ratio:16/9;background:#000;border-radius:12px}
+.ctls{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.ctl{font:600 14px Inter,sans-serif;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;min-height:40px}
+.ctl[aria-pressed=true]{border-color:var(--ink)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:10px;margin-top:12px}
+.fact{background:var(--panel);border-radius:10px;padding:10px 12px}
+.fact b{display:block;font:700 22px/1.1 Outfit,sans-serif;font-variant-numeric:tabular-nums}
+.fact span{font-size:13px;color:var(--muted)}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px}
+.fig{position:relative;height:330px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Inter,sans-serif;fill:var(--muted);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+svg .lab{fill:var(--ink);font-weight:600}
+svg .hit{cursor:pointer}
+.bars{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;margin-top:24px}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;margin:6px 0}
+.vbtn{font:600 15px Outfit,sans-serif;width:92px;text-align:left;padding:6px 8px;border-radius:8px;border:1px solid transparent;background:none;color:var(--blue);cursor:pointer;text-decoration:underline;text-underline-offset:3px;min-height:40px}
+.vbtn[aria-pressed=true]{color:var(--red);border-color:var(--red);text-decoration:none}
+.trk{height:16px;background:var(--track);border-radius:4px}
+.bar{display:block;height:100%;background:var(--blue);border-radius:4px}
+.bar.sel{background:var(--red)}
+.bar.unsure{background:repeating-linear-gradient(45deg,var(--blue) 0 6px,color-mix(in srgb,var(--blue) 40%,var(--bg)) 6px 12px)}
+.val{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap;text-align:right;min-width:64px}
+.unit,.note{color:var(--muted);font-size:13px;margin:6px 0 0}
+@media(max-width:860px){.grid,.bars{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.fig{height:280px}.vbtn{width:80px}}
+</style>
+
+<div class="band">
+  <div class="top">
+    <h1>DB 영상 팔치기와 상체 속도</h1>
+    <p class="lead">제멀 영상 DB에 있는 영상들을 같은 방식으로 잰 값이에요. 팔이 엉덩이(몸통 선)를 지나 앞으로 휘둘러지는 순간부터 쟀어요. 영상 번호를 누르면 그 점프가 재생돼요.</p>
+  </div>
+  <p class="lead" id="glead"></p>
+  <div class="chips" id="chips" role="group" aria-label="영상 고르기"></div>
+  <div class="grid">
+    <section class="player" aria-labelledby="ptitle">
+      <h2 id="ptitle">영상</h2>
+      <video id="vid" controls playsinline muted preload="metadata"></video>
+      <div class="ctls">
+        <button class="ctl" id="jump" type="button">점프 구간으로</button>
+        <button class="ctl" data-rate="0.25" type="button">0.25배</button>
+        <button class="ctl" data-rate="0.5" type="button">0.5배</button>
+        <button class="ctl" data-rate="1" type="button">1배</button>
+        <button class="ctl" id="pose" type="button" aria-pressed="false">뼈대 보기</button>
+      </div>
+      <div class="facts" id="facts"></div>
+    </section>
+    <section class="card" aria-labelledby="stitle">
+      <h2 id="stitle">팔 속도와 상체 속도</h2>
+      <div class="fig" id="fig"></div>
+      <p class="note">오른쪽 위로 갈수록 둘 다 빨라요. 점을 눌러도 영상이 바뀌어요.</p>
+    </section>
+  </div>
+  <div class="bars">
+    <section><h2 style="font:600 18px Outfit,sans-serif;margin:0 0 6px">팔치기 평균 속도 <small style="font:500 13px Inter,sans-serif;color:var(--muted)">클수록 빠름</small></h2><div id="barArm"></div><p class="unit">엉덩이를 지난 순간 → 팔치기 최고점, °/초</p></section>
+    <section><h2 style="font:600 18px Outfit,sans-serif;margin:0 0 6px">상체(목) 평균 수직 속도</h2><div id="barNeck"></div><p class="unit">같은 순간 → 발 떨어짐, 서 있을 때 엉덩이 높이/초 (약 0.9m로 보면 2.0 ≈ 1.8m/초)</p></section>
+  </div>
+  <p class="note">팔치기 평균 속도는 1초에 팔이 도는 각도라 클수록 빨라요. 빗금 막대와 ⚠️는 덜 정확한 값이에요 (카메라가 따라 움직이거나, 팔이 엉덩이를 지나는 순간 앞뒤가 비어 있는 영상). "팔 최대 속도"가 "튐"이면 관절 점이 튀어서 뺀 거예요.</p>
+</div>
+
+<script>
+{
+  const DB = [{"id": "v01", "name": "영상1", "cm": null, "arm": 678, "armMax": 982, "armT": 0.243, "peak": 164, "neck": 2.11, "rise": 0.6, "leave": 7.5, "file": "videos/v01.mp4", "pose": "videos/v01_pose.mp4", "unsure": true, "warn": "24fps, 카메라가 따라 움직임"}, {"id": "v02", "name": "영상2", "cm": null, "arm": 749, "armMax": 1529, "armT": 0.222, "peak": 167, "neck": 2.81, "rise": 0.63, "leave": 2.31, "file": "videos/v02.mp4", "pose": "videos/v02_pose.mp4", "unsure": false, "warn": null}, {"id": "v03", "name": "영상3", "cm": null, "arm": 446, "armMax": 783, "armT": 0.376, "peak": 168, "neck": 2.19, "rise": 0.75, "leave": 1.85, "file": "videos/v03.mp4", "pose": "videos/v03_pose.mp4", "unsure": false, "warn": null}, {"id": "v04", "name": "영상4", "cm": null, "arm": 372, "armMax": null, "armT": 0.443, "peak": 165, "neck": 2.19, "rise": 0.68, "leave": 1.326, "file": "videos/v04.mp4", "pose": "videos/v04_pose.mp4", "unsure": false, "warn": null}, {"id": "v05", "name": "영상5", "cm": null, "arm": 696, "armMax": null, "armT": 0.231, "peak": 160, "neck": 2.99, "rise": 0.64, "leave": 2.043, "file": "videos/v05.mp4", "pose": "videos/v05_pose.mp4", "unsure": false, "warn": null}, {"id": "v06", "name": "영상6", "cm": null, "arm": 843, "armMax": 884, "armT": 0.193, "peak": 162, "neck": 1.88, "rise": 0.55, "leave": 1.833, "file": "videos/v06.mp4", "pose": "videos/v06_pose.mp4", "unsure": false, "warn": null}, {"id": "v08", "name": "영상8", "cm": null, "arm": 746, "armMax": null, "armT": 0.23, "peak": 172, "neck": 2.7, "rise": 0.67, "leave": 1.026, "file": "videos/v08.mp4", "pose": "videos/v08_pose.mp4", "unsure": false, "warn": null}, {"id": "v10", "name": "영상10", "cm": null, "arm": 647, "armMax": 1073, "armT": 0.256, "peak": 165, "neck": 1.98, "rise": 0.51, "leave": 1.113, "file": "videos/v10.mp4", "pose": "videos/v10_pose.mp4", "unsure": true, "warn": "카메라가 따라 움직임"}, {"id": "v11", "name": "영상11", "cm": null, "arm": 365, "armMax": null, "armT": 0.45, "peak": 164, "neck": 2.05, "rise": 0.65, "leave": 9.168, "file": "videos/v11.mp4", "pose": "videos/v11_pose.mp4", "unsure": true, "warn": "카메라가 따라 움직임"}, {"id": "v12", "name": "영상12", "cm": null, "arm": 725, "armMax": 1057, "armT": 0.243, "peak": 176, "neck": 1.58, "rise": 0.49, "leave": 4.902, "file": "videos/v12.mp4", "pose": "videos/v12_pose.mp4", "unsure": true, "warn": "카메라가 따라 움직임"}, {"id": "v13", "name": "영상13", "cm": null, "arm": 660, "armMax": 834, "armT": 0.237, "peak": 156, "neck": 2.06, "rise": 0.56, "leave": 5.502, "file": "videos/v13.mp4", "pose": "videos/v13_pose.mp4", "unsure": true, "warn": "카메라가 따라 움직임"}, {"id": "v14", "name": "영상14", "cm": null, "arm": 480, "armMax": 1532, "armT": 0.362, "peak": 174, "neck": 2.49, "rise": 0.57, "leave": 2, "file": "videos/v14.mp4", "pose": "videos/v14_pose.mp4", "unsure": false, "warn": null}, {"id": "h1", "name": "엉덩이1", "cm": null, "arm": 989, "armMax": 1462, "armT": 0.148, "peak": 147, "neck": 2.41, "rise": 0.44, "leave": 0.8, "file": "videos/h1.mp4", "pose": "videos/h1_pose.mp4", "unsure": false, "warn": null}, {"id": "h2", "name": "엉덩이2", "cm": null, "arm": 850, "armMax": null, "armT": 0.186, "peak": 158, "neck": 2.1, "rise": 0.6, "leave": 10.3, "file": "videos/h2.mp4", "pose": "videos/h2_pose.mp4", "unsure": false, "warn": null}, {"id": "h4", "name": "엉덩이4", "cm": null, "arm": 470, "armMax": 1175, "armT": 0.336, "peak": 158, "neck": 2.01, "rise": 0.54, "leave": 1.7, "file": "videos/h4.mp4", "pose": "videos/h4_pose.mp4", "unsure": false, "warn": null}, {"id": "h5", "name": "엉덩이5", "cm": null, "arm": 460, "armMax": 810, "armT": 0.393, "peak": 181, "neck": 1.87, "rise": 0.58, "leave": 1.333, "file": "videos/h5.mp4", "pose": "videos/h5_pose.mp4", "unsure": false, "warn": null}, {"id": "v15", "name": "영상15", "cm": 354, "arm": 654, "armMax": 1332, "armT": 0.26, "peak": 170, "neck": 2.59, "rise": 0.63, "leave": 3.735, "file": "videos/v15.mp4", "pose": "videos/v15_pose.mp4", "unsure": true, "warn": "공중부터 카메라가 따라감"}, {"id": "v16", "name": "영상16", "cm": null, "arm": 1170, "armMax": null, "armT": 0.151, "peak": 177, "neck": 2.56, "rise": 0.55, "leave": 2.677, "file": "videos/v16.mp4", "pose": "videos/v16_pose.mp4", "unsure": true, "warn": "팔이 엉덩이를 지나는 순간 앞뒤 0.15초 빈 구간"}, {"id": "v17", "name": "영상17", "cm": null, "arm": 652, "armMax": 1450, "armT": 0.265, "peak": 173, "neck": 1.61, "rise": 0.54, "leave": 3.002, "file": "videos/v17.mp4", "pose": "videos/v17_pose.mp4", "unsure": false, "warn": null}, {"id": "v18", "name": "영상18", "cm": null, "arm": 598, "armMax": 1048, "armT": 0.261, "peak": 156, "neck": 1.75, "rise": 0.46, "leave": 1.13, "file": "videos/v18.mp4", "pose": "videos/v18_pose.mp4", "unsure": false, "warn": null}, {"id": "v19", "name": "영상19", "cm": null, "arm": 603, "armMax": null, "armT": 0.242, "peak": 146, "neck": 1.95, "rise": 0.51, "leave": 1.515, "file": "videos/v19.mp4", "pose": "videos/v19_pose.mp4", "unsure": true, "warn": "팔이 엉덩이를 지나는 순간 앞뒤 0.27초 빈 구간"}, {"id": "v20", "name": "영상20", "cm": null, "arm": 519, "armMax": 1178, "armT": 0.343, "peak": 178, "neck": 1.81, "rise": 0.53, "leave": 3.346, "file": "videos/v20.mp4", "pose": "videos/v20_pose.mp4", "unsure": false, "warn": null}];
+  const SIX = [
+    { id: "v21", name: "영상21", cm: 324, arm: 633, armMax: 1611, armT: 0.28, peak: 176, neck: 1.64, rise: 0.46, leave: 3.92, file: "videos/v21.mp4", pose: "videos/v21_pose.mp4" },
+    { id: "v23", name: "영상23", cm: 354, arm: 867, armMax: 895, armT: 0.18, peak: 155, neck: null, rise: null, leave: 1.583, file: "videos/v23.mp4", pose: "videos/v23_pose.mp4", unsure: true },
+    { id: "v24", name: "영상24", cm: 335, arm: 622, armMax: 940, armT: 0.25, peak: 155, neck: 1.84, rise: 0.46, leave: 4.63, file: "videos/v24.mp4", pose: "videos/v24_pose.mp4" },
+    { id: "v25", name: "영상25", cm: 322, arm: 871, armMax: 1224, armT: 0.22, peak: 194, neck: 2.26, rise: 0.58, leave: 4.969, file: "videos/v25.mp4", pose: "videos/v25_pose.mp4" },
+    { id: "v26", name: "영상26", cm: 327, arm: 824, armMax: 1040, armT: 0.22, peak: 183, neck: 2.14, rise: 0.54, leave: 12.922, file: "videos/v26.mp4", pose: "videos/v26_pose.mp4" },
+    { id: "v27", name: "영상27", cm: 325, arm: 629, armMax: 991, armT: 0.30, peak: 188, neck: 2.33, rise: 0.70, leave: 3.779, file: "videos/v27.mp4", pose: "videos/v27_pose.mp4" },
+  ];
+  const GROUPS = {
+    six: { list: SIX, lead: "같은 체육관 강사 영상 6개예요. cm는 영상 화면에 적힌 기록이에요.", xs: [560, 940], ys: [1.4, 2.5], armMax: 950, neckMax: 2.5 },
+    db: { list: DB, lead: "제멀 영상 DB에 있는 영상 22개예요 (영상7은 차렷 자세가 없고, 영상9는 어두워서 잴 수 없어요). ⚠️는 카메라가 움직이거나 팔이 엉덩이를 지나는 순간 앞뒤가 비어 있어 덜 정확한 영상이에요.", xs: [300, 1250], ys: [1.4, 3.1], armMax: 1250, neckMax: 3.1 },
+  };
+  let group = "six", D = SIX;
+  const $ = (id) => document.getElementById(id);
+  const vid = $("vid");
+  let cur = SIX[3].id, showPose = false, rate = 1;
+
+  function bars(box, key, max, fmt) {
+    box.innerHTML = D.map((d) => {
+      const v = d[key], w = v === null ? 0 : (v / max) * 100;
+      return `<div class="row"><button class="vbtn" type="button" data-id="${d.id}" aria-pressed="${d.id === cur}">${esc(d.name)}</button><span class="trk"><span class="bar${d.unsure ? " unsure" : ""}${d.id === cur ? " sel" : ""}" style="width:${w}%"></span></span><span class="val">${v === null ? "못 잼" : fmt(v)}${d.unsure && v !== null ? " ⚠️" : ""}</span></div>`;
+    }).join("");
+  }
+  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const short = (n) => group === "db" ? n.replace("영상", "").replace("엉덩이", "엉") : n;
+  function scatter() {
+    const fig = $("fig"), W = fig.clientWidth, H = fig.clientHeight, m = { l: 48, r: 16, t: 14, b: 42 };
+    const { xs, ys } = GROUPS[group];
+    const X = (v) => m.l + ((v - xs[0]) / (xs[1] - xs[0])) * (W - m.l - m.r), Y = (v) => H - m.b - ((v - ys[0]) / (ys[1] - ys[0])) * (H - m.t - m.b);
+    let g = "";
+    const xstep = xs[1] - xs[0] > 600 ? 200 : 100;
+    for (let v = Math.ceil(xs[0] / xstep) * xstep; v <= xs[1]; v += xstep) g += `<line x1="${X(v)}" x2="${X(v)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--line)"/><text x="${X(v)}" y="${H - m.b + 18}" text-anchor="middle">${v}</text>`;
+    for (let v = Math.ceil(ys[0] * 5) / 5; v <= ys[1] + 1e-9; v += 0.2) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end">${v.toFixed(1)}</text>`;
+    g += `<text x="${(W + m.l - m.r) / 2}" y="${H - 6}" text-anchor="middle">팔치기 평균 속도 (°/초) →</text><text x="12" y="${(H - m.b + m.t) / 2}" text-anchor="middle" transform="rotate(-90 12 ${(H - m.b + m.t) / 2})">상체 수직 속도 →</text>`;
+    for (const d of D) {
+      if (d.neck === null) continue;
+      const x = X(d.arm), y = Y(d.neck), sel = d.id === cur, right = x > W - 150;
+      g += `<g class="hit" data-id="${d.id}" role="button" tabindex="0" aria-label="${d.name} 영상 보기"><circle cx="${x}" cy="${y}" r="22" fill="transparent"/><circle cx="${x}" cy="${y}" r="${sel ? 9 : 7}" fill="${sel ? "var(--red)" : "var(--blue)"}" stroke="var(--bg)" stroke-width="2"/><text class="lab" x="${right ? x - 13 : x + 13}" y="${y + 5}" text-anchor="${right ? "end" : "start"}">${esc(short(d.name))}${d.cm ? " · " + d.cm + "cm" : ""}${d.unsure ? " ⚠️" : ""}</text></g>`;
+    }
+    fig.innerHTML = `<svg role="img" aria-label="팔 속도와 상체 속도 점 그래프">${g}</svg>`;
+  }
+  function facts(d) {
+    const f = [["팔 평균 속도", d.arm + "°/초"], ["팔 최대 속도", d.armMax === null ? "튐 (뺌)" : d.armMax + "°/초"], ["최고점까지", d.armT.toFixed(2) + "초"], ["팔치기 최고점", d.peak + "°"], ["상체 수직 속도", d.neck === null ? "못 잼" : d.neck.toFixed(2)], ["목이 오른 높이", d.rise === null ? "못 잼" : d.rise.toFixed(2)]];
+    $("facts").innerHTML = f.map(([k, v]) => `<div class="fact"><b>${esc(v)}</b><span>${k}</span></div>`).join("") + (d.warn ? `<div class="fact" style="grid-column:1/-1"><span>⚠️ ${esc(d.warn)}</span></div>` : "");
+  }
+  function load(seek) {
+    const d = D.find((x) => x.id === cur);
+    $("ptitle").textContent = d.name + (d.cm ? ` · 기록 ${d.cm}cm` : "") + (d.unsure ? " ⚠️" : "");
+    vid.src = showPose ? d.pose : d.file;
+    vid.playbackRate = rate;
+    const target = Math.max(0, d.leave - 1.0);
+    vid.addEventListener("loadedmetadata", () => { vid.playbackRate = rate; if (seek) { vid.currentTime = target; vid.play().catch(() => {}); } }, { once: true });
+    if (seek) vid.addEventListener("canplay", () => { if (vid.currentTime < target - 0.3) vid.currentTime = target; }, { once: true });
+    facts(d);
+  }
+  function select(id, seek = true) {
+    cur = id;
+    $("chips").innerHTML = D.map((d) => `<button class="chip" type="button" data-id="${d.id}" aria-pressed="${d.id === cur}">${esc(d.name)}${d.cm ? `<small>${d.cm}cm</small>` : ""}</button>`).join("");
+    bars($("barArm"), "arm", GROUPS[group].armMax, (v) => v + "°/초");
+    bars($("barNeck"), "neck", GROUPS[group].neckMax, (v) => v.toFixed(2));
+    scatter(); load(seek);
+    try { localStorage.setItem("speed-cur", group + ":" + id); } catch (e) {}
+  }
+  function setGroup(gname, id, seek) {
+    group = gname; D = GROUPS[gname].list;
+    for (const t of document.querySelectorAll(".tab")) t.setAttribute("aria-selected", String(t.dataset.group === gname));
+    $("glead").textContent = GROUPS[gname].lead;
+    select(D.some((d) => d.id === id) ? id : D[0].id, seek);
+  }
+  document.addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) select(b.dataset.id); });
+  document.addEventListener("keydown", (e) => { const b = e.target.closest && e.target.closest("g[data-id]"); if (b && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); select(b.dataset.id); } });
+  $("jump").addEventListener("click", () => { const d = D.find((x) => x.id === cur); vid.currentTime = Math.max(0, d.leave - 1.0); vid.play().catch(() => {}); });
+  for (const b of document.querySelectorAll("[data-rate]")) b.addEventListener("click", () => { rate = +b.dataset.rate; vid.playbackRate = rate; document.querySelectorAll("[data-rate]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); });
+  $("pose").addEventListener("click", () => { showPose = !showPose; $("pose").setAttribute("aria-pressed", String(showPose)); $("pose").textContent = showPose ? "원본 보기" : "뼈대 보기"; const t = vid.currentTime; load(false); vid.addEventListener("loadedmetadata", () => { vid.currentTime = t; vid.play().catch(() => {}); }, { once: true }); });
+  const ro = new ResizeObserver(() => scatter()); ro.observe($("fig"));
+  let sg = "db", sid = GROUPS["db"].list[0].id;
+  try { const s = (localStorage.getItem("speed-cur") || "").split(":"); if (s[0] === "db" && GROUPS[s[0]].list.some((d) => d.id === s[1])) { sid = s[1]; } } catch (e) {}
+  document.querySelector('[data-rate="1"]').setAttribute("aria-pressed", "true");
+  setGroup(sg, sid, false);
+}
+</script>

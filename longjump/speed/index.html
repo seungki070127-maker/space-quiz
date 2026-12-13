@@ -1,5 +1,5 @@
 <title>팔치기와 상체 속도</title>
-<meta name="claude:search" content="제자리멀리뛰기 영상의 팔치기 속도와 상체 수직 속도를 막대와 점 그래프로 비교하는 페이지. 영상 번호를 누르면 그 영상이 바로 재생되고, 점프 구간으로 이동하거나 느리게 보거나 뼈대 영상으로 바꿔 볼 수 있어요. 이번 6개 영상과 DB 영상 22개를 탭으로 나눠 봐요. 동작 분석 비교 차트, 영상 플레이어.">
+<meta name="claude:search" content="제자리멀리뛰기 영상 6개의 팔치기 속도와 상체 수직 속도를 막대와 점 그래프로 비교하는 페이지. 영상 번호를 누르면 그 영상이 바로 재생되고, 점프 구간으로 이동하거나 느리게 보거나 뼈대 영상으로 바꿔 볼 수 있어요. 동작 분석 비교 차트, 영상 플레이어.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -64,10 +64,6 @@ svg .hit{cursor:pointer}
   <div class="top">
     <h1>팔치기와 상체 속도</h1>
     <p class="lead">팔이 엉덩이(몸통 선)를 지나 앞으로 휘둘러지는 순간부터 잰 값이에요. 영상 번호를 누르면 그 점프가 재생돼요.</p>
-  </div>
-  <div class="tabs" role="tablist" aria-label="영상 묶음">
-    <button class="tab" role="tab" type="button" id="tab-six" data-group="six">이번 6개 영상</button>
-    <button class="tab" role="tab" type="button" id="tab-db" data-group="db">DB 영상 22개</button>
   </div>
   <p class="lead" id="glead"></p>
   <div class="chips" id="chips" role="group" aria-label="영상 고르기"></div>
@@ -169,15 +165,14 @@ svg .hit{cursor:pointer}
     $("glead").textContent = GROUPS[gname].lead;
     select(D.some((d) => d.id === id) ? id : D[0].id, seek);
   }
-  for (const t of document.querySelectorAll(".tab")) t.addEventListener("click", () => setGroup(t.dataset.group, null, false));
   document.addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) select(b.dataset.id); });
   document.addEventListener("keydown", (e) => { const b = e.target.closest && e.target.closest("g[data-id]"); if (b && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); select(b.dataset.id); } });
   $("jump").addEventListener("click", () => { const d = D.find((x) => x.id === cur); vid.currentTime = Math.max(0, d.leave - 1.0); vid.play().catch(() => {}); });
   for (const b of document.querySelectorAll("[data-rate]")) b.addEventListener("click", () => { rate = +b.dataset.rate; vid.playbackRate = rate; document.querySelectorAll("[data-rate]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); });
   $("pose").addEventListener("click", () => { showPose = !showPose; $("pose").setAttribute("aria-pressed", String(showPose)); $("pose").textContent = showPose ? "원본 보기" : "뼈대 보기"; const t = vid.currentTime; load(false); vid.addEventListener("loadedmetadata", () => { vid.currentTime = t; vid.play().catch(() => {}); }, { once: true }); });
   const ro = new ResizeObserver(() => scatter()); ro.observe($("fig"));
-  let sg = "six", sid = SIX[3].id;
-  try { const s = (localStorage.getItem("speed-cur") || "").split(":"); if (GROUPS[s[0]] && GROUPS[s[0]].list.some((d) => d.id === s[1])) { sg = s[0]; sid = s[1]; } } catch (e) {}
+  let sg = "six", sid = GROUPS["six"].list[3].id;
+  try { const s = (localStorage.getItem("speed-cur") || "").split(":"); if (s[0] === "six" && GROUPS[s[0]].list.some((d) => d.id === s[1])) { sid = s[1]; } } catch (e) {}
   document.querySelector('[data-rate="1"]').setAttribute("aria-pressed", "true");
   setGroup(sg, sid, false);
 }
