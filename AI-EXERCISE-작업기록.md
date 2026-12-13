@@ -16,7 +16,7 @@
 | 다른 사이트 | 3AK 운동 사이트 (`3ak/index.html`) |
 | 멀리뛰기 착지 시험 | https://claude.ai/artifact/PMMZfaL2US8XMRbgurrR2q (폴더 `longjump/`, 기존 앱과 분리) |
 | 팔치기·상체 속도 비교 | https://claude.ai/artifact/CC3jvnmGfg9tmHSTYx4SjD (영상21·23~27, 번호 누르면 재생, 페이지 `longjump/speed/index.html`) |
-| DB 영상 팔치기 속도 | https://claude.ai/artifact/Kbcuu1jDTdqRGVjBH7Wx7Z (DB 영상 22개, 같은 모양, 페이지 `longjump/speed-db/index.html`) |
+| ~~DB 영상 팔치기 속도~~ | 2026-12-13 사용자 요청으로 지움 → 팔치기와 상체 속도 페이지의 "두번째 영상들" 버튼으로 옮김 (`longjump/speed-db/index.html`은 기록용으로 남김) |
 | 제멀 영상 DB | https://claude.ai/artifact/VqNvwgkTRSHz7GVLKm8KGE (영상 25개 + 영상별 분석, 페이지 `longjump/db/index.html`) |
 
 ### 앱의 목표 (가장 중요)
@@ -579,7 +579,8 @@ longjump/tools/analyze.sh <영상> [출력 폴더] [--video] [--frames]
 - 사용자 요청: DB 영상 팔치기 페이지의 영상과 결과를 "팔치기와 상체 속도" 페이지(https://claude.ai/artifact/CC3jvnmGfg9tmHSTYx4SjD, Version 4)에 넣되, 지금 있는 6개 영상과 섞이지 않게 따로 보기.
 - 맨 위 버튼 두 개로 바꿔 봄: **첫번째 영상들(6개: 영상21·23~27)** / **두번째 영상들(DB 22개)**. 한 묶음을 볼 때 다른 묶음 영상은 칩·점 그래프·막대에 나오지 않음. 그래프 축 범위와 ⚠️ 설명도 묶음마다 따로.
 - 처음 열면 첫번째 영상들이 나오고, 마지막으로 본 묶음·영상은 브라우저에 기억함. 값은 바뀌지 않음.
-- 저장소 `longjump/speed/index.html`도 같은 내용으로 맞춤. DB 영상 팔치기 페이지(Kbcuu1…)는 그대로 둠.
+- 저장소 `longjump/speed/index.html`도 같은 내용으로 맞춤.
+- 그 뒤 사용자 요청으로 DB 영상 팔치기 페이지(Kbcuu1…)를 지움. 링크는 더 이상 열리지 않음.
 
 ### 남은 일
 - [ ] 고정 카메라 + 60fps 이상 영상으로 착지 판단 확인
