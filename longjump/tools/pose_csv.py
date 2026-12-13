@@ -10,6 +10,12 @@ import numpy as np, cv2, onnxruntime as ort
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 src, out = args[0], args[1]
 MAKE_VIDEO = "--video" in sys.argv
+# --predict: 움직이는 방향을 예측해서 가장 가까운 사람을 고름 (뛰는 사람이 흐려질 때 옆에 서 있는 사람으로 넘어가지 않게)
+PREDICT = "--predict" in sys.argv
+# --follow: 처음 한 번만 사람을 찾고, 그 뒤로는 앞 프레임 관절로 만든 영역(움직임 예측 포함)에서 관절을 찾음
+#           (검은 옷·번짐으로 사람 찾기 모델이 공중에서 놓칠 때)
+FOLLOW = "--follow" in sys.argv
+prev_kp = None
 CROP = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--crop=")), None)   # 직접 자르기 w:h:x:y
 os.makedirs(out, exist_ok=True)
 
@@ -92,8 +98,27 @@ def iou(a, b):
     u = area(a) + area(b) - ix * iy
     return ix * iy / u if u > 0 else 0
 last_seen = None
+vel = (0.0, 0.0)
 def detect(img):
-    global track, stale, ref_area, last_seen
+    global track, stale, ref_area, last_seen, vel, prev_kp
+    if FOLLOW and prev_kp is not None:
+        h, w = img.shape[:2]
+        b = box_from_kpts(prev_kp)
+        if b is None: b = track
+        cx, cy = (b["x1"] + b["x2"]) / 2 + vel[0], (b["y1"] + b["y2"]) / 2 + vel[1]
+        hw, hh = (b["x2"] - b["x1"]) * 0.6, (b["y2"] - b["y1"]) * 0.6
+        side = max(hw, hh)   # 자세가 바뀌어도(서기 → 공중에서 눕기) 다 들어오게 정사각형에 가깝게
+        box = {"x1": cx - side, "x2": cx + side, "y1": cy - side, "y2": cy + side}
+        kp = run_pose(img, crop_box(box))
+        kp = [(x, y, s if 0 <= x <= w and 0 <= y <= h else 0.0) for x, y, s in kp]
+        nb = box_from_kpts(kp)
+        if nb is not None:
+            nv = ((nb["x1"] + nb["x2"]) / 2 - (b["x1"] + b["x2"]) / 2, (nb["y1"] + nb["y2"]) / 2 - (b["y1"] + b["y2"]) / 2)
+            vel = (0.5 * vel[0] + 0.5 * nv[0], 0.5 * vel[1] + 0.5 * nv[1])
+            prev_kp = kp; track = nb
+        else:
+            track = box
+        return kp, "따라감"
     h, w = img.shape[:2]
     boxes = detect_people(img)
     if not ref_area and boxes: ref_area = max(area(b) for b in boxes)
@@ -102,7 +127,17 @@ def detect(img):
     d = lambda a, b: ((c(a)[0] - c(b)[0]) ** 2 + (c(a)[1] - c(b)[1]) ** 2) ** 0.5
     near = lambda b, ref: d(b, ref) <= ((ref["x2"] - ref["x1"]) ** 2 + (ref["y2"] - ref["y1"]) ** 2) ** 0.5
     box = None
-    if track is not None:
+    if PREDICT and track is not None:
+        pred = {"x1": track["x1"] + vel[0], "x2": track["x2"] + vel[0], "y1": track["y1"] + vel[1], "y2": track["y2"] + vel[1]}
+        diag = ((pred["x2"] - pred["x1"]) ** 2 + (pred["y2"] - pred["y1"]) ** 2) ** 0.5
+        pool = [b for b in cands if d(b, pred) <= 0.5 * diag]
+        if pool: box = min(pool, key=lambda b: d(b, pred))
+        if box is not None:
+            nv = (c(box)[0] - c(track)[0], c(box)[1] - c(track)[1])
+            vel = (0.5 * vel[0] + 0.5 * nv[0], 0.5 * vel[1] + 0.5 * nv[1])
+        else:
+            track = pred   # 못 찾으면 예측한 자리로 옮겨 둠
+    elif track is not None:
         best = max(cands, key=lambda b: iou(b, track) * b["score"]) if cands else None
         if best is not None and iou(best, track) > 0: box = best
         else:
@@ -120,6 +155,7 @@ def detect(img):
     track = box
     kp = run_pose(img, crop_box(box))
     kp = [(x, y, s if 0 <= x <= w and 0 <= y <= h else 0.0) for x, y, s in kp]
+    if FOLLOW and box_from_kpts(kp) is not None: prev_kp = kp
     return kp, "감지"
 
 def draw(canvas, kp, w):
