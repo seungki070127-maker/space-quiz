@@ -1,5 +1,5 @@
 <title>제멀 영상 DB</title>
-<meta name="claude:search" content="제자리멀리뛰기(제멀) 영상 분석 모음. 번호가 붙은 영상 목록에서 하나를 누르면 영상을 재생하고 엉덩이 높이 그래프, 도약 각도, 점프 판단, 다리 각도 유지, 리듬 같은 분석 결과를 표와 글로 볼 수 있어요. 운동 동작 분석 기록장, 영상 라이브러리.">
+<meta name="claude:search" content="제자리멀리뛰기(제멀) 영상 분석 모음. 목록에 점프 판단과 리듬 결과가 함께 보여요. 번호가 붙은 영상 목록에서 하나를 누르면 영상을 재생하고 엉덩이 높이 그래프, 도약 각도, 점프 판단, 다리 각도 유지, 리듬 같은 분석 결과를 표와 글로 볼 수 있어요. 운동 동작 분석 기록장, 영상 라이브러리.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -34,6 +34,8 @@ h1{font:700 clamp(32px,4vw,44px)/1.05 Outfit,system-ui,sans-serif;letter-spacing
 .chip{display:inline-block;font:600 12px Inter,sans-serif;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);margin-left:6px;white-space:nowrap}
 .chip.good{color:#fff;background:var(--blue);border-color:var(--blue)}
 .chip.bad{color:#fff;background:var(--red);border-color:var(--red)}
+.chip.warn{color:var(--red);border-color:var(--red);background:transparent}
+.item .code{line-height:1.9}
 .detail{display:flex;flex-direction:column;gap:18px}
 .head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px}
 .head h2{font:700 34px/1.05 Outfit,sans-serif;margin:0;letter-spacing:-.02em}
@@ -84,6 +86,8 @@ svg .lab{fill:var(--ink);font-weight:600;font-size:13px}
   let docs = [], current = null, chartObs = [];
 
   const verdictOf = (d) => (d.analyses || []).find((a) => String(a.title || "").startsWith("점프 판단"))?.verdict || null;
+  const rhythmOf = (d) => (d.analyses || []).find((a) => String(a.title || "").startsWith("리듬"))?.verdict || null;
+  const rhythmChip = (v) => el("span", "리듬 " + (v === "일치" ? "일치" : v.replace("가 느려요", " 느림").replace("이 느려요", " 느림")), "chip " + (v === "일치" ? "good" : "warn"));
   const chipClass = (v) => (v === "일치" || v === "통과" ? "good" : v === "점프 못함" || v === "심각" || v === "문제" || v === "수직적 점프" ? "bad" : "");
 
   function renderList() {
@@ -95,6 +99,7 @@ svg .lab{fill:var(--ink);font-weight:600;font-size:13px}
       const box = el("div");
       const code = el("div", d.code, "code");
       const v = verdictOf(d); if (v) code.append(el("span", v, "chip " + chipClass(v)));
+      const rv = rhythmOf(d); if (rv) code.append(rhythmChip(rv));
       box.append(code, el("div", d.about || d.source || "", "sub"));
       b.append(el("div", d.order, "num"), box);
       b.addEventListener("click", () => { location.hash = d.id; });
@@ -143,6 +148,7 @@ svg .lab{fill:var(--ink);font-weight:600;font-size:13px}
     const head = el("div", null, "head");
     head.append(el("h2", `${d.order}. ${d.code}`));
     const v = verdictOf(d); if (v) head.append(el("span", "점프 판단: " + v, "chip " + chipClass(v)));
+    const rv = rhythmOf(d); if (rv) head.append(rhythmChip(rv));
     box.append(back, head, el("div", `원본 ${d.source || "-"} · 받은 날 ${d.sentDate || "-"} · ${d.about || ""}`, "meta"));
     if (/^videos\/[a-z0-9]+\.mp4$/.test(String(d.file || ""))) {
       const vid = document.createElement("video"); vid.controls = true; vid.playsInline = true; vid.preload = "metadata"; vid.src = d.file;
