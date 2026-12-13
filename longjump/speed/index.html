@@ -1,5 +1,5 @@
 <title>팔치기와 상체 속도</title>
-<meta name="claude:search" content="제자리멀리뛰기 영상 6개의 팔치기 속도와 상체 수직 속도를 막대와 점 그래프로 비교하는 페이지. 영상 번호를 누르면 그 영상이 바로 재생되고, 점프 구간으로 이동하거나 느리게 보거나 뼈대 영상으로 바꿔 볼 수 있어요. 동작 분석 비교 차트, 영상 플레이어.">
+<meta name="claude:search" content="제자리멀리뛰기 영상(첫번째 6개, 두번째 DB 22개)의 팔치기 속도와 상체 수직 속도를 막대와 점 그래프로 비교하는 페이지. 영상 번호를 누르면 그 영상이 바로 재생되고, 점프 구간으로 이동하거나 느리게 보거나 뼈대 영상으로 바꿔 볼 수 있어요. 동작 분석 비교 차트, 영상 플레이어.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -22,6 +22,10 @@ h1{font:700 clamp(30px,4vw,44px)/1.05 Outfit,system-ui,sans-serif;letter-spacing
 .tabs{display:flex;gap:4px;margin:18px 0 0;border-bottom:1px solid var(--line)}
 .tab{font:600 16px Outfit,sans-serif;padding:10px 16px;border:0;border-bottom:3px solid transparent;background:none;color:var(--muted);cursor:pointer;min-height:44px}
 .tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--red)}
+.tab small{font:500 13px Inter,sans-serif;margin-left:6px;color:var(--muted)}
+.gbox{margin-top:14px;padding:12px 14px;border-radius:10px;background:var(--panel);border-left:5px solid var(--red)}
+.gbox b{font:700 17px Outfit,sans-serif;display:block}
+.gbox p{margin:2px 0 0;color:var(--muted)}
 .tab:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0}
 .chip{font:600 15px Inter,sans-serif;padding:10px 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;min-height:44px}
@@ -65,7 +69,11 @@ svg .hit{cursor:pointer}
     <h1>팔치기와 상체 속도</h1>
     <p class="lead">팔이 엉덩이(몸통 선)를 지나 앞으로 휘둘러지는 순간부터 잰 값이에요. 영상 번호를 누르면 그 점프가 재생돼요.</p>
   </div>
-  <p class="lead" id="glead"></p>
+  <div class="tabs" role="tablist" aria-label="영상 묶음">
+    <button class="tab" type="button" role="tab" data-group="six" aria-selected="true">첫번째 영상들<small>6개</small></button>
+    <button class="tab" type="button" role="tab" data-group="db" aria-selected="false">두번째 영상들<small>DB 22개</small></button>
+  </div>
+  <div class="gbox"><b id="gname"></b><p id="glead"></p></div>
   <div class="chips" id="chips" role="group" aria-label="영상 고르기"></div>
   <div class="grid">
     <section class="player" aria-labelledby="ptitle">
@@ -90,7 +98,7 @@ svg .hit{cursor:pointer}
     <section><h2 style="font:600 18px Outfit,sans-serif;margin:0 0 6px">팔치기 평균 속도 <small style="font:500 13px Inter,sans-serif;color:var(--muted)">클수록 빠름</small></h2><div id="barArm"></div><p class="unit">엉덩이를 지난 순간 → 팔치기 최고점, °/초</p></section>
     <section><h2 style="font:600 18px Outfit,sans-serif;margin:0 0 6px">상체(목) 평균 수직 속도</h2><div id="barNeck"></div><p class="unit">같은 순간 → 발 떨어짐, 서 있을 때 엉덩이 높이/초 (약 0.9m로 보면 2.0 ≈ 1.8m/초)</p></section>
   </div>
-  <p class="note">팔치기 평균 속도는 1초에 팔이 도는 각도라 클수록 빨라요. 빗금 막대와 ⚠️는 덜 정확한 값이에요 (이번 6개: 영상23은 옆 사람과 겹침, 영상27은 순간 ±0.1초). "팔 최대 속도"가 "튐"이면 관절 점이 튀어서 뺀 거예요.</p>
+  <p class="note">팔치기 평균 속도는 1초에 팔이 도는 각도라 클수록 빨라요. 빗금 막대와 ⚠️는 덜 정확한 값이에요 (<span id="gwarn"></span>). "팔 최대 속도"가 "튐"이면 관절 점이 튀어서 뺀 거예요. 두 묶음은 따로 그려서, 한쪽을 볼 때 다른 쪽 영상은 나오지 않아요.</p>
 </div>
 
 <script>
@@ -105,8 +113,8 @@ svg .hit{cursor:pointer}
     { id: "v27", name: "영상27", cm: 325, arm: 629, armMax: 991, armT: 0.30, peak: 188, neck: 2.33, rise: 0.70, leave: 3.779, file: "videos/v27.mp4", pose: "videos/v27_pose.mp4" },
   ];
   const GROUPS = {
-    six: { list: SIX, lead: "같은 체육관 강사 영상 6개예요. cm는 영상 화면에 적힌 기록이에요.", xs: [560, 940], ys: [1.4, 2.5], armMax: 950, neckMax: 2.5 },
-    db: { list: DB, lead: "제멀 영상 DB에 있는 영상 22개예요 (영상7은 차렷 자세가 없고, 영상9는 어두워서 잴 수 없어요). ⚠️는 카메라가 움직이거나 팔이 엉덩이를 지나는 순간 앞뒤가 비어 있어 덜 정확한 영상이에요.", xs: [300, 1250], ys: [1.4, 3.1], armMax: 1250, neckMax: 3.1 },
+    six: { title: "첫번째 영상들 · 6개", warn: "영상23은 옆 사람과 겹침, 영상27은 순간 ±0.1초", list: SIX, lead: "같은 체육관 강사 영상 6개예요. cm는 영상 화면에 적힌 기록이에요.", xs: [560, 940], ys: [1.4, 2.5], armMax: 950, neckMax: 2.5 },
+    db: { title: "두번째 영상들 · 제멀 영상 DB 22개", warn: "카메라가 따라 움직이거나, 팔이 엉덩이를 지나는 순간 앞뒤가 비어 있는 영상", list: DB, lead: "제멀 영상 DB에 있는 영상 22개예요 (영상7은 차렷 자세가 없고, 영상9는 어두워서 잴 수 없어요). ⚠️는 카메라가 움직이거나 팔이 엉덩이를 지나는 순간 앞뒤가 비어 있어 덜 정확한 영상이에요.", xs: [300, 1250], ys: [1.4, 3.1], armMax: 1250, neckMax: 3.1 },
   };
   let group = "six", D = SIX;
   const $ = (id) => document.getElementById(id);
@@ -162,9 +170,10 @@ svg .hit{cursor:pointer}
   function setGroup(gname, id, seek) {
     group = gname; D = GROUPS[gname].list;
     for (const t of document.querySelectorAll(".tab")) t.setAttribute("aria-selected", String(t.dataset.group === gname));
-    $("glead").textContent = GROUPS[gname].lead;
+    $("glead").textContent = GROUPS[gname].lead; $("gname").textContent = GROUPS[gname].title; $("gwarn").textContent = GROUPS[gname].warn;
     select(D.some((d) => d.id === id) ? id : D[0].id, seek);
   }
+  for (const t of document.querySelectorAll(".tab")) t.addEventListener("click", () => { if (t.dataset.group !== group) { vid.pause(); setGroup(t.dataset.group, null, false); } });
   document.addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) select(b.dataset.id); });
   document.addEventListener("keydown", (e) => { const b = e.target.closest && e.target.closest("g[data-id]"); if (b && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); select(b.dataset.id); } });
   $("jump").addEventListener("click", () => { const d = D.find((x) => x.id === cur); vid.currentTime = Math.max(0, d.leave - 1.0); vid.play().catch(() => {}); });
@@ -172,7 +181,7 @@ svg .hit{cursor:pointer}
   $("pose").addEventListener("click", () => { showPose = !showPose; $("pose").setAttribute("aria-pressed", String(showPose)); $("pose").textContent = showPose ? "원본 보기" : "뼈대 보기"; const t = vid.currentTime; load(false); vid.addEventListener("loadedmetadata", () => { vid.currentTime = t; vid.play().catch(() => {}); }, { once: true }); });
   const ro = new ResizeObserver(() => scatter()); ro.observe($("fig"));
   let sg = "six", sid = GROUPS["six"].list[3].id;
-  try { const s = (localStorage.getItem("speed-cur") || "").split(":"); if (s[0] === "six" && GROUPS[s[0]].list.some((d) => d.id === s[1])) { sid = s[1]; } } catch (e) {}
+  try { const s = (localStorage.getItem("speed-cur") || "").split(":"); if (GROUPS[s[0]] && GROUPS[s[0]].list.some((d) => d.id === s[1])) { sg = s[0]; sid = s[1]; } } catch (e) {}
   document.querySelector('[data-rate="1"]').setAttribute("aria-pressed", "true");
   setGroup(sg, sid, false);
 }
