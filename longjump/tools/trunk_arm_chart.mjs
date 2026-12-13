@@ -1,7 +1,7 @@
 // 상체 각도 / 팔 각도 두 칸 그래프 (같은 시간축, 칸마다 자기 축). 사용: node trunkarm_chart.mjs out.html 이름=json ...
 import fs from "node:fs";
 const [out, ...pairs] = process.argv.slice(2);
-const COLORS = ["#257de0", "#f47230"];
+const COLORS = ["#257de0", "#f47230", "#00b894"];
 const S = pairs.map((p, n) => { const [name, f] = p.split("="); return { name, color: COLORS[n], ...JSON.parse(fs.readFileSync(f)) }; });
 const W = 960, PH = 300, m = { l: 64, r: 90, t: 30, b: 26 };
 const all = S.flatMap((s) => s.series), x0 = Math.max(-1, Math.min(...all.map((r) => r.t))), x1 = Math.max(...all.map((r) => r.t));

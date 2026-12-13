@@ -16,7 +16,7 @@ const L = new URL("../", import.meta.url).pathname;
 const { kneeAngle } = await import(L + "arms.js");
 
 const dir = process.argv[2];
-// 직접 지정: --land=<처음 닿은 프레임> (카메라가 따라 움직여 착지를 못 찾을 때), --flat (바닥을 수평으로), --until=<마지막 프레임>
+// 직접 지정: --land=<처음 닿은 프레임> (카메라가 따라 움직여 착지를 못 찾을 때), --flat (바닥을 수평으로), --until=<마지막 프레임>, --stand=<a-b> (서 있을 때 기준 프레임)
 const opt = Object.fromEntries(process.argv.slice(3).filter((a) => a.startsWith("--")).map((a) => { const [k, v] = a.slice(2).split("="); return [k, v === undefined ? true : +v]; }));
 const info = JSON.parse(fs.readFileSync(path.join(dir, "video.json"), "utf8"));
 const by = new Map();
@@ -63,6 +63,12 @@ if (!pre.length) fail("발이 떨어지기 전 다리가 잘 보이지 않아요
 const bottomKnee = pre.reduce((a, b) => (b.knee < a.knee ? b : a));
 let stand = VF.filter((r) => r.t <= bottomKnee.t - 0.3 && r.t >= bottomKnee.t - 2 && r.knee !== null && r.knee >= 165);
 if (stand.length < 3) stand = VF.filter((r) => r.t <= bottomKnee.t - 0.2 && r.knee !== null && r.knee >= 160);
+if (process.argv.some((a) => a.startsWith("--stand="))) {
+  // --stand=a-b: 이 프레임들을 서 있을 때 기준으로 (영상이 준비 자세 중간에 시작할 때)
+  const [a, b] = process.argv.find((x) => x.startsWith("--stand=")).split("=")[1].split("-").map(Number);
+  stand = VF.filter((r) => r.i >= a && r.i <= b);
+  warn.push(`서 있을 때 기준을 ${a}~${b}번 프레임으로 정했어요 (무릎 ${Math.round(med(stand.map((r) => r.knee)))}°, 완전히 선 자세가 아니라 %가 실제보다 조금 커요).`);
+}
 if (stand.length < 2) fail("뛰기 전에 서 있는 자세가 영상에 없어요.");
 
 // 착지: 공중에서 발이 가장 높았던 뒤, 발이 3프레임 동안 한자리에 머문 첫 프레임 = 착지한 바닥

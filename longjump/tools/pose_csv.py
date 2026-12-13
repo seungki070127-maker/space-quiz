@@ -15,6 +15,8 @@ PREDICT = "--predict" in sys.argv
 # --follow: 처음 한 번만 사람을 찾고, 그 뒤로는 앞 프레임 관절로 만든 영역(움직임 예측 포함)에서 관절을 찾음
 #           (검은 옷·번짐으로 사람 찾기 모델이 공중에서 놓칠 때)
 FOLLOW = "--follow" in sys.argv
+# --pick=x,y: 처음에 이 화면 위치(자른 뒤 좌표)에 가장 가까운 사람을 고름 (벽 그림·관중을 먼저 잡을 때)
+PICK = next((tuple(map(float, a.split("=", 1)[1].split(","))) for a in sys.argv if a.startswith("--pick=")), None)
 prev_kp = None
 CROP = next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--crop=")), None)   # 직접 자르기 w:h:x:y
 os.makedirs(out, exist_ok=True)
@@ -121,6 +123,10 @@ def detect(img):
         return kp, "따라감"
     h, w = img.shape[:2]
     boxes = detect_people(img)
+    if PICK and not ref_area and boxes:
+        pc = lambda q: ((q["x1"] + q["x2"]) / 2 - PICK[0]) ** 2 + ((q["y1"] + q["y2"]) / 2 - PICK[1]) ** 2
+        ref_area = area(min(boxes, key=pc))
+        last_seen = min(boxes, key=pc)
     if not ref_area and boxes: ref_area = max(area(b) for b in boxes)
     cands = [b for b in boxes if area(b) >= 0.4 * ref_area]
     c = lambda q: ((q["x1"] + q["x2"]) / 2, (q["y1"] + q["y2"]) / 2)
