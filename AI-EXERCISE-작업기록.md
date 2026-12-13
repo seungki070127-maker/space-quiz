@@ -15,6 +15,7 @@
 | 코드 저장소 | GitHub `seungki070127-maker/space-quiz`, 브랜치 `claude/beautiful-feynman-cpp9s7`, 폴더 `ai-sargent/` |
 | 다른 사이트 | 3AK 운동 사이트 (`3ak/index.html`) |
 | 멀리뛰기 착지 시험 | https://claude.ai/artifact/PMMZfaL2US8XMRbgurrR2q (폴더 `longjump/`, 기존 앱과 분리) |
+| 팔치기·상체 속도 비교 | https://claude.ai/artifact/CC3jvnmGfg9tmHSTYx4SjD (영상21·23~27, 번호 누르면 재생, 페이지 `longjump/speed/index.html`) |
 | 제멀 영상 DB | https://claude.ai/artifact/VqNvwgkTRSHz7GVLKm8KGE (영상 25개 + 영상별 분석, 페이지 `longjump/db/index.html`) |
 
 ### 앱의 목표 (가장 중요)
