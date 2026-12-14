@@ -1,5 +1,5 @@
 <title>팔치기와 상체 속도</title>
-<meta name="claude:search" content="제자리멀리뛰기 영상(첫번째 8개, 두번째 DB 22개, 세번째 남학생 순위 9개)의 팔치기 속도와 상체 수직 속도를 막대와 점 그래프로 비교하는 페이지. 영상 번호를 누르면 그 영상이 바로 재생되고, 점프 구간으로 이동하거나 느리게 보거나 뼈대 영상으로 바꿔 볼 수 있어요. 동작 분석 비교 차트, 영상 플레이어.">
+<meta name="claude:search" content="제자리멀리뛰기 영상(첫번째 8개, 두번째 DB 22개, 세번째 남학생 순위 37개)의 팔치기 속도와 상체 수직 속도를 막대와 점 그래프로 비교하는 페이지. 영상 번호를 누르면 그 영상이 바로 재생되고, 점프 구간으로 이동하거나 느리게 보거나 뼈대 영상으로 바꿔 볼 수 있어요. 동작 분석 비교 차트, 영상 플레이어.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -72,7 +72,7 @@ svg .hit{cursor:pointer}
   <div class="tabs" role="tablist" aria-label="영상 묶음">
     <button class="tab" type="button" role="tab" data-group="six" aria-selected="true">첫번째 영상들<small>8개</small></button>
     <button class="tab" type="button" role="tab" data-group="db" aria-selected="false">두번째 영상들<small>DB 22개</small></button>
-    <button class="tab" type="button" role="tab" data-group="third" aria-selected="false">세번째 영상들<small>순위 9개</small></button>
+    <button class="tab" type="button" role="tab" data-group="third" aria-selected="false">세번째 영상들<small>순위 37개</small></button>
   </div>
   <div class="gbox"><b id="gname"></b><p id="glead"></p></div>
   <div class="chips" id="chips" role="group" aria-label="영상 고르기"></div>
@@ -116,20 +116,48 @@ svg .hit{cursor:pointer}
     { id: "v29", name: "영상29", cm: null, arm: 591, armMax: null, armT: 0.29, peak: 171, neck: 1.93, rise: 0.56, leave: 1.173, file: "videos/v29.mp4", pose: "videos/v29_pose.mp4", unsure: true, warn: "팔이 엉덩이를 지나는 순간 앞뒤 0.27초 빈 구간 (팔이 빨라 번짐)" },
   ];
   const THIRD = [
-    { id: "v30", name: "영상30", tag: "남40위", cm: 300, arm: 569, armMax: null, armT: 0.26, peak: 149, neck: 2.03, rise: 0.53, leave: 1.95, file: "videos/v30.mp4", pose: "videos/v30_pose.mp4" },
-    { id: "v31", name: "영상31", tag: "남39위", cm: 301, arm: 480, armMax: null, armT: 0.36, peak: 174, neck: 1.43, rise: 0.44, leave: 2.12, file: "videos/v31.mp4", pose: "videos/v31_pose.mp4" },
-    { id: "v32", name: "영상32", tag: "남38위", cm: 301, arm: 751, armMax: null, armT: 0.22, peak: 162, neck: 2.04, rise: 0.62, leave: 1.22, file: "videos/v32.mp4", pose: "videos/v32_pose.mp4", unsure: true, warn: "공중부터 카메라가 따라 움직임" },
-    { id: "v34", name: "영상34", tag: "남36위", cm: 302, arm: 623, armMax: 1419, armT: 0.25, peak: 154, neck: 2.66, rise: 0.81, leave: 2.53, file: "videos/v34.mp4", pose: "videos/v34_pose.mp4", unsure: true, warn: "팔이 엉덩이를 지나는 순간 앞뒤 0.20초 빈 구간, 처음에 몸이 화면 끝에 걸침" },
-    { id: "v35", name: "영상35", tag: "남35위", cm: 302, arm: 806, armMax: null, armT: 0.22, peak: 179, neck: 1.62, rise: 0.55, leave: 1.68, file: "videos/v35.mp4", pose: "videos/v35_pose.mp4" },
-    { id: "v36", name: "영상36", tag: "남34위", cm: 302, arm: 920, armMax: null, armT: 0.17, peak: 152, neck: 2.71, rise: 0.68, leave: 2.27, file: "videos/v36.mp4", pose: "videos/v36_pose.mp4", unsure: true, warn: "벽의 뛰는 사람 그림 때문에 움직임 예측 방식으로 따라감, 착지 뒤 카메라 움직임" },
-    { id: "v37", name: "영상37", tag: "남33위", cm: 303, arm: 508, armMax: 1076, armT: 0.32, peak: 160, neck: 1.82, rise: 0.68, leave: 1.42, file: "videos/v37.mp4", pose: "videos/v37_pose.mp4" },
-    { id: "v38", name: "영상38", tag: "남32위", cm: 303, arm: 672, armMax: 1781, armT: 0.23, peak: 151, neck: 2.15, rise: 0.67, leave: 2.27, file: "videos/v38.mp4", pose: "videos/v38_pose.mp4" },
-    { id: "v39", name: "영상39", tag: "남31위", cm: 303, arm: 1092, armMax: null, armT: 0.15, peak: 158, neck: 2.04, rise: 0.41, leave: 1.42, file: "videos/v39.mp4", pose: "videos/v39_pose.mp4", unsure: true, warn: "공중부터 카메라가 따라 움직임, 이륙 순간을 직접 지정(45번 프레임), 벽 그림 때문에 예측 방식으로 따라감" },
-  ];
+    { id: "v30", name: "영상30", tag: "남40위", rank: 40, cm: 300, arm: 569, armMax: null, armT: 0.26, peak: 149, neck: 2.03, rise: 0.53, leave: 1.95, file: "videos/v30.mp4", pose: "videos/v30_pose.mp4" },
+    { id: "v31", name: "영상31", tag: "남39위", rank: 39, cm: 301, arm: 480, armMax: null, armT: 0.36, peak: 174, neck: 1.43, rise: 0.44, leave: 2.12, file: "videos/v31.mp4", pose: "videos/v31_pose.mp4" },
+    { id: "v32", name: "영상32", tag: "남38위", rank: 38, cm: 301, arm: 751, armMax: null, armT: 0.22, peak: 162, neck: 2.04, rise: 0.62, leave: 1.22, file: "videos/v32.mp4", pose: "videos/v32_pose.mp4", unsure: true, warn: "공중부터 카메라가 따라 움직임" },
+    { id: "v34", name: "영상34", tag: "남36위", rank: 36, cm: 302, arm: 623, armMax: 1419, armT: 0.25, peak: 154, neck: 2.66, rise: 0.81, leave: 2.53, file: "videos/v34.mp4", pose: "videos/v34_pose.mp4", unsure: true, warn: "팔이 엉덩이를 지나는 순간 앞뒤 0.20초 빈 구간, 처음에 몸이 화면 끝에 걸침" },
+    { id: "v35", name: "영상35", tag: "남35위", rank: 35, cm: 302, arm: 806, armMax: null, armT: 0.22, peak: 179, neck: 1.62, rise: 0.55, leave: 1.68, file: "videos/v35.mp4", pose: "videos/v35_pose.mp4" },
+    { id: "v36", name: "영상36", tag: "남34위", rank: 34, cm: 302, arm: 920, armMax: null, armT: 0.17, peak: 152, neck: 2.71, rise: 0.68, leave: 2.27, file: "videos/v36.mp4", pose: "videos/v36_pose.mp4", unsure: true, warn: "벽의 뛰는 사람 그림 때문에 움직임 예측 방식으로 따라감, 착지 뒤 카메라 움직임" },
+    { id: "v37", name: "영상37", tag: "남33위", rank: 33, cm: 303, arm: 508, armMax: 1076, armT: 0.32, peak: 160, neck: 1.82, rise: 0.68, leave: 1.42, file: "videos/v37.mp4", pose: "videos/v37_pose.mp4" },
+    { id: "v38", name: "영상38", tag: "남32위", rank: 32, cm: 303, arm: 672, armMax: 1781, armT: 0.23, peak: 151, neck: 2.15, rise: 0.67, leave: 2.27, file: "videos/v38.mp4", pose: "videos/v38_pose.mp4" },
+    { id: "v39", name: "영상39", tag: "남31위", rank: 31, cm: 303, arm: 1092, armMax: null, armT: 0.15, peak: 158, neck: 2.04, rise: 0.41, leave: 1.42, file: "videos/v39.mp4", pose: "videos/v39_pose.mp4", unsure: true, warn: "공중부터 카메라가 따라 움직임, 이륙 순간을 직접 지정(45번 프레임), 벽 그림 때문에 예측 방식으로 따라감" },
+    { id: "v40", name: "영상40", tag: "남30위", rank: 30, cm: 303, arm: 766, armMax: null, armT: 0.19, peak: 142, neck: 2.75, rise: 0.74, leave: 1.21, file: "videos/v40.mp4", pose: "videos/v40_pose.mp4" },
+    { id: "v41", name: "영상41", tag: "남29위", rank: 29, cm: 303, arm: 574, armMax: 1004, armT: 0.29, peak: 168, neck: 2.64, rise: 0.77, leave: 1.5, file: "videos/v41.mp4", pose: "videos/v41_pose.mp4" },
+    { id: "v42", name: "영상42", tag: "남28위", rank: 28, cm: 304, arm: 761, armMax: 1359, armT: 0.21, peak: 160, neck: 2.06, rise: 0.54, leave: 1.22, file: "videos/v42.mp4", pose: "videos/v42_pose.mp4" },
+    { id: "v43", name: "영상43", tag: "남27위", rank: 27, cm: 304, arm: 653, armMax: 1100, armT: 0.22, peak: 141, neck: 1.86, rise: 0.56, leave: 1.54, file: "videos/v43.mp4", pose: "videos/v43_pose.mp4" },
+    { id: "v44", name: "영상44", tag: "남26위", rank: 26, cm: 304, arm: 720, armMax: 1167, armT: 0.22, peak: 157, neck: 2.53, rise: 0.76, leave: 1.58, file: "videos/v44.mp4", pose: "videos/v44_pose.mp4" },
+    { id: "v45", name: "영상45", tag: "남25위", rank: 25, cm: 305, arm: 851, armMax: 1025, armT: 0.2, peak: 168, neck: 2.41, rise: 0.58, leave: 1.38, file: "videos/v45.mp4", pose: "videos/v45_pose.mp4" },
+    { id: "v46", name: "영상46", tag: "남24위", rank: 24, cm: 307, arm: 811, armMax: 820, armT: 0.13, peak: 105, neck: 2.16, rise: 0.73, leave: 1.42, file: "videos/v46.mp4", pose: "videos/v46_pose.mp4", unsure: true, warn: "벽의 뛰는 사람 그림으로 뼈대가 넘어가 이륙 프레임을 직접 정하고 이륙 뒤 프레임은 뺌, 팔치기 최고점(105°)이 낮아 팔 값이 특히 의심스러움" },
+    { id: "v47", name: "영상47", tag: "남23위", rank: 23, cm: 307, arm: 633, armMax: 1165, armT: 0.25, peak: 159, neck: 2.36, rise: 0.69, leave: 1.42, file: "videos/v47.mp4", pose: "videos/v47_pose.mp4" },
+    { id: "v48", name: "영상48", tag: "남22위", rank: 22, cm: 307, arm: 704, armMax: null, armT: 0.26, peak: 181, neck: 1.73, rise: 0.51, leave: 1.12, file: "videos/v48.mp4", pose: "videos/v48_pose.mp4", unsure: true, warn: "측정 도구가 팔 점 튐으로 시작 순간을 잘못 잡아 5프레임 중앙값 팔 각도로 다시 계산" },
+    { id: "v49", name: "영상49", tag: "남21위", rank: 21, cm: 309, arm: 738, armMax: 949, armT: 0.2, peak: 150, neck: 2.31, rise: 0.66, leave: 1.29, file: "videos/v49.mp4", pose: "videos/v49_pose.mp4" },
+    { id: "v50", name: "영상50", tag: "남20위", rank: 20, cm: 309, arm: 850, armMax: 889, armT: 0.19, peak: 164, neck: 1.76, rise: 0.48, leave: 1.25, file: "videos/v50.mp4", pose: "videos/v50_pose.mp4" },
+    { id: "v51", name: "영상51", tag: "남19위", rank: 19, cm: 310, arm: 794, armMax: null, armT: 0.21, peak: 167, neck: 3.13, rise: 0.79, leave: 1.18, file: "videos/v51.mp4", pose: "videos/v51_pose.mp4" },
+    { id: "v52", name: "영상52", tag: "남18위", rank: 18, cm: 310, arm: 691, armMax: 965, armT: 0.25, peak: 170, neck: 2.0, rise: 0.56, leave: 1.33, file: "videos/v52.mp4", pose: "videos/v52_pose.mp4" },
+    { id: "v53", name: "영상53", tag: "남17위", rank: 17, cm: 310, arm: 648, armMax: null, armT: 0.27, peak: 175, neck: 2.42, rise: 0.73, leave: 1.38, file: "videos/v53.mp4", pose: "videos/v53_pose.mp4", unsure: true, warn: "팔이 엉덩이를 지나는 순간 앞뒤 0.33초 빈 구간" },
+    { id: "v54", name: "영상54", tag: "남16위", rank: 16, cm: 310, arm: null, armMax: null, armT: null, peak: null, neck: null, rise: null, leave: 2.21, file: "videos/v54.mp4", pose: "videos/v54_pose.mp4", unsure: true, warn: "영상이 어두워 준비 동작 동안 팔 관절이 거의 안 잡힘 → 못 잼" },
+    { id: "v55", name: "영상55", tag: "남15위", rank: 15, cm: 312, arm: 692, armMax: null, armT: 0.25, peak: 171, neck: 1.85, rise: 0.46, leave: 1.47, file: "videos/v55.mp4", pose: "videos/v55_pose.mp4", unsure: true, warn: "벽의 뛰는 사람 그림으로 뼈대가 넘어가 이륙 프레임을 직접 정하고 이륙 뒤 프레임은 뺌" },
+    { id: "v56", name: "영상56", tag: "남14위", rank: 14, cm: 312, arm: 541, armMax: null, armT: 0.27, peak: 147, neck: 1.65, rise: 0.52, leave: 1.38, file: "videos/v56.mp4", pose: "videos/v56_pose.mp4", unsure: true, warn: "벽 그림 장면, 이륙 뒤 뼈대가 그림으로 넘어감" },
+    { id: "v57", name: "영상57", tag: "남13위", rank: 13, cm: 312, arm: 772, armMax: 1614, armT: 0.21, peak: 164, neck: 2.49, rise: 0.63, leave: 1.88, file: "videos/v57.mp4", pose: "videos/v57_pose.mp4" },
+    { id: "v58", name: "영상58", tag: "남12위", rank: 12, cm: 312, arm: 795, armMax: null, armT: 0.2, peak: 159, neck: 1.34, rise: 0.21, leave: 1.29, file: "videos/v58.mp4", pose: "videos/v58_pose.mp4", unsure: true, warn: "벽의 뛰는 사람 그림으로 뼈대가 넘어가 이륙 프레임을 직접 정하고 이륙 뒤 프레임은 뺌" },
+    { id: "v59", name: "영상59", tag: "남11위", rank: 11, cm: 312, arm: 421, armMax: null, armT: 0.38, peak: 159, neck: 2.17, rise: 0.64, leave: 1.67, file: "videos/v59.mp4", pose: "videos/v59_pose.mp4" },
+    { id: "v60", name: "영상60", tag: "남10위", rank: 10, cm: 313, arm: 650, armMax: 761, armT: 0.26, peak: 171, neck: 2.16, rise: 0.66, leave: 1.04, file: "videos/v60.mp4", pose: "videos/v60_pose.mp4" },
+    { id: "v61", name: "영상61", tag: "남8위", rank: 8, cm: 315, arm: 834, armMax: null, armT: 0.17, peak: 138, neck: 2.51, rise: 0.37, leave: 1.51, file: "videos/v61.mp4", pose: "videos/v61_pose.mp4", unsure: true, warn: "벽의 뛰는 사람 그림으로 뼈대가 넘어가 이륙 프레임을 직접 정하고 이륙 뒤 프레임은 뺌" },
+    { id: "v62", name: "영상62", tag: "남7위", rank: 7, cm: 320, arm: 690, armMax: 1277, armT: 0.27, peak: 183, neck: 2.08, rise: 0.64, leave: 1.38, file: "videos/v62.mp4", pose: "videos/v62_pose.mp4" },
+    { id: "v63", name: "영상63", tag: "남6위", rank: 6, cm: 320, arm: 779, armMax: 1542, armT: 0.21, peak: 161, neck: 2.28, rise: 0.66, leave: 1.54, file: "videos/v63.mp4", pose: "videos/v63_pose.mp4", unsure: true, warn: "벽 그림 장면 (이륙 전까지는 잘 따라감)" },
+    { id: "v64", name: "영상64", tag: "남5위", rank: 5, cm: 321, arm: 562, armMax: 1772, armT: 0.31, peak: 175, neck: 1.56, rise: 0.42, leave: 1.79, file: "videos/v64.mp4", pose: "videos/v64_pose.mp4" },
+    { id: "v65", name: "영상65", tag: "남4위", rank: 4, cm: 321, arm: 725, armMax: null, armT: 0.24, peak: 171, neck: 2.18, rise: 0.55, leave: 1.92, file: "videos/v65.mp4", pose: "videos/v65_pose.mp4" },
+    { id: "v66", name: "영상66", tag: "남3위", rank: 3, cm: 322, arm: 806, armMax: 1096, armT: 0.19, peak: 152, neck: 2.3, rise: 0.64, leave: 1.73, file: "videos/v66.mp4", pose: "videos/v66_pose.mp4" },
+    { id: "v67", name: "영상67", tag: "남2위", rank: 2, cm: 335, arm: 578, armMax: 968, armT: 0.25, peak: 146, neck: 1.92, rise: 0.58, leave: 1.76, file: "videos/v67.mp4", pose: "videos/v67_pose.mp4" },
+  ].sort((p, q) => p.rank - q.rank);
   const GROUPS = {
     six: { title: "첫번째 영상들 · 8개", warn: "영상23은 옆 사람과 겹침, 영상27은 순간 ±0.1초, 영상29는 팔이 엉덩이를 지나는 순간 앞뒤가 비어 있음", list: SIX, lead: "같은 체육관 강사 영상 6개(영상21·23~27)와 따로 받은 영상28·29예요. cm는 영상 화면에 적힌 기록이에요.", xs: [560, 940], ys: [1.4, 2.5], armMax: 950, neckMax: 2.5 },
     db: { title: "두번째 영상들 · 제멀 영상 DB 22개", warn: "카메라가 따라 움직이거나, 팔이 엉덩이를 지나는 순간 앞뒤가 비어 있는 영상", list: DB, lead: "제멀 영상 DB에 있는 영상 22개예요 (영상7은 차렷 자세가 없고, 영상9는 어두워서 잴 수 없어요). ⚠️는 카메라가 움직이거나 팔이 엉덩이를 지나는 순간 앞뒤가 비어 있어 덜 정확한 영상이에요.", xs: [300, 1250], ys: [1.4, 3.1], armMax: 1250, neckMax: 3.1 },
-    third: { title: "세번째 영상들 · 남학생 순위 9개", warn: "카메라가 따라 움직이거나 벽 그림 때문에 따라가기가 어려웠던 영상", list: THIRD, lead: "남학생 순위 모음 영상(58초)에서 나눈 제멀이에요 (40위~31위, 37위는 사람이 작고 처음에 정면이라 뺐어요). cm는 화면에 적힌 최고기록이에요.", xs: [400, 1150], ys: [1.3, 2.9], armMax: 1150, neckMax: 2.9 },
+    third: { title: "세번째 영상들 · 남학생 순위 37개", warn: "카메라가 따라 움직이거나, 벽 그림 때문에 이륙을 직접 정했거나, 관절 점이 비어 있는 영상", list: THIRD, lead: "남학생 순위 모음 영상 4개에서 나눈 제멀이에요. 순위 순서(2위 → 40위)로 놓았어요. 뺀 영상: 37위(사람이 작고 처음에 정면), 9위(비스듬히 뜀), 1위(사람들에 가려짐). cm는 화면에 적힌 최고기록이에요.", xs: [350, 1150], ys: [1.2, 3.3], armMax: 1150, neckMax: 3.3 },
   };
   let group = "six", D = SIX;
   const $ = (id) => document.getElementById(id);
@@ -154,14 +182,14 @@ svg .hit{cursor:pointer}
     for (let v = Math.ceil(ys[0] * 5) / 5; v <= ys[1] + 1e-9; v += 0.2) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end">${v.toFixed(1)}</text>`;
     g += `<text x="${(W + m.l - m.r) / 2}" y="${H - 6}" text-anchor="middle">팔치기 평균 속도 (°/초) →</text><text x="12" y="${(H - m.b + m.t) / 2}" text-anchor="middle" transform="rotate(-90 12 ${(H - m.b + m.t) / 2})">상체 수직 속도 →</text>`;
     for (const d of D) {
-      if (d.neck === null) continue;
+      if (d.neck === null || d.arm === null) continue;
       const x = X(d.arm), y = Y(d.neck), sel = d.id === cur, right = x > W - 150;
-      g += `<g class="hit" data-id="${d.id}" role="button" tabindex="0" aria-label="${d.name} 영상 보기"><circle cx="${x}" cy="${y}" r="22" fill="transparent"/><circle cx="${x}" cy="${y}" r="${sel ? 9 : 7}" fill="${sel ? "var(--red)" : "var(--blue)"}" stroke="var(--bg)" stroke-width="2"/><text class="lab" x="${right ? x - 13 : x + 13}" y="${y + 5}" text-anchor="${right ? "end" : "start"}">${esc(short(d.name))}${d.cm && group !== "third" ? " · " + d.cm + "cm" : ""}${d.unsure ? " ⚠️" : ""}</text></g>`;
+      g += `<g class="hit" data-id="${d.id}" role="button" tabindex="0" aria-label="${d.name} 영상 보기"><circle cx="${x}" cy="${y}" r="22" fill="transparent"/><circle cx="${x}" cy="${y}" r="${sel ? 9 : 7}" fill="${sel ? "var(--red)" : "var(--blue)"}" stroke="var(--bg)" stroke-width="2"/><text class="lab" x="${right ? x - 13 : x + 13}" y="${y + 5}" text-anchor="${right ? "end" : "start"}">${esc(short(d.name))}${d.cm && group !== "third" ? " · " + d.cm + "cm" : ""}${d.unsure && group !== "third" ? " ⚠️" : ""}</text></g>`;
     }
     fig.innerHTML = `<svg role="img" aria-label="팔 속도와 상체 속도 점 그래프">${g}</svg>`;
   }
   function facts(d) {
-    const f = [["팔 평균 속도", d.arm + "°/초"], ["팔 최대 속도", d.armMax === null ? "튐 (뺌)" : d.armMax + "°/초"], ["최고점까지", d.armT.toFixed(2) + "초"], ["팔치기 최고점", d.peak + "°"], ["상체 수직 속도", d.neck === null ? "못 잼" : d.neck.toFixed(2)], ["목이 오른 높이", d.rise === null ? "못 잼" : d.rise.toFixed(2)]];
+    const f = [["팔 평균 속도", d.arm === null ? "못 잼" : d.arm + "°/초"], ["팔 최대 속도", d.armMax === null ? "튐 (뺌)" : d.armMax + "°/초"], ["최고점까지", d.armT === null ? "못 잼" : d.armT.toFixed(2) + "초"], ["팔치기 최고점", d.peak === null ? "못 잼" : d.peak + "°"], ["상체 수직 속도", d.neck === null ? "못 잼" : d.neck.toFixed(2)], ["목이 오른 높이", d.rise === null ? "못 잼" : d.rise.toFixed(2)]];
     $("facts").innerHTML = f.map(([k, v]) => `<div class="fact"><b>${esc(v)}</b><span>${k}</span></div>`).join("") + (d.warn ? `<div class="fact" style="grid-column:1/-1"><span>⚠️ ${esc(d.warn)}</span></div>` : "");
   }
   function load(seek) {
