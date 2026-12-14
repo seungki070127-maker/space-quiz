@@ -250,7 +250,7 @@ def choose_moving(img, n, kp, side):
         lag = float(d @ u); lat = float(np.linalg.norm(d - lag * u))
         if lag > 0.8 * T or lat > wide * T or lag < -1.5 * T: return None
         if lost_run:
-            if float((c - c0) @ u) < 0.3 * T: return None    # 다시 잡을 때는 마지막 자리보다 앞쪽에 있는 사람만
+            if float((c - c0) @ u) < -0.3 * T: return None   # 다시 잡을 때는 마지막 자리보다 뒤쪽(그림·뒤 구경꾼)은 아님
         elif speed > 0.1 * T and float((c - c0) @ u) / max(1, n - n0) < 0.3 * speed: return None   # 빠르게 가다 한 프레임에 갑자기 멈춤 → 아님
         if M is not None and motion_score(k, M) < 0.25: return None
         return float(np.hypot(lag, lat))
