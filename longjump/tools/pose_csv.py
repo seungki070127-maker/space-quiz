@@ -19,6 +19,9 @@ PREDICT = "--predict" in sys.argv
 #           (검은 옷·번짐으로 사람 찾기 모델이 공중에서 놓칠 때)
 FOLLOW = "--detect" not in sys.argv
 SIDE = "--no-side" not in sys.argv
+# 움직임 확인(기본, 2026-12-14 사용자 요청): 사람이 움직이는 동안에는 화면에서 실제로 움직이는 픽셀 위에 있고
+#   지금까지 가던 방향으로 예측한 자리에 가까운 뼈대만 고름 → 벽 그림·서 있는 구경꾼으로 넘어가지 않게. 끄려면 --no-motion
+MOTION = "--no-motion" not in sys.argv
 # --pick=x,y: 처음에 이 화면 위치(자른 뒤 좌표)에 가장 가까운 사람을 고름 (벽 그림·관중을 먼저 잡을 때)
 PICK = next((tuple(map(float, a.split("=", 1)[1].split(","))) for a in sys.argv if a.startswith("--pick=")), None)
 prev_kp = None
@@ -154,8 +157,113 @@ def pick_side(img, n):
         pick_info = {"frame": n, "how": "가장 가까운, 옆으로 서 있는 사람", "people": len(boxes), "height_px": round(best[0]),
                      "box": [round(b["x1"]), round(b["y1"]), round(b["x2"]), round(b["y2"])]}
     locked = True; track = b; last_seen = b; ref_area = area(b)
+    accept(n, kp)
     if box_from_kpts(kp) is not None: prev_kp = kp
     return kp
+
+cur_gray = prev_gray = None
+hip_hist = []          # (프레임, 엉덩이 가운데)
+motion_log = []        # 움직임 확인으로 뼈대를 바꾼 프레임
+lost_log = []          # 움직이는 사람을 못 찾아 비워 둔 프레임
+lost_run = 0           # 연속으로 놓친 프레임 수
+last_side = None
+def hip_c(kp):
+    if kp[11][2] >= KPT_MIN and kp[12][2] >= KPT_MIN: return np.array([(kp[11][0] + kp[12][0]) / 2, (kp[11][1] + kp[12][1]) / 2])
+    if kp[19][2] >= KPT_MIN: return np.array(kp[19][:2])
+    return None
+MOVING_J = (5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 18, 19)
+def motion_score(kp, M):
+    h, w = M.shape
+    v = [M[min(h - 1, max(0, int(p[1]))), min(w - 1, max(0, int(p[0])))] for j, p in enumerate(kp) if j in MOVING_J and p[2] >= KPT_MIN]
+    return float(np.mean(v)) if len(v) >= 5 else 0.0
+def motion_mask():
+    """카메라 흔들림·따라감을 빼고 실제로 움직인 픽셀 (앞 프레임을 화면 전체 이동만큼 옮겨 맞춘 뒤 차이)"""
+    (dx, dy), _ = cv2.phaseCorrelate(prev_gray.astype(np.float32), cur_gray.astype(np.float32))
+    h, w = cur_gray.shape
+    al = cv2.warpAffine(prev_gray, np.float32([[1, 0, dx], [0, 1, dy]]), (w, h), borderMode=cv2.BORDER_REPLICATE)
+    d = (cv2.absdiff(cur_gray, al) > 25).astype(np.uint8)
+    d = cv2.morphologyEx(d, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    return (cv2.dilate(d, np.ones((9, 9), np.uint8)) > 0).astype(np.float32)
+def pose_at(img, box):
+    h, w = img.shape[:2]
+    kp = run_pose(img, crop_box(box))
+    return [(x, y, s if 0 <= x <= w and 0 <= y <= h else 0.0) for x, y, s in kp]
+TORSO = None           # 서 있을 때 몸통(목–골반) 길이
+pstate = None          # 예측 상태 [자리, 속도] (제대로 잡은 프레임으로만 갱신)
+jump_u = None          # 마지막으로 움직이던 방향
+jumped = False         # 빠르게 움직인 적이 있음(뛰었음)
+def torso_len(kp):
+    if kp[18][2] >= KPT_MIN and kp[19][2] >= KPT_MIN: return float(np.hypot(kp[18][0] - kp[19][0], kp[18][1] - kp[19][1]))
+    return None
+def accept(n, kp):
+    """제대로 잡은 뼈대로 예측 상태 갱신"""
+    global pstate, TORSO
+    c = hip_c(kp)
+    if c is None: return
+    if TORSO is None: TORSO = torso_len(kp)
+    if pstate is None or pstate[2] is None: pstate = [c, np.zeros(2), n]; return
+    v = (c - pstate[0]) / max(1, n - pstate[2])
+    pstate = [c, 0.5 * pstate[1] + 0.5 * v, n]
+def upright(k, T):
+    """상체가 세로(15° 안)이고 한쪽 다리라도 곧게(무릎 160° 이상, 발목이 엉덩이보다 몸통 0.8배 넘게 아래) 서 있음"""
+    ok_ = lambda j: k[j][2] >= KPT_MIN
+    if not (ok_(18) and ok_(19)): return False
+    dx, dy = k[19][0] - k[18][0], k[19][1] - k[18][1]
+    if dy <= 0 or abs(dx) / dy > 0.27: return False         # 상체가 세로(15° 안)
+    legs = [(h, kn, a) for h, kn, a in ((11, 13, 15), (12, 14, 16)) if ok_(h) and ok_(kn) and ok_(a)]
+    return any(_ang(k[h], k[kn], k[a]) >= 160 and k[a][1] - k[h][1] > 0.8 * T for h, kn, a in legs)   # 한쪽 다리라도 곧게 서 있음
+def choose_moving(img, n, kp, side):
+    """한 방향으로 쭉 이동하는 사람(제멀을 뛰는 사람)만 고름.
+    움직이는 동안 후보(지금 뼈대, 예측 자리, 사람 찾기 상자) 중 ① 실제로 움직이는 픽셀 위에 있고
+    ② 가던 방향·속도로 예측한 자리보다 몸통 길이의 0.8배 넘게 뒤처지지 않고 ③ 옆·위아래로 1배 안인 것만 씀.
+    없으면 비워 두고(None) 예측 속도를 줄여 가며 다시 찾음"""
+    if not MOTION or TORSO is None or pstate is None: return kp
+    c0, v, n0 = pstate
+    T = TORSO
+    global jump_u, jumped
+    speed = float(np.linalg.norm(v))
+    if speed > 0.25 * T: jumped = True
+    if speed < 0.06 * T and not lost_run:
+        if not jumped: return kp                             # 뛰기 전: 서 있거나 웅크리는 중 → 그대로
+        # 뛴 뒤(착지): 마지막 자리에서 떨어진 곳에 똑바로 선 사람(뒤 구경꾼)은 아님 → 마지막 자리 근처 뼈대를 찾음
+        near = lambda k: (lambda c: c is not None and np.linalg.norm(c - c0) < 0.6 * T)(hip_c(k))
+        if near(kp) or not upright(kp, T): return kp
+        for k in [pose_at(img, {"x1": c0[0] - side, "x2": c0[0] + side, "y1": c0[1] - side, "y2": c0[1] + side})] + [pose_at(img, b) for b in detect_people(img) if np.linalg.norm(np.array([(b["x1"] + b["x2"]) / 2, (b["y1"] + b["y2"]) / 2]) - c0) < 2 * T]:
+            if near(k) and not upright(k, T): motion_log.append(n); return k
+        return None
+    if speed >= 0.06 * T: jump_u = v / speed
+    if jump_u is None: return kp
+    pred = c0 + v * (n - n0)
+    u = jump_u
+    M = motion_mask() if (prev_gray is not None and cur_gray is not None) else None
+    if M is not None and M.mean() < 0.002: M = None          # 판단 못 함(같은 프레임 반복 등)
+    wide = 1.6 if lost_run else 1.0                          # 놓친 뒤 다시 찾을 때는 위아래로 넓게 (착지하며 낮아짐)
+    def ok(k):
+        c = hip_c(k)
+        if c is None: return None
+        if upright(k, T): return None                        # 뛰는 중에 똑바로 선 사람(구경꾼) → 아님
+        d = pred - c
+        lag = float(d @ u); lat = float(np.linalg.norm(d - lag * u))
+        if lag > 0.8 * T or lat > wide * T or lag < -1.5 * T: return None
+        if M is not None and motion_score(k, M) < 0.25: return None
+        return float(np.hypot(lag, lat))
+    best, bd = None, None
+    s0 = ok(kp)
+    if s0 is not None: best, bd = kp, s0
+    if best is None or bd > 0.4 * T:
+        cands = [pose_at(img, {"x1": pred[0] - side, "x2": pred[0] + side, "y1": pred[1] - side, "y2": pred[1] + side})]
+        for b in detect_people(img):
+            bc = np.array([(b["x1"] + b["x2"]) / 2, (b["y1"] + b["y2"]) / 2])
+            if np.linalg.norm(bc - pred) < (4 if lost_run else 3) * T: cands.append(pose_at(img, b))
+        for k in cands:
+            sk = ok(k)
+            if sk is not None and (bd is None or sk < bd - 0.1 * T): best, bd = k, sk
+    if os.environ.get("MOTION_DEBUG"): print(f"[움직임] {n} 지금={s0} 고름={bd}", file=sys.stderr)
+    if best is None:
+        pstate[1] = v * 0.75                                 # 착지하며 느려지는 것처럼 예측 속도를 줄임
+        return None
+    if best is not kp: motion_log.append(n)
+    return best
 
 def detect(img, n=0):
     global track, stale, ref_area, last_seen, vel, prev_kp
@@ -163,15 +271,26 @@ def detect(img, n=0):
         kp = pick_side(img, n)
         return (kp, "고름") if kp else (None, "고르는 중")
     if FOLLOW and prev_kp is not None:
+        global lost_run, last_side
         h, w = img.shape[:2]
         b = box_from_kpts(prev_kp)
         if b is None: b = track
         cx, cy = (b["x1"] + b["x2"]) / 2 + vel[0], (b["y1"] + b["y2"]) / 2 + vel[1]
         hw, hh = (b["x2"] - b["x1"]) * 0.6, (b["y2"] - b["y1"]) * 0.6
         side = max(hw, hh)   # 자세가 바뀌어도(서기 → 공중에서 눕기) 다 들어오게 정사각형에 가깝게
+        if lost_run and pstate is not None and last_side:      # 놓친 동안은 가던 방향·속도로 예측한 자리에서 찾음
+            pc = pstate[0] + pstate[1] * (n - pstate[2])
+            cx, cy, side = pc[0], pc[1] - 0.15 * last_side, last_side
         box = {"x1": cx - side, "x2": cx + side, "y1": cy - side, "y2": cy + side}
         kp = run_pose(img, crop_box(box))
         kp = [(x, y, s if 0 <= x <= w and 0 <= y <= h else 0.0) for x, y, s in kp]
+        kp = choose_moving(img, n, kp, side)
+        if kp is None:
+            lost_run += 1; lost_log.append(n)
+            # 다시 찾을 때까지 비워 둠 (예전처럼 아무나 따라가지 않음)
+            return None, "놓침"
+        lost_run = 0; last_side = side
+        accept(n, kp)
         nb = box_from_kpts(kp)
         if nb is not None:
             nv = ((nb["x1"] + nb["x2"]) / 2 - (b["x1"] + b["x2"]) / 2, (nb["y1"] + nb["y2"]) / 2 - (b["y1"] + b["y2"]) / 2)
@@ -295,7 +414,11 @@ while True:
     buf = dec.stdout.read(W * H * 3)
     if len(buf) < W * H * 3: break
     img = np.frombuffer(buf, np.uint8).reshape(H, W, 3).copy()
+    cur_gray = cv2.GaussianBlur(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), (5, 5), 0)
+    dup = prev_gray is not None and float(cv2.absdiff(cur_gray, prev_gray).mean()) < 0.6   # 화면 녹화에서 같은 프레임이 반복됨
+    if dup: cur_gray = None
     kp, source = detect(img, n)
+    if not dup: prev_gray = cur_gray
     t = times[n] if n < len(times) else (times[-1] if times else 0) + 1 / eval(fps)
     if kp:
         for j, (x, y, s) in enumerate(kp):
@@ -314,6 +437,8 @@ if encs:
 dec.wait()
 with open(os.path.join(out, "keypoints.csv"), "w", newline="", encoding="utf-8-sig") as f:
     w = csv.writer(f); w.writerow(["frame", "time_s", "kpt", "name", "x_px", "y_px", "score"]); w.writerows(rows)
+if lost_log: print(f"움직이는 사람을 못 찾아 비워 둔 프레임 {len(lost_log)}개: {lost_log[:20]}", file=sys.stderr)
+if motion_log: print(f"움직임 확인으로 뼈대를 바꾼 프레임 {len(motion_log)}개: {motion_log[:20]}", file=sys.stderr)
 if pick_info: print(f"사람 고르기: {pick_info['frame']}번 프레임, {pick_info['how']} (화면 속 {pick_info['people']}명)", file=sys.stderr)
-json.dump({"frames": n, "missing": missing, "width": W, "height": H, "fps": fps, "crop": crops[-1] if crops else None, "pick": pick_info},
+json.dump({"frames": n, "missing": missing, "width": W, "height": H, "fps": fps, "crop": crops[-1] if crops else None, "pick": pick_info, "motion_switch": motion_log, "motion_lost": lost_log},
           open(os.path.join(out, "video.json"), "w"))
