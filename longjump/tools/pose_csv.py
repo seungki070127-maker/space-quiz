@@ -221,7 +221,7 @@ def choose_moving(img, n, kp, side):
     if not MOTION or TORSO is None or pstate is None: return kp
     c0, v, n0 = pstate
     T = TORSO
-    global jump_u, jumped
+    global jump_u, jumped, ghost
     speed = float(np.linalg.norm(v))
     if speed > 0.25 * T: jumped = True
     if speed < 0.06 * T and not lost_run:
@@ -267,7 +267,6 @@ def choose_moving(img, n, kp, side):
             if sk is not None and (bd is None or sk < bd - 0.1 * T): best, bd = k, sk
     if os.environ.get("MOTION_DEBUG"): print(f"[움직임] {n} 지금={s0} 고름={bd}", file=sys.stderr)
     if best is None:
-        global ghost
         ghost = (pred, n)                                    # 이번 프레임의 예측 자리
         pstate[1] = v * 0.75                                 # 착지하며 느려지는 것처럼 예측 속도를 줄임
         return None
