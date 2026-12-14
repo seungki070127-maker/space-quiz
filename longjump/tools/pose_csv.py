@@ -2,7 +2,7 @@
 사용: python3 -I pose_csv.py <입력 영상> <출력 폴더> [--video]
   --video : 뼈대만 그린 영상(pose_only.mp4)과 원본 위에 그린 영상(pose_overlay.mp4)도 만들어요.
   --crop=w:h:x:y : 자를 범위를 직접 정해요.
-  기본: 처음에 옆을 보고 서 있는 사람을 골라 그 사람만 따라가요 (--pick=x,y 로 직접, --detect 예전 방식).
+  기본: 처음에 옆을 보고 서 있는 사람 중 가장 가까운(화면에서 가장 큰) 사람을 골라 그 사람만 따라가요 (--pick=x,y 로 직접, --detect 예전 방식).
 화면 녹화의 검은 테두리와 움직이지 않는 글자·버튼(인스타그램 화면 등)은 자동으로 잘라내요. 모델은 ../rtm 의 base64 파일에서 풀어 캐시에 둬요.
 착지 시험 페이지(longjump/index.html)와 같은 전처리·후처리·사람 고르기를 써요."""
 import sys, csv, os, subprocess, json, base64, re
@@ -13,7 +13,7 @@ src, out = args[0], args[1]
 MAKE_VIDEO = "--video" in sys.argv
 # --predict: 움직이는 방향을 예측해서 가장 가까운 사람을 고름 (뛰는 사람이 흐려질 때 옆에 서 있는 사람으로 넘어가지 않게)
 PREDICT = "--predict" in sys.argv
-# 기본(2026-12-14 사용자 요청): 처음에 화면의 사람을 모두 잡아 보고 "옆을 보고 서 있는 사람"을 골라 그 사람만 따라감
+# 기본(2026-12-14 사용자 요청): 처음에 화면의 사람을 모두 잡아 보고 "옆을 보고 서 있는 사람" 중 가장 가까운 사람을 골라 그 사람만 따라감
 #   --follow 가 기본으로 켜짐. 예전 방식(매 프레임 사람 찾기, 가장 큰 사람)은 --detect, 옆모습 고르기만 끄려면 --no-side
 # --follow: 처음 한 번만 사람을 찾고, 그 뒤로는 앞 프레임 관절로 만든 영역(움직임 예측 포함)에서 관절을 찾음
 #           (검은 옷·번짐으로 사람 찾기 모델이 공중에서 놓칠 때)
@@ -111,10 +111,11 @@ def _ang(a, b, c):
     n = np.linalg.norm(v1) * np.linalg.norm(v2)
     return float(np.degrees(np.arccos(np.clip(np.dot(v1, v2) / n, -1, 1)))) if n > 0 else 0.0
 def side_stand_score(kp):
-    """옆을 보고 서 있는 사람일수록 큰 값 (아니면 None).
+    """옆을 보고 서 있는 사람이면 카메라와 가까운 정도(키 px), 아니면 None.
     서 있음: 몸통(목→골반)이 세로에서 30° 안, 보이는 쪽 무릎 150° 이상, 발목이 엉덩이 아래
     옆모습: 양 어깨·양 엉덩이의 가로 간격이 몸통 길이에 비해 좁음 (정면이면 넓음)
-    크기: 몸통 길이(px)를 곱해 가까운(큰) 사람을 먼저 — 거울에 비친 모습·멀리 선 사람보다 앞"""
+    가까움: 화면에서 키(머리 꼭대기 → 발목)가 가장 큰 사람 = 카메라와 가장 가까운 사람 (2026-12-14 사용자 요청)
+            → 옆으로 선 사람들 중 가장 가까운 사람만 고름 (거울에 비친 모습·멀리 선 관중 제외)"""
     ok = lambda j: kp[j][2] >= KPT_MIN
     if not all(ok(j) for j in (5, 6, 11, 12, 18, 19)): return None
     torso = float(np.hypot(kp[18][0] - kp[19][0], kp[18][1] - kp[19][1]))
@@ -124,7 +125,8 @@ def side_stand_score(kp):
     if not any(kp[a][1] > kp[h][1] + torso * 0.5 for h, k, a in legs): return None
     sep = (abs(kp[5][0] - kp[6][0]) + abs(kp[11][0] - kp[12][0])) / 2 / torso
     if sep > 0.45: return None
-    return (1 - sep / 0.45 * 0.7) * torso
+    top = min(kp[j][1] for j in (0, 17, 18) if ok(j))
+    return max(kp[a][1] for h, k, a in legs) - top
 locked = not SIDE
 pick_info = None
 PICK_WAIT = 90   # 이 프레임 수 안에 옆으로 선 사람이 없으면 예전 방식(가장 큰 사람)으로
@@ -149,7 +151,7 @@ def pick_side(img, n):
         pick_info = {"frame": n, "how": "옆으로 선 사람을 못 찾아 가장 큰 사람", "people": len(boxes)}
     else:
         _, b, kp = best
-        pick_info = {"frame": n, "how": "옆으로 서 있는 사람", "people": len(boxes),
+        pick_info = {"frame": n, "how": "가장 가까운, 옆으로 서 있는 사람", "people": len(boxes), "height_px": round(best[0]),
                      "box": [round(b["x1"]), round(b["y1"]), round(b["x2"]), round(b["y2"])]}
     locked = True; track = b; last_seen = b; ref_area = area(b)
     if box_from_kpts(kp) is not None: prev_kp = kp
