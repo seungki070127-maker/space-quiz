@@ -1,5 +1,5 @@
 <title>팔치기와 상체 속도</title>
-<meta name="claude:search" content="제자리멀리뛰기 영상(첫번째 8개, 두번째 DB 22개)의 팔치기 속도와 상체 수직 속도를 막대와 점 그래프로 비교하는 페이지. 영상 번호를 누르면 그 영상이 바로 재생되고, 점프 구간으로 이동하거나 느리게 보거나 뼈대 영상으로 바꿔 볼 수 있어요. 동작 분석 비교 차트, 영상 플레이어.">
+<meta name="claude:search" content="제자리멀리뛰기 영상(첫번째 8개, 두번째 DB 22개, 세번째 남학생 순위 9개)의 팔치기 속도와 상체 수직 속도를 막대와 점 그래프로 비교하는 페이지. 영상 번호를 누르면 그 영상이 바로 재생되고, 점프 구간으로 이동하거나 느리게 보거나 뼈대 영상으로 바꿔 볼 수 있어요. 동작 분석 비교 차트, 영상 플레이어.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -19,7 +19,7 @@ body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-s
 h1{font:700 clamp(30px,4vw,44px)/1.05 Outfit,system-ui,sans-serif;letter-spacing:-.02em;margin:0}
 .lead{color:var(--muted);margin:6px 0 0;max-width:70ch}
 .top{border-bottom:3px solid var(--red);padding-bottom:14px}
-.tabs{display:flex;gap:4px;margin:18px 0 0;border-bottom:1px solid var(--line)}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;margin:18px 0 0;border-bottom:1px solid var(--line)}
 .tab{font:600 16px Outfit,sans-serif;padding:10px 16px;border:0;border-bottom:3px solid transparent;background:none;color:var(--muted);cursor:pointer;min-height:44px}
 .tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--red)}
 .tab small{font:500 13px Inter,sans-serif;margin-left:6px;color:var(--muted)}
@@ -72,6 +72,7 @@ svg .hit{cursor:pointer}
   <div class="tabs" role="tablist" aria-label="영상 묶음">
     <button class="tab" type="button" role="tab" data-group="six" aria-selected="true">첫번째 영상들<small>8개</small></button>
     <button class="tab" type="button" role="tab" data-group="db" aria-selected="false">두번째 영상들<small>DB 22개</small></button>
+    <button class="tab" type="button" role="tab" data-group="third" aria-selected="false">세번째 영상들<small>순위 9개</small></button>
   </div>
   <div class="gbox"><b id="gname"></b><p id="glead"></p></div>
   <div class="chips" id="chips" role="group" aria-label="영상 고르기"></div>
@@ -114,9 +115,21 @@ svg .hit{cursor:pointer}
     { id: "v28", name: "영상28", cm: 310, arm: 886, armMax: 1297, armT: 0.17, peak: 154, neck: 2.36, rise: 0.65, leave: 4.248, file: "videos/v28.mp4", pose: "videos/v28_pose.mp4" },
     { id: "v29", name: "영상29", cm: null, arm: 591, armMax: null, armT: 0.29, peak: 171, neck: 1.93, rise: 0.56, leave: 1.173, file: "videos/v29.mp4", pose: "videos/v29_pose.mp4", unsure: true, warn: "팔이 엉덩이를 지나는 순간 앞뒤 0.27초 빈 구간 (팔이 빨라 번짐)" },
   ];
+  const THIRD = [
+    { id: "v30", name: "영상30", tag: "남40위", cm: 300, arm: 569, armMax: null, armT: 0.26, peak: 149, neck: 2.03, rise: 0.53, leave: 1.95, file: "videos/v30.mp4", pose: "videos/v30_pose.mp4" },
+    { id: "v31", name: "영상31", tag: "남39위", cm: 301, arm: 480, armMax: null, armT: 0.36, peak: 174, neck: 1.43, rise: 0.44, leave: 2.12, file: "videos/v31.mp4", pose: "videos/v31_pose.mp4" },
+    { id: "v32", name: "영상32", tag: "남38위", cm: 301, arm: 751, armMax: null, armT: 0.22, peak: 162, neck: 2.04, rise: 0.62, leave: 1.22, file: "videos/v32.mp4", pose: "videos/v32_pose.mp4", unsure: true, warn: "공중부터 카메라가 따라 움직임" },
+    { id: "v34", name: "영상34", tag: "남36위", cm: 302, arm: 623, armMax: 1419, armT: 0.25, peak: 154, neck: 2.66, rise: 0.81, leave: 2.53, file: "videos/v34.mp4", pose: "videos/v34_pose.mp4", unsure: true, warn: "팔이 엉덩이를 지나는 순간 앞뒤 0.20초 빈 구간, 처음에 몸이 화면 끝에 걸침" },
+    { id: "v35", name: "영상35", tag: "남35위", cm: 302, arm: 806, armMax: null, armT: 0.22, peak: 179, neck: 1.62, rise: 0.55, leave: 1.68, file: "videos/v35.mp4", pose: "videos/v35_pose.mp4" },
+    { id: "v36", name: "영상36", tag: "남34위", cm: 302, arm: 920, armMax: null, armT: 0.17, peak: 152, neck: 2.71, rise: 0.68, leave: 2.27, file: "videos/v36.mp4", pose: "videos/v36_pose.mp4", unsure: true, warn: "벽의 뛰는 사람 그림 때문에 움직임 예측 방식으로 따라감, 착지 뒤 카메라 움직임" },
+    { id: "v37", name: "영상37", tag: "남33위", cm: 303, arm: 508, armMax: 1076, armT: 0.32, peak: 160, neck: 1.82, rise: 0.68, leave: 1.42, file: "videos/v37.mp4", pose: "videos/v37_pose.mp4" },
+    { id: "v38", name: "영상38", tag: "남32위", cm: 303, arm: 672, armMax: 1781, armT: 0.23, peak: 151, neck: 2.15, rise: 0.67, leave: 2.27, file: "videos/v38.mp4", pose: "videos/v38_pose.mp4" },
+    { id: "v39", name: "영상39", tag: "남31위", cm: 303, arm: 1092, armMax: null, armT: 0.15, peak: 158, neck: 2.04, rise: 0.41, leave: 1.42, file: "videos/v39.mp4", pose: "videos/v39_pose.mp4", unsure: true, warn: "공중부터 카메라가 따라 움직임, 이륙 순간을 직접 지정(45번 프레임), 벽 그림 때문에 예측 방식으로 따라감" },
+  ];
   const GROUPS = {
     six: { title: "첫번째 영상들 · 8개", warn: "영상23은 옆 사람과 겹침, 영상27은 순간 ±0.1초, 영상29는 팔이 엉덩이를 지나는 순간 앞뒤가 비어 있음", list: SIX, lead: "같은 체육관 강사 영상 6개(영상21·23~27)와 따로 받은 영상28·29예요. cm는 영상 화면에 적힌 기록이에요.", xs: [560, 940], ys: [1.4, 2.5], armMax: 950, neckMax: 2.5 },
     db: { title: "두번째 영상들 · 제멀 영상 DB 22개", warn: "카메라가 따라 움직이거나, 팔이 엉덩이를 지나는 순간 앞뒤가 비어 있는 영상", list: DB, lead: "제멀 영상 DB에 있는 영상 22개예요 (영상7은 차렷 자세가 없고, 영상9는 어두워서 잴 수 없어요). ⚠️는 카메라가 움직이거나 팔이 엉덩이를 지나는 순간 앞뒤가 비어 있어 덜 정확한 영상이에요.", xs: [300, 1250], ys: [1.4, 3.1], armMax: 1250, neckMax: 3.1 },
+    third: { title: "세번째 영상들 · 남학생 순위 9개", warn: "카메라가 따라 움직이거나 벽 그림 때문에 따라가기가 어려웠던 영상", list: THIRD, lead: "남학생 순위 모음 영상(58초)에서 나눈 제멀이에요 (40위~31위, 37위는 사람이 작고 처음에 정면이라 뺐어요). cm는 화면에 적힌 최고기록이에요.", xs: [400, 1150], ys: [1.3, 2.9], armMax: 1150, neckMax: 2.9 },
   };
   let group = "six", D = SIX;
   const $ = (id) => document.getElementById(id);
@@ -130,7 +143,7 @@ svg .hit{cursor:pointer}
     }).join("");
   }
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  const short = (n) => group === "db" ? n.replace("영상", "").replace("엉덩이", "엉") : n;
+  const short = (n) => group === "six" ? n : n.replace("영상", "").replace("엉덩이", "엉");
   function scatter() {
     const fig = $("fig"), W = fig.clientWidth, H = fig.clientHeight, m = { l: 48, r: 16, t: 14, b: 42 };
     const { xs, ys } = GROUPS[group];
@@ -143,7 +156,7 @@ svg .hit{cursor:pointer}
     for (const d of D) {
       if (d.neck === null) continue;
       const x = X(d.arm), y = Y(d.neck), sel = d.id === cur, right = x > W - 150;
-      g += `<g class="hit" data-id="${d.id}" role="button" tabindex="0" aria-label="${d.name} 영상 보기"><circle cx="${x}" cy="${y}" r="22" fill="transparent"/><circle cx="${x}" cy="${y}" r="${sel ? 9 : 7}" fill="${sel ? "var(--red)" : "var(--blue)"}" stroke="var(--bg)" stroke-width="2"/><text class="lab" x="${right ? x - 13 : x + 13}" y="${y + 5}" text-anchor="${right ? "end" : "start"}">${esc(short(d.name))}${d.cm ? " · " + d.cm + "cm" : ""}${d.unsure ? " ⚠️" : ""}</text></g>`;
+      g += `<g class="hit" data-id="${d.id}" role="button" tabindex="0" aria-label="${d.name} 영상 보기"><circle cx="${x}" cy="${y}" r="22" fill="transparent"/><circle cx="${x}" cy="${y}" r="${sel ? 9 : 7}" fill="${sel ? "var(--red)" : "var(--blue)"}" stroke="var(--bg)" stroke-width="2"/><text class="lab" x="${right ? x - 13 : x + 13}" y="${y + 5}" text-anchor="${right ? "end" : "start"}">${esc(short(d.name))}${d.cm && group !== "third" ? " · " + d.cm + "cm" : ""}${d.unsure ? " ⚠️" : ""}</text></g>`;
     }
     fig.innerHTML = `<svg role="img" aria-label="팔 속도와 상체 속도 점 그래프">${g}</svg>`;
   }
@@ -153,7 +166,7 @@ svg .hit{cursor:pointer}
   }
   function load(seek) {
     const d = D.find((x) => x.id === cur);
-    $("ptitle").textContent = d.name + (d.cm ? ` · 기록 ${d.cm}cm` : "") + (d.unsure ? " ⚠️" : "");
+    $("ptitle").textContent = d.name + (d.tag ? " · " + d.tag : "") + (d.cm ? ` · 기록 ${d.cm}cm` : "") + (d.unsure ? " ⚠️" : "");
     vid.src = showPose ? d.pose : d.file;
     vid.playbackRate = rate;
     const target = Math.max(0, d.leave - 1.0);
@@ -163,7 +176,7 @@ svg .hit{cursor:pointer}
   }
   function select(id, seek = true) {
     cur = id;
-    $("chips").innerHTML = D.map((d) => `<button class="chip" type="button" data-id="${d.id}" aria-pressed="${d.id === cur}">${esc(d.name)}${d.cm ? `<small>${d.cm}cm</small>` : ""}</button>`).join("");
+    $("chips").innerHTML = D.map((d) => `<button class="chip" type="button" data-id="${d.id}" aria-pressed="${d.id === cur}">${esc(d.name)}${d.cm || d.tag ? `<small>${esc([d.tag, d.cm ? d.cm + "cm" : ""].filter(Boolean).join(" · "))}</small>` : ""}</button>`).join("");
     bars($("barArm"), "arm", GROUPS[group].armMax, (v) => v + "°/초");
     bars($("barNeck"), "neck", GROUPS[group].neckMax, (v) => v.toFixed(2));
     scatter(); load(seek);
