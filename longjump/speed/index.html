@@ -152,12 +152,12 @@ svg .hit{cursor:pointer}
     { id: "v64", name: "영상05", tag: "남5위", rank: 5, cm: 321, arm: 562, armMax: 1772, armT: 0.31, peak: 175, neck: 1.56, rise: 0.42, leave: 1.79, file: "videos/v64.mp4", pose: "videos/v64_pose.mp4" },
     { id: "v65", name: "영상04", tag: "남4위", rank: 4, cm: 321, arm: 725, armMax: null, armT: 0.24, peak: 171, neck: 2.18, rise: 0.55, leave: 1.92, file: "videos/v65.mp4", pose: "videos/v65_pose.mp4" },
     { id: "v66", name: "영상03", tag: "남3위", rank: 3, cm: 322, arm: 806, armMax: 1096, armT: 0.19, peak: 152, neck: 2.3, rise: 0.64, leave: 1.73, file: "videos/v66.mp4", pose: "videos/v66_pose.mp4" },
-    { id: "v67", name: "영상02", tag: "남2위", rank: 2, cm: 335, arm: 578, armMax: 968, armT: 0.25, peak: 146, neck: 1.92, rise: 0.58, leave: 1.76, file: "videos/v67.mp4", pose: "videos/v67_pose.mp4" },
+    { id: "v68", name: "영상01", tag: "남1위", rank: 1, cm: 341, arm: 650, armMax: null, armT: 0.26, peak: 170, neck: 1.56, rise: 0.54, leave: 2.17, file: "videos/v68.mp4", pose: "videos/v68_pose.mp4", unsure: true, warn: "뒤에 줄지어 선 사람들 때문에 이륙 직후 뼈대가 뒷사람으로 넘어감(이륙까지만 씀), 이륙 즈음부터 카메라가 따라감, 처음에 몸이 화면 오른쪽 끝에 걸침" },
   ].sort((p, q) => p.rank - q.rank);
   const GROUPS = {
     six: { title: "첫번째 영상들 · 8개", warn: "영상23은 옆 사람과 겹침, 영상27은 순간 ±0.1초, 영상29는 팔이 엉덩이를 지나는 순간 앞뒤가 비어 있음", list: SIX, lead: "같은 체육관 강사 영상 6개(영상21·23~27)와 따로 받은 영상28·29예요. cm는 영상 화면에 적힌 기록이에요.", xs: [560, 940], ys: [1.4, 2.5], armMax: 950, neckMax: 2.5 },
     db: { title: "두번째 영상들 · 제멀 영상 DB 22개", warn: "카메라가 따라 움직이거나, 팔이 엉덩이를 지나는 순간 앞뒤가 비어 있는 영상", list: DB, lead: "제멀 영상 DB에 있는 영상 22개예요 (영상7은 차렷 자세가 없고, 영상9는 어두워서 잴 수 없어요). ⚠️는 카메라가 움직이거나 팔이 엉덩이를 지나는 순간 앞뒤가 비어 있어 덜 정확한 영상이에요.", xs: [300, 1250], ys: [1.4, 3.1], armMax: 1250, neckMax: 3.1 },
-    third: { title: "세번째 영상들 · 남학생 순위 37개", warn: "카메라가 따라 움직이거나, 벽 그림 때문에 이륙을 직접 정했거나, 관절 점이 비어 있는 영상", list: THIRD, lead: "남학생 순위 모음 영상 4개에서 나눈 제멀이에요. 순위 순서(2위 → 40위)로 놓았어요. 뺀 영상: 37위(사람이 작고 처음에 정면), 9위(비스듬히 뜀), 1위(사람들에 가려짐). cm는 화면에 적힌 최고기록이에요.", xs: [350, 1150], ys: [1.2, 3.3], armMax: 1150, neckMax: 3.3 },
+    third: { title: "세번째 영상들 · 남학생 순위 37개", warn: "카메라가 따라 움직이거나, 벽 그림 때문에 이륙을 직접 정했거나, 관절 점이 비어 있는 영상", list: THIRD, lead: "남학생 순위 모음 영상 4개에서 나눈 제멀이에요. 순위 순서(1위 → 40위)로 놓았어요. 뺀 영상: 2위, 9위(비스듬히 뜀), 37위(사람이 작고 처음에 정면). cm는 화면에 적힌 최고기록이에요.", xs: [350, 1150], ys: [1.2, 3.3], armMax: 1150, neckMax: 3.3 },
   };
   let group = "six", D = SIX;
   const $ = (id) => document.getElementById(id);
