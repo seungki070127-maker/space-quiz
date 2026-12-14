@@ -192,6 +192,7 @@ TORSO = None           # 서 있을 때 몸통(목–골반) 길이
 pstate = None          # 예측 상태 [자리, 속도] (제대로 잡은 프레임으로만 갱신)
 jump_u = None          # 마지막으로 움직이던 방향
 jumped = False         # 빠르게 움직인 적이 있음(뛰었음)
+ghost = None           # 놓친 동안의 예측 자리 (자리, 프레임)
 def torso_len(kp):
     if kp[18][2] >= KPT_MIN and kp[19][2] >= KPT_MIN: return float(np.hypot(kp[18][0] - kp[19][0], kp[18][1] - kp[19][1]))
     return None
@@ -233,7 +234,10 @@ def choose_moving(img, n, kp, side):
         return None
     if speed >= 0.06 * T: jump_u = v / speed
     if jump_u is None: return kp
-    pred = c0 + v * (n - n0)
+    if lost_run and ghost is not None:                       # 놓친 동안: 줄어든 속도로 한 프레임씩 옮긴 예측 자리
+        pred = ghost[0] + v * (n - ghost[1])
+    else:
+        pred = c0 + v * (n - n0)
     u = jump_u
     M = motion_mask() if (prev_gray is not None and cur_gray is not None) else None
     if M is not None and M.mean() < 0.002: M = None          # 판단 못 함(같은 프레임 반복 등)
@@ -245,7 +249,9 @@ def choose_moving(img, n, kp, side):
         d = pred - c
         lag = float(d @ u); lat = float(np.linalg.norm(d - lag * u))
         if lag > 0.8 * T or lat > wide * T or lag < -1.5 * T: return None
-        if speed > 0.1 * T and float((c - c0) @ u) / max(1, n - n0) < 0.3 * speed: return None   # 빠르게 가다 한 프레임에 갑자기 멈춤 → 아님
+        if lost_run:
+            if float((c - c0) @ u) < 0.3 * T: return None    # 다시 잡을 때는 마지막 자리보다 앞쪽에 있는 사람만
+        elif speed > 0.1 * T and float((c - c0) @ u) / max(1, n - n0) < 0.3 * speed: return None   # 빠르게 가다 한 프레임에 갑자기 멈춤 → 아님
         if M is not None and motion_score(k, M) < 0.25: return None
         return float(np.hypot(lag, lat))
     best, bd = None, None
@@ -261,6 +267,8 @@ def choose_moving(img, n, kp, side):
             if sk is not None and (bd is None or sk < bd - 0.1 * T): best, bd = k, sk
     if os.environ.get("MOTION_DEBUG"): print(f"[움직임] {n} 지금={s0} 고름={bd}", file=sys.stderr)
     if best is None:
+        global ghost
+        ghost = (pred, n)                                    # 이번 프레임의 예측 자리
         pstate[1] = v * 0.75                                 # 착지하며 느려지는 것처럼 예측 속도를 줄임
         return None
     if best is not kp: motion_log.append(n)
