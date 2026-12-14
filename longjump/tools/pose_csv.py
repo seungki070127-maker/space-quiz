@@ -2,6 +2,7 @@
 사용: python3 -I pose_csv.py <입력 영상> <출력 폴더> [--video]
   --video : 뼈대만 그린 영상(pose_only.mp4)과 원본 위에 그린 영상(pose_overlay.mp4)도 만들어요.
   --crop=w:h:x:y : 자를 범위를 직접 정해요.
+  결과 CSV에는 관절 26개(0~25)와 무게중심(26번, 뎀스터 몸 부위 비율)이 들어가요. 뼈대 영상에는 빨간 큰 점으로 그려요.
   기본: 처음에 옆을 보고 서 있는 사람 중 가장 가까운(화면에서 가장 큰) 사람을 골라 그 사람만 따라가요 (--pick=x,y 로 직접, --detect 예전 방식).
 화면 녹화의 검은 테두리와 움직이지 않는 글자·버튼(인스타그램 화면 등)은 자동으로 잘라내요. 모델은 ../rtm 의 base64 파일에서 풀어 캐시에 둬요.
 착지 시험 페이지(longjump/index.html)와 같은 전처리·후처리·사람 고르기를 써요."""
@@ -373,6 +374,21 @@ def detect(img, n=0):
     if FOLLOW and box_from_kpts(kp) is not None: prev_kp = kp
     return kp, "감지"
 
+# 무게중심(26번 점, 2026-12-14): 몸 부위 12곳의 가운데 점을 부위 무게(뎀스터 비율)로 평균한 점.
+#   takeoff_angle.mjs·start_com.mjs의 계산과 같음. 한쪽 부위가 안 보이면 반대쪽 같은 부위로, 무게 합이 0.8 미만이면 없음.
+#   점수 = 계산에 쓴 부위 무게 합(0.8~1.0). 따라가기 계산에는 쓰지 않고 결과(CSV·뼈대 영상)에만 넣음.
+COM_SEGS = [(17, 18, 0.5, 0.081), (18, 19, 0.5, 0.497), (5, 7, 0.436, 0.028), (6, 8, 0.436, 0.028), (7, 9, 0.682, 0.022), (8, 10, 0.682, 0.022),
+            (11, 13, 0.433, 0.10), (12, 14, 0.433, 0.10), (13, 15, 0.433, 0.0465), (14, 16, 0.433, 0.0465), (24, 20, 0.5, 0.0145), (25, 21, 0.5, 0.0145)]
+COM_MIRROR = {5: 6, 6: 5, 7: 8, 8: 7, 9: 10, 10: 9, 11: 12, 12: 11, 13: 14, 14: 13, 15: 16, 16: 15, 24: 25, 25: 24, 20: 21, 21: 20}
+def com_point(kp):
+    sx = sy = sw = 0.0
+    for a, b, u, wt in COM_SEGS:
+        if not (kp[a][2] >= KPT_MIN and kp[b][2] >= KPT_MIN):
+            if a in COM_MIRROR and kp[COM_MIRROR[a]][2] >= KPT_MIN and kp[COM_MIRROR[b]][2] >= KPT_MIN: a, b = COM_MIRROR[a], COM_MIRROR[b]
+            else: continue
+        sx += (kp[a][0] + (kp[b][0] - kp[a][0]) * u) * wt; sy += (kp[a][1] + (kp[b][1] - kp[a][1]) * u) * wt; sw += wt
+    return (sx / sw, sy / sw, round(min(sw, 1.0), 4)) if sw >= 0.8 else None
+
 def draw(canvas, kp, w):
     t = max(2, round(w / 320)); rad = t + 2
     for a, b, side in LINKS:
@@ -383,6 +399,10 @@ def draw(canvas, kp, w):
         side = "C" if j in (0, 17, 18, 19) else ("L" if NAMES[j].startswith("왼") else "R")
         cv2.circle(canvas, (round(x), round(y)), rad, COL[side], -1, cv2.LINE_AA)
         cv2.circle(canvas, (round(x), round(y)), rad, (20, 20, 20), 1, cv2.LINE_AA)
+    c = com_point(kp)
+    if c:                                                    # 무게중심: 빨간 큰 점 + 흰 테두리
+        cv2.circle(canvas, (round(c[0]), round(c[1])), rad * 2 + 2, (44, 69, 200), -1, cv2.LINE_AA)
+        cv2.circle(canvas, (round(c[0]), round(c[1])), rad * 2 + 2, (255, 255, 255), max(2, t // 2 + 1), cv2.LINE_AA)
 
 # 검은 테두리 자동 자르기: 10프레임마다 보면서 테두리 밖 전체를 합친 범위
 def auto_crop():
@@ -454,6 +474,8 @@ while True:
     if kp:
         for j, (x, y, s) in enumerate(kp):
             rows.append([n, f"{t:.6f}", j, NAMES[j], f"{x:.2f}", f"{y:.2f}", f"{s:.4f}"])
+        c = com_point(kp)
+        if c: rows.append([n, f"{t:.6f}", 26, "무게중심", f"{c[0]:.2f}", f"{c[1]:.2f}", f"{c[2]:.4f}"])
     else:
         missing += 1
     if encs:
