@@ -262,9 +262,15 @@ def choose_moving(img, n, kp, side):
         for b in detect_people(img):
             bc = np.array([(b["x1"] + b["x2"]) / 2, (b["y1"] + b["y2"]) / 2])
             if np.linalg.norm(bc - pred) < (4 if lost_run else 3) * T: cands.append(pose_at(img, b))
-        for k in cands:
-            sk = ok(k)
-            if sk is not None and (bd is None or sk < bd - 0.1 * T): best, bd = k, sk
+        if lost_run:                                         # 다시 잡을 때: 조건에 맞는 후보 중 가장 앞쪽(뛰는 방향)에 있는 사람
+            ahead = lambda k: float((hip_c(k) - c0) @ u)
+            pool = [k for k in [kp] + cands if ok(k) is not None]
+            if pool:
+                best = max(pool, key=ahead); bd = ok(best)
+        else:
+            for k in cands:
+                sk = ok(k)
+                if sk is not None and (bd is None or sk < bd - 0.1 * T): best, bd = k, sk
     if os.environ.get("MOTION_DEBUG"): print(f"[움직임] {n} 지금={s0} 고름={bd}", file=sys.stderr)
     if best is None:
         ghost = (pred, n)                                    # 이번 프레임의 예측 자리
