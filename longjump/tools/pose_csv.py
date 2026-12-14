@@ -233,9 +233,12 @@ def choose_moving(img, n, kp, side):
         # 뛴 뒤(착지): 마지막 자리에서 떨어진 곳에 똑바로 선 사람(뒤 구경꾼)은 아님 → 마지막 자리 근처 뼈대를 찾음
         near = lambda k: (lambda c: c is not None and np.linalg.norm(c - c0) < 0.6 * T)(hip_c(k))
         back = lambda k: (lambda c: c is None or (far is not None and float(c @ jump_x) < far - 0.8 * T))(hip_c(k))
-        if not back(kp) and (near(kp) or not upright(kp, T)): return kp
-        for k in [pose_at(img, {"x1": c0[0] - side, "x2": c0[0] + side, "y1": c0[1] - side, "y2": c0[1] + side})] + [pose_at(img, b) for b in detect_people(img) if np.linalg.norm(np.array([(b["x1"] + b["x2"]) / 2, (b["y1"] + b["y2"]) / 2]) - c0) < 2 * T]:
-            if near(k) and not upright(k, T) and not back(k): motion_log.append(n); return k
+        Ml = motion_mask() if (prev_gray is not None and cur_gray is not None) else None
+        if Ml is not None and Ml.mean() < 0.002: Ml = None
+        still = lambda k: Ml is not None and motion_score(k, Ml) < 0.15   # 전혀 안 움직임(벽 그림 등)
+        if not back(kp) and not still(kp) and (near(kp) or not upright(kp, T)): return kp
+        for k in [pose_at(img, {"x1": c0[0] - side, "x2": c0[0] + side, "y1": c0[1] - side, "y2": c0[1] + side})] + [pose_at(img, b) for b in detect_people(img) if np.linalg.norm(np.array([(b["x1"] + b["x2"]) / 2, (b["y1"] + b["y2"]) / 2]) - c0) < 3 * T]:
+            if not upright(k, T) and not back(k) and not still(k): motion_log.append(n); return k
         return None
     if speed >= 0.06 * T: jump_u = v / speed
     if jump_u is None: return kp
