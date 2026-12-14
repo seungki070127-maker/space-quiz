@@ -193,7 +193,8 @@ pstate = None          # 예측 상태 [자리, 속도] (제대로 잡은 프레
 jump_u = None          # 마지막으로 움직이던 방향
 jumped = False         # 빠르게 움직인 적이 있음(뛰었음)
 ghost = None           # 놓친 동안의 예측 자리 (자리, 프레임)
-far = None             # 뛴 뒤 지금까지 간 가장 먼 자리 (뛰는 방향 성분)
+far = None             # 뛴 뒤 지금까지 간 가장 먼 자리 (뛰는 수평 방향 성분)
+jump_x = None          # 뛰기 시작할 때의 수평 방향 (왼쪽 또는 오른쪽)
 def torso_len(kp):
     if kp[18][2] >= KPT_MIN and kp[19][2] >= KPT_MIN: return float(np.hypot(kp[18][0] - kp[19][0], kp[18][1] - kp[19][1]))
     return None
@@ -224,12 +225,14 @@ def choose_moving(img, n, kp, side):
     T = TORSO
     global jump_u, jumped, ghost, far
     speed = float(np.linalg.norm(v))
-    if abs(v[0]) > 0.15 * T: jumped = True                   # 앞으로 빠르게 나가기 시작 = 뜀
+    global jump_x
+    if abs(v[0]) > 0.15 * T and not jumped:                  # 앞으로 빠르게 나가기 시작 = 뜀 (가장 먼 자리는 여기서부터, 방향은 이때의 수평 방향)
+        jumped = True; far = None; jump_x = np.array([np.sign(v[0]), 0.0])
     if speed < 0.06 * T and not lost_run:
         if not jumped: return kp                             # 뛰기 전 거의 안 움직임(서 있기): 그대로
         # 뛴 뒤(착지): 마지막 자리에서 떨어진 곳에 똑바로 선 사람(뒤 구경꾼)은 아님 → 마지막 자리 근처 뼈대를 찾음
         near = lambda k: (lambda c: c is not None and np.linalg.norm(c - c0) < 0.6 * T)(hip_c(k))
-        back = lambda k: (lambda c: c is None or (far is not None and jump_u is not None and float(c @ jump_u) < far - 0.8 * T))(hip_c(k))
+        back = lambda k: (lambda c: c is None or (far is not None and float(c @ jump_x) < far - 0.8 * T))(hip_c(k))
         if not back(kp) and (near(kp) or not upright(kp, T)): return kp
         for k in [pose_at(img, {"x1": c0[0] - side, "x2": c0[0] + side, "y1": c0[1] - side, "y2": c0[1] + side})] + [pose_at(img, b) for b in detect_people(img) if np.linalg.norm(np.array([(b["x1"] + b["x2"]) / 2, (b["y1"] + b["y2"]) / 2]) - c0) < 2 * T]:
             if near(k) and not upright(k, T) and not back(k): motion_log.append(n); return k
@@ -241,7 +244,7 @@ def choose_moving(img, n, kp, side):
     else:
         pred = c0 + v * (n - n0)
     u = jump_u
-    behind_far = lambda c: far is not None and float(c @ u) < far - 0.8 * T   # 지금까지 간 가장 먼 자리보다 뒤 → 아님
+    behind_far = lambda c: far is not None and float(c @ jump_x) < far - 0.8 * T   # 지금까지 간 가장 먼 자리보다 뒤 → 아님
     M = motion_mask() if (prev_gray is not None and cur_gray is not None) else None
     if M is not None and M.mean() < 0.002: M = None          # 판단 못 함(같은 프레임 반복 등)
     wide = 2.5 if lost_run else 1.0                          # 놓친 뒤 다시 찾을 때는 위아래로 넓게 (착지하며 낮아짐)
@@ -271,7 +274,7 @@ def choose_moving(img, n, kp, side):
             bc = np.array([(b["x1"] + b["x2"]) / 2, (b["y1"] + b["y2"]) / 2])
             if np.linalg.norm(bc - pred) < (4 if lost_run else 3) * T: cands.append(pose_at(img, b))
         if lost_run:                                         # 다시 잡을 때: 조건에 맞는 후보 중 가장 앞쪽(뛰는 방향)에 있는 사람
-            ahead = lambda k: float((hip_c(k) - c0) @ u)
+            ahead = lambda k: float((hip_c(k) - c0) @ (jump_x if jumped else u))
             pool = [k for k in [kp] + cands if ok(k) is not None]
             if pool:
                 best = max(pool, key=ahead); bd = ok(best)
@@ -287,7 +290,7 @@ def choose_moving(img, n, kp, side):
         return None
     if best is not kp: motion_log.append(n)
     cb = hip_c(best)
-    if cb is not None: far = max(far, float(cb @ u)) if far is not None else float(cb @ u)
+    if jumped and cb is not None: far = max(far, float(cb @ jump_x)) if far is not None else float(cb @ jump_x)
     return best
 
 def detect(img, n=0):
