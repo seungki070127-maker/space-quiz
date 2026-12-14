@@ -248,6 +248,10 @@ def choose_moving(img, n, kp, side):
     def ok(k):
         c = hip_c(k)
         if c is None: return None
+        if not jumped and not lost_run:                      # 뛰기 전(팔치기·웅크리기): 움직이는 픽셀 위 + 크게 튀지 않음만 확인
+            if np.linalg.norm(pred - c) > 0.8 * T: return None
+            if M is not None and motion_score(k, M) < 0.25: return None
+            return float(np.linalg.norm(pred - c))
         if upright(k, T): return None                        # 뛰는 중에 똑바로 선 사람(구경꾼) → 아님
         if behind_far(c): return None
         d = pred - c
@@ -276,6 +280,7 @@ def choose_moving(img, n, kp, side):
                 sk = ok(k)
                 if sk is not None and (bd is None or sk < bd - 0.1 * T): best, bd = k, sk
     if os.environ.get("MOTION_DEBUG"): print(f"[움직임] {n} 지금={s0} 고름={bd}", file=sys.stderr)
+    if best is None and not jumped and not lost_run: return kp   # 뛰기 전에는 비우지 않고 그대로 따라감
     if best is None:
         ghost = (pred, n)                                    # 이번 프레임의 예측 자리
         pstate[1] = v * 0.75                                 # 착지하며 느려지는 것처럼 예측 속도를 줄임
