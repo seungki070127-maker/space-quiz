@@ -225,8 +225,8 @@ def choose_moving(img, n, kp, side):
     global jump_u, jumped, ghost, far
     speed = float(np.linalg.norm(v))
     if abs(v[0]) > 0.15 * T: jumped = True                   # 앞으로 빠르게 나가기 시작 = 뜀
-    if not jumped and not lost_run: return kp                # 뛰기 전(서 있기·웅크리기·팔치기): 그대로 따라감
     if speed < 0.06 * T and not lost_run:
+        if not jumped: return kp                             # 뛰기 전 거의 안 움직임(서 있기): 그대로
         # 뛴 뒤(착지): 마지막 자리에서 떨어진 곳에 똑바로 선 사람(뒤 구경꾼)은 아님 → 마지막 자리 근처 뼈대를 찾음
         near = lambda k: (lambda c: c is not None and np.linalg.norm(c - c0) < 0.6 * T)(hip_c(k))
         back = lambda k: (lambda c: c is None or (far is not None and jump_u is not None and float(c @ jump_u) < far - 0.8 * T))(hip_c(k))
@@ -255,7 +255,7 @@ def choose_moving(img, n, kp, side):
         if lag > 0.8 * T or lat > wide * T or lag < -1.5 * T: return None
         if lost_run:
             if float((c - c0) @ u) < -0.3 * T: return None   # 다시 잡을 때는 마지막 자리보다 뒤쪽(그림·뒤 구경꾼)은 아님
-        elif speed > 0.1 * T and float((c - c0) @ u) / max(1, n - n0) < 0.3 * speed: return None   # 빠르게 가다 한 프레임에 갑자기 멈춤 → 아님
+        elif jumped and speed > 0.1 * T and float((c - c0) @ u) / max(1, n - n0) < 0.3 * speed: return None   # 앞으로 빠르게 가다 한 프레임에 갑자기 멈춤 → 아님 (뛴 뒤에만)
         if M is not None and motion_score(k, M) < 0.25: return None
         return float(np.hypot(lag, lat))
     best, bd = None, None
