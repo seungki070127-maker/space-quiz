@@ -168,7 +168,9 @@ st.font.size = Pt(12)
 # 1) 표지: 이미지 비율(1600x2560)에 맞춘 쪽 크기, 여백 0
 cover = doc.sections[0]
 cover.page_height = Cm(29.7)
-cover.page_width = Cm(29.7 * 1600 / 2560)
+from PIL import Image as _Img
+_cw, _ch = _Img.open(os.path.join(ROOT, "out", "cover.jpg")).size
+cover.page_width = Cm(29.7 * _cw / _ch)
 for side in ("left_margin", "right_margin", "top_margin", "bottom_margin"):
     setattr(cover, side, Cm(0))
 cover.header_distance = cover.footer_distance = Cm(0)
