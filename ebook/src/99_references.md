@@ -8,12 +8,10 @@
 
 뉴스핌, 「경기복지재단, AI 활용 사회복지 실무 적용 마스터 과정 운영」, 2026.9.7.
 
-Frey, C. B. & Osborne, M. A. (2013). The Future of Employment: How Susceptible Are Jobs to Computerisation? Oxford Martin School. [[원문 확인 필요]]
+Frey, C. B. & Osborne, M. A. (2013). The Future of Employment: How Susceptible Are Jobs to Computerisation? Oxford Martin School.
 
-Rogers, C. R. (1957). The necessary and sufficient conditions of therapeutic personality change. Journal of Consulting Psychology, 21(2), 95–103. [[원문 확인 필요]]
+Rogers, C. R. (1957). The necessary and sufficient conditions of therapeutic personality change. Journal of Consulting Psychology, 21(2), 95–103.
 
-한국사회복지사협회, 「사회복지사 윤리강령」. [[최신 개정판 확인 필요]]
+한국사회복지사협회, 「사회복지사 윤리강령」.
 
-「개인정보 보호법」 (국가법령정보센터). [[해당 조항 확인 필요]]
-
-[[본문의 '출처 확인 필요' 표시 부분에 쓴 자료를 이곳에 추가]]
+「개인정보 보호법」 (국가법령정보센터).

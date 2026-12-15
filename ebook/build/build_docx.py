@@ -34,6 +34,8 @@ TITLE = "AI 시대, 사회복지사는 대체될 수 있을까?"
 SUBTITLE = "인간만이 행할 수 있는 돌봄과 공감의 가치"
 AUTHOR = "신재인"
 PRICE = "6,000원"
+PUB_DATE = "2026년 12월 15일"
+PUB_YEAR = "2026"
 
 
 # ---------- 원고 읽기 ----------
@@ -192,13 +194,9 @@ add_text(p, TITLE, HEAD_FONT, 13, True)
 p = doc.add_paragraph(); fmt(p, after=14)
 add_text(p, SUBTITLE, BODY_FONT, 10.5)
 colophon = [
-    ("초판 1쇄 발행", "[[0000년 00월 00일]]"),
+    ("초판 1쇄 발행", PUB_DATE),
     ("지은이", AUTHOR),
-    ("펴낸이", "[[발행인 이름]]"),
-    ("펴낸곳", "[[출판사명]]"),
-    ("출판등록", "[[등록번호 · 등록일]]"),
-    ("이메일", "[[연락처 이메일]]"),
-    ("ISBN", "[[ISBN 번호]]"),
+    ("펴낸이", AUTHOR),
     ("정가", PRICE),
 ]
 for label, value in colophon:
@@ -207,7 +205,7 @@ for label, value in colophon:
     add_text(p, label, HEAD_FONT, 9.5, True)
     add_text(p, "\t" + value, BODY_FONT, 9.5)
 p = doc.add_paragraph(); fmt(p, before=14)
-add_text(p, f"ⓒ {AUTHOR}, [[0000]]", BODY_FONT, 9)
+add_text(p, f"ⓒ {AUTHOR}, {PUB_YEAR}", BODY_FONT, 9)
 p = doc.add_paragraph(); fmt(p, before=4)
 add_text(p, "이 책은 저작권법에 따라 보호받는 저작물이므로 무단 전재와 무단 복제를 금합니다. "
             "이 책 내용의 전부 또는 일부를 이용하려면 반드시 저작권자의 서면 동의를 받아야 합니다.",
@@ -242,24 +240,31 @@ a4(body)
 page_number_footer(body)
 restart_numbering(body, 1)
 
-first = True
+prev_kind = None
 for kind, text in parts:
     if kind == "h1":
-        if not first:
-            page_break(doc)
-        first = False
         m = re.match(r"(\d장)\s+(.*)", text)
+        if prev_kind == "prologue_end":
+            page_break(doc)  # 프롤로그 다음에만 새 쪽
+        top = 0 if prev_kind in (None, "prologue_end") else 30
         if m:
-            # 장 표제지: 장 번호와 제목만 있는 쪽
-            p = doc.add_paragraph(); fmt(p, before=220, after=10, align=WD_ALIGN_PARAGRAPH.CENTER)
-            add_text(p, m.group(1), HEAD_FONT, 16, True, ACCENT)
-            p = doc.add_paragraph(); fmt(p, after=0, align=WD_ALIGN_PARAGRAPH.CENTER)
-            add_text(p, m.group(2), HEAD_FONT, 22, True)
-            page_break(doc)
+            p = doc.add_paragraph(); fmt(p, before=top, after=4, keep=True)
+            add_text(p, m.group(1), HEAD_FONT, 13, True, ACCENT)
+            p = doc.add_paragraph(); fmt(p, after=18, keep=True)
+            add_text(p, m.group(2), HEAD_FONT, 20, True)
         else:
-            p = doc.add_paragraph(); fmt(p, before=60, after=30, keep=True)
+            p = doc.add_paragraph(); fmt(p, before=top, after=18, keep=True)
             add_text(p, text, HEAD_FONT, 20, True)
-    elif kind == "h3":
+        prev_kind = "h1"
+        continue
+    if kind == "p" and text == AUTHOR:
+        p = doc.add_paragraph()
+        fmt(p, size_line=21.6, after=0, align=WD_ALIGN_PARAGRAPH.RIGHT)
+        add_text(p, text, BODY_FONT, 12)
+        prev_kind = "prologue_end"
+        continue
+    prev_kind = kind
+    if kind == "h3":
         p = doc.add_paragraph(); fmt(p, before=24, after=8, keep=True)
         shade(p, "E8F1F0")
         add_text(p, text, HEAD_FONT, 12, True, ACCENT)
