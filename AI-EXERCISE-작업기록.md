@@ -10,7 +10,7 @@
 |---|---|
 | 앱 이름 | **AI EXERCISE** (예전 이름: AI 서전트) |
 | 하는 일 | 휴대폰 영상으로 **서전트(제자리 수직 점프) 높이** 측정, 제자리멀리뛰기 자세 촬영, 기록에 맞는 운동 방향 제시 |
-| 실제 사이트 | https://ai-exercise-738cc.web.app (Firebase Hosting) |
+| 실제 사이트 | https://ai-exercise-738cc.web.app (Firebase Hosting) — **2026-12-15 사용자 요청으로 내림 (hosting:disable)** |
 | Claude 아티팩트 | https://claude.ai/artifact/G7kwywSq3bUNY7DKRS5HwA (예전 링크 M7NG…는 삭제되어 새로 만듦) |
 | 코드 저장소 | GitHub `seungki070127-maker/space-quiz`, 브랜치 `claude/beautiful-feynman-cpp9s7`, 폴더 `ai-sargent/` |
 | 다른 사이트 | 3AK 운동 사이트 (`3ak/index.html`) |
@@ -123,6 +123,13 @@
 - **GitHub Actions**가 배포 명령을 대신 실행한다 (노트북에서 프로그램 설치가 막혀서 이 방식 사용).
 - `ai-sargent/` 폴더가 바뀌어 브랜치에 올라오면 **1~2분 뒤 자동으로 사이트에 반영**된다.
 - 설정 파일: `ai-sargent/firebase.json`, `ai-sargent/.firebaserc`, `.github/workflows/firebase-hosting.yml`
+
+### 5-1-1. 사이트 내림 (2026-12-15)
+- 사용자 요청으로 사이트를 내림. Firebase 콘솔 '출시' 화면 ⋮ 메뉴에는 '출시 스토리지 설정'만 있어 콘솔에서는 못 내림.
+- 일회용 GitHub Actions 작업으로 `firebase hosting:disable --project ai-exercise-738cc --site ai-exercise-738cc --force` 실행 → "Hosting has been disabled" (실행 번호 49484372647). 작업 파일은 실행 후 지움.
+- 자동 배포 파일 `.github/workflows/firebase-hosting.yml` 지움 → `ai-sargent/`를 고쳐도 다시 배포되지 않음.
+- 남아 있는 것: Firebase 프로젝트, 출시 기록(e097fe, 297e3b), Supabase 계정, GitHub Secret `FIREBASE_SERVICE_ACCOUNT`, 서비스 계정 키 2개.
+- 다시 열려면: 자동 배포 파일을 되살리거나 배포를 한 번 실행하면 됨.
 
 ### 5-2. 열쇠 파일(서비스 계정 JSON) 관리
 - Firebase 설정 → 서비스 계정 → 새 비공개 키 생성으로 만든 JSON 파일.
