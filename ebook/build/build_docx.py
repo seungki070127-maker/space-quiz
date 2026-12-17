@@ -34,7 +34,7 @@ TITLE = "AI 시대, 사회복지사는 대체될 수 있을까?"
 SUBTITLE = "인간만이 행할 수 있는 돌봄과 공감의 가치"
 AUTHOR = "신재인"
 PRICE = "6,000원"
-PUB_DATE = "2026년 12월 15일"
+PUB_DATE = "2026년 12월 24일"
 PUB_YEAR = "2026"
 
 
@@ -167,49 +167,36 @@ st.font.name = BODY_FONT
 st.element.rPr.rFonts.set(qn("w:eastAsia"), BODY_FONT)
 st.font.size = Pt(12)
 
-# 1) 표지: 이미지 비율(1600x2560)에 맞춘 쪽 크기, 여백 0
-cover = doc.sections[0]
-cover.page_height = Cm(29.7)
-from PIL import Image as _Img
-_cw, _ch = _Img.open(os.path.join(ROOT, "out", "cover.jpg")).size
-cover.page_width = Cm(29.7 * _cw / _ch)
-for side in ("left_margin", "right_margin", "top_margin", "bottom_margin"):
-    setattr(cover, side, Cm(0))
-cover.header_distance = cover.footer_distance = Cm(0)
-p = doc.paragraphs[0] if doc.paragraphs else doc.add_paragraph()
-p.paragraph_format.space_before = p.paragraph_format.space_after = Pt(0)
-p.paragraph_format.line_spacing = 1.0
-p.add_run().add_picture(os.path.join(ROOT, "out", "cover.jpg"), height=Cm(29.6))
-
-# 2) 판권지·목차 (쪽 번호 없음)
-front = doc.add_section(WD_SECTION.NEW_PAGE)
+# 1) 판권지·목차 (쪽 번호 없음). 표지는 원고에 넣지 않고 별도 파일로 제출한다.
+front = doc.sections[0]
 a4(front)
 empty_footer(front)
 
-# 판권지: 쪽 아래쪽에 모아 배치
+# 판권지: 부크크 양식(publish-by-bookk) 내용 그대로, 도서명·저자명·발행일만 수정
 spacer = doc.add_paragraph()
-fmt(spacer, before=330)
-p = doc.add_paragraph(); fmt(p, after=2)
-add_text(p, TITLE, HEAD_FONT, 13, True)
+fmt(spacer, before=300)
 p = doc.add_paragraph(); fmt(p, after=14)
-add_text(p, SUBTITLE, BODY_FONT, 10.5)
+add_text(p, TITLE, HEAD_FONT, 12, True)
 colophon = [
-    ("초판 1쇄 발행", PUB_DATE),
-    ("지은이", AUTHOR),
-    ("펴낸이", AUTHOR),
-    ("정가", PRICE),
+    ("발  행", PUB_DATE),
+    ("저  자", AUTHOR),
+    ("펴낸이", "한건희"),
+    ("펴낸곳", "주식회사 부크크"),
+    ("출판사등록", "2014.07.15.(제2014-16호)"),
+    ("주  소", "서울특별시 금천구 가산디지털1로 119 SK트윈타워 A동 305호"),
+    ("전  화", "1670-8316"),
+    ("이메일", "info@bookk.co.kr"),
+    ("ISBN", ""),
 ]
 for label, value in colophon:
-    p = doc.add_paragraph(); fmt(p, after=1)
-    p.paragraph_format.tab_stops.add_tab_stop(Cm(3.0))
-    add_text(p, label, HEAD_FONT, 9.5, True)
-    add_text(p, "\t" + value, BODY_FONT, 9.5)
+    p = doc.add_paragraph(); fmt(p, after=2)
+    add_text(p, f"{label}｜{value}", BODY_FONT, 10)
 p = doc.add_paragraph(); fmt(p, before=14)
-add_text(p, f"ⓒ {AUTHOR}, {PUB_YEAR}", BODY_FONT, 9)
-p = doc.add_paragraph(); fmt(p, before=4)
-add_text(p, "이 책은 저작권법에 따라 보호받는 저작물이므로 무단 전재와 무단 복제를 금합니다. "
-            "이 책 내용의 전부 또는 일부를 이용하려면 반드시 저작권자의 서면 동의를 받아야 합니다.",
-         BODY_FONT, 9, color=RGBColor(0x55, 0x55, 0x55))
+add_text(p, "www.bookk.co.kr", BODY_FONT, 10)
+p = doc.add_paragraph(); fmt(p, before=14)
+add_text(p, f"ⓒ {AUTHOR} {PUB_YEAR}", BODY_FONT, 10)
+p = doc.add_paragraph(); fmt(p, before=2)
+add_text(p, "본 책은 저작자의 지적 재산으로서 무단 전재와 복제를 금합니다.", BODY_FONT, 10)
 page_break(doc)
 
 # 목차
