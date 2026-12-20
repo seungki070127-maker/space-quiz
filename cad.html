@@ -177,6 +177,7 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
 #layers input.lname{font:inherit;color:var(--text);background:transparent;border:1px solid transparent;border-radius:3px;padding:.15rem .3rem;width:9rem}
 #layers input.lname:focus{border-color:var(--accent);outline:none}
 #layers input[type=checkbox]{width:18px;height:18px}
+#layers input.ltransp{width:3.6rem;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:3px}
 #layers select{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:3px}
 .lcur{width:28px;height:28px;padding:0}
 .csel{display:inline-flex;align-items:center;gap:.3rem}
@@ -287,7 +288,8 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
     </dl>
     <h2>도면층·블록</h2>
     <dl>
-      <dt>LA</dt><dd>도면층 특성 관리자(새로 만들기·색·켜기·동결·잠금). 리본 목록에서 현재 도면층 변경</dd>
+      <dt>LA</dt><dd>도면층 특성 관리자(새로 만들기·색·켜기·동결·잠금·선종류·선가중치·투명도). 리본 목록에서 현재 도면층 변경</dd>
+      <dt>LT / LW / LTS</dt><dd>선종류(DASHED·HIDDEN·CENTER 등) / 선가중치(mm, ON·OFF로 화면 표시) / 전체 선종류 축척. CELTSCALE·TRANSPARENCY는 새 객체 값. 특성 패널 목록으로 선택한 객체도 바꿉니다.</dd>
       <dt>B / I</dt><dd>블록 작성(이름 → 기준점 → 객체) / 삽입(S=축척, R=회전)</dd>
       <dt>BE / ATT</dt><dd>블록 편집기 / 속성 정의</dd>
       <dt>EATTEDIT / DETECT</dt><dd>속성 편집 / 탐지(같은 모양을 찾아 블록으로 묶기)</dd>
@@ -343,7 +345,7 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
       <button id="layer-new" type="button">새 도면층</button>
       <button id="layers-close" type="button" aria-label="닫기">닫기</button></div>
     <div class="lscroll"><table>
-      <thead><tr><th>현재</th><th>이름</th><th>켜기</th><th>동결</th><th>잠금</th><th>색상</th><th></th></tr></thead>
+      <thead><tr><th>현재</th><th>이름</th><th>켜기</th><th>동결</th><th>잠금</th><th>색상</th><th>선종류</th><th>선가중치</th><th>투명도</th><th></th></tr></thead>
       <tbody id="layers-body"></tbody>
     </table></div>
   </section>
@@ -382,6 +384,7 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
   <button id="btn-snap" type="button" aria-pressed="true" title="객체 스냅 (F3, OS로 종류 설정)">객체 스냅 F3</button>
   <button id="btn-otrack" type="button" aria-pressed="false" title="객체 스냅 추적 (F11)">추적 F11</button>
   <button id="btn-dyn" type="button" aria-pressed="true" title="동적 입력 (F12)">동적 입력 F12</button>
+  <button id="btn-lwt" type="button" aria-pressed="false" title="선가중치 표시 (LWT)">선가중치</button>
   <button type="button" data-cmd="DSETTINGS" title="제도 설정 (DS)">설정</button>
   <button type="button" data-cmd="ZOOM_E" title="전체 보기 (Z → E)">전체 보기</button>
 </footer>
@@ -968,11 +971,20 @@ const fnum = n => Math.abs(n) < 1e-10 ? 0 : +n.toFixed(10);
 
 // 오토캐드 색상 번호(ACI) → 화면 색 (7은 배경에 따라 흰/검)
 const ACI = { 1: "#ff0000", 2: "#ffff00", 3: "#00ff00", 4: "#00ffff", 5: "#0000ff", 6: "#ff00ff", 7: null, 8: "#808080", 9: "#c0c0c0" };
-function toDXF(entities, layers = [{ name: "0", color: 7, on: true, frozen: false, locked: false }]) {
-  const L = ["0", "SECTION", "2", "TABLES",
-    "0", "TABLE", "2", "LTYPE", "70", 1, "0", "LTYPE", "2", "CONTINUOUS", "70", 0, "3", "Solid line", "72", 65, "73", 0, "40", 0, "0", "ENDTAB",
-    "0", "TABLE", "2", "LAYER", "70", layers.length];
-  for (const l of layers) L.push("0", "LAYER", "2", l.name, "70", (l.frozen ? 1 : 0) | (l.locked ? 4 : 0), "62", l.on ? l.color : -l.color, "6", "CONTINUOUS");
+/* 선종류 (acad.lin 과 같은 패턴, 도면 단위) */
+const LTYPES = {
+  CONTINUOUS: { d: "실선 ________", p: [] }, DASHED: { d: "파선 __ __ __", p: [0.5, -0.25] }, HIDDEN: { d: "숨은선 _ _ _ _", p: [0.25, -0.125] },
+  CENTER: { d: "중심선 ____ _ ____", p: [1.25, -0.25, 0.25, -0.25] }, PHANTOM: { d: "가상선 ____ _ _ ____", p: [1.25, -0.25, 0.25, -0.25, 0.25, -0.25] },
+  DOT: { d: "점선 . . . .", p: [0, -0.25] }, DASHDOT: { d: "일점쇄선 __ . __", p: [0.5, -0.25, 0, -0.25] }, BORDER: { d: "경계선 __ __ . __", p: [0.5, -0.25, 0.5, -0.25, 0, -0.25] },
+  DIVIDE: { d: "분할선 __ . . __", p: [0.5, -0.25, 0, -0.25, 0, -0.25] },
+};
+const LWEIGHTS = [0, 0.05, 0.09, 0.13, 0.15, 0.18, 0.2, 0.25, 0.3, 0.35, 0.4, 0.5, 0.53, 0.6, 0.7, 0.8, 0.9, 1, 1.06, 1.2, 1.4, 1.58, 2, 2.11];
+function toDXF(entities, layers = [{ name: "0", color: 7, on: true, frozen: false, locked: false }], opt = {}) {
+  const L = ["0", "SECTION", "2", "HEADER", "9", "$LTSCALE", "40", fnum(opt.ltscale || 1), "0", "ENDSEC", "0", "SECTION", "2", "TABLES",
+    "0", "TABLE", "2", "LTYPE", "70", Object.keys(LTYPES).length];
+  for (const [n, t] of Object.entries(LTYPES)) L.push("0", "LTYPE", "2", n, "70", 0, "3", t.d, "72", 65, "73", t.p.length, "40", fnum(t.p.reduce((s, v) => s + Math.abs(v), 0)), ...t.p.flatMap(v => ["49", fnum(v)]));
+  L.push("0", "ENDTAB", "0", "TABLE", "2", "LAYER", "70", layers.length);
+  for (const l of layers) L.push("0", "LAYER", "2", l.name, "70", (l.frozen ? 1 : 0) | (l.locked ? 4 : 0), "62", l.on ? l.color : -l.color, "6", LTYPES[l.ltype] ? l.ltype : "CONTINUOUS");
   L.push("0", "ENDTAB", "0", "ENDSEC", "0", "SECTION", "2", "BLOCKS");
   const withLayer = (part, lay) => { for (let i = 0; i < part.length - 1; i += 2) if (part[i] === "8") part[i + 1] = lay; return part; };
   for (const [name, def] of Object.entries(BLOCKS)) {
@@ -988,19 +1000,27 @@ function toDXF(entities, layers = [{ name: "0", color: 7, on: true, frozen: fals
   for (const e of entities) if (TYPES[e.type]) {
     const part = TYPES[e.type].dxf(e, fnum), lay = e.layer || "0";
     // 각 엔티티의 도면층 코드(8) 값을 실제 도면층으로, 객체 색(62)은 도면층 뒤에
-    for (let i = 0; i < part.length - 1; i += 2) if (part[i] === "8") { part[i + 1] = lay; if (e.color) { part.splice(i + 2, 0, "62", e.color); i += 2; } }
+    let first = true;
+    for (let i = 0; i < part.length - 1; i += 2) if (part[i] === "8") { part[i + 1] = lay; if (e.color) { part.splice(i + 2, 0, "62", e.color); i += 2; } if (first && LTYPES[e.ltype]) { part.splice(i + 2, 0, "6", e.ltype); i += 2; } first = false; }
     L.push(...part);
   }
   L.push("0", "ENDSEC", "0", "EOF");
   return L.join("\n") + "\n";
 }
 
-function toSVG(entities, layers = []) {
+function toSVG(entities, layers = [], opt = {}) {
   const ex = extents(entities) || { minX: 0, minY: 0, maxX: 100, maxY: 100 };
   const pad = 10, w = ex.maxX - ex.minX + pad * 2, h = ex.maxY - ex.minY + pad * 2;
   const S = v => +(+v).toFixed(6), X = x => S(x - ex.minX + pad), Y = y => S(ex.maxY - y + pad);
-  const col = e => { if (e.color && ACI[e.color]) return ACI[e.color]; const l = layers.find(x => x.name === (e.layer || "0")); return l && ACI[l.color] ? ACI[l.color] : null; };
-  const body = entities.filter(e => TYPES[e.type]).map(e => { const t = TYPES[e.type].svg(e, X, Y, S), c = col(e); return c ? t.replace(/^<(\w+)/, `<$1 color="${c}"`) : t; }).join("\n");
+  const lay = e => layers.find(x => x.name === (e.layer || "0")) || {};
+  const col = e => { if (e.color && ACI[e.color]) return ACI[e.color]; const l = lay(e); return ACI[l.color] || null; };
+  const attrs = e => { const l = lay(e), out = [], c = col(e); if (c) out.push(`color="${c}"`);
+    const lt = LTYPES[e.ltype] ? e.ltype : LTYPES[l.ltype] ? l.ltype : null, k = (opt.ltscale || 1) * (e.ltscale || 1);
+    if (lt && LTYPES[lt].p.length) out.push(`stroke-dasharray="${LTYPES[lt].p.map(v => S(Math.max(Math.abs(v) * k, k * 0.02))).join(" ")}"`);
+    const lw = e.lw >= 0 ? e.lw : l.lw >= 0 ? l.lw : null; if (lw !== null && lw > 0) out.push(`stroke-width="${S(lw)}"`);
+    const tr = e.transp >= 0 ? e.transp : l.transp > 0 ? l.transp : 0; if (tr > 0) out.push(`opacity="${S(1 - tr / 100)}"`);
+    return out.length ? " " + out.join(" ") : ""; };
+  const body = entities.filter(e => TYPES[e.type]).map(e => { const t = TYPES[e.type].svg(e, X, Y, S), a = attrs(e); return a ? t.replace(/^<(\w+)/, `<$1${a}`) : t; }).join("\n");
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${S(w)} ${S(h)}" fill="none" color="black" stroke="currentColor" stroke-width="${S(Math.max(w, h) / 1000)}" font-family="sans-serif">\n${body}\n</svg>\n`;
 }
 
@@ -1417,7 +1437,10 @@ function parseDXF(text) {
   const one = (r, c) => { const x = r.g.find(p => p[0] === c); return x ? x[1] : undefined; };
   const num = (r, c, d = 0) => { const v = one(r, c); const n = v === undefined ? NaN : parseFloat(v); return Number.isFinite(n) ? n : d; };
   const addLayer = n => { if (!layerMap.has(n)) layerMap.set(n, { name: n, color: 7, on: true, frozen: false, locked: false }); return n; };
-  const push = e => { e.layer = addLayer(dec(e.layer || "0")); if (blk) blk.ents.push(e); else { e.id = id++; ents.push(e); } };
+  let curRec = null;
+  const push = e => { e.layer = addLayer(dec(e.layer || "0"));
+    const lt = curRec && String(one(curRec, 6) || "").toUpperCase(); if (lt && LTYPES[lt]) e.ltype = lt;
+    if (blk) blk.ents.push(e); else { e.id = id++; ents.push(e); } };
   const deg = d => d * Math.PI / 180;
   const flush = () => {
     if (poly) { if (poly.pts.length >= 2) push({ type: "pline", pts: poly.pts, closed: poly.closed, layer: poly.layer }); poly = null; }
@@ -1429,7 +1452,8 @@ function parseDXF(text) {
     if (section === "TABLES") {
       if (r.t === "LAYER" && one(r, 2) !== undefined) {
         const n = dec(one(r, 2)), c = num(r, 62, 7), f = num(r, 70, 0);
-        layerMap.set(n, { name: n, color: Math.abs(c) >= 1 && Math.abs(c) <= 9 ? Math.abs(c) : 7, on: c >= 0, frozen: !!(f & 1), locked: !!(f & 4) });
+        const lt = String(one(r, 6) || "").toUpperCase();
+        layerMap.set(n, { name: n, color: Math.abs(c) >= 1 && Math.abs(c) <= 9 ? Math.abs(c) : 7, on: c >= 0, frozen: !!(f & 1), locked: !!(f & 4), ...(LTYPES[lt] && lt !== "CONTINUOUS" ? { ltype: lt } : {}) });
       }
       continue;
     }
@@ -1444,6 +1468,7 @@ function parseDXF(text) {
       blk = null; continue;
     }
     const layer = one(r, 8) || "0";
+    curRec = r;
     switch (r.t) {
       case "LINE": push({ type: "line", x1: num(r, 10), y1: num(r, 20), x2: num(r, 11), y2: num(r, 21), layer }); break;
       case "CIRCLE": push({ type: "circle", cx: num(r, 10), cy: num(r, 20), r: num(r, 40), layer }); break;
@@ -1495,7 +1520,7 @@ function hangulToKeys(str) {
   });
 }
 
-return { TYPES, TAU, norm, ang, dist, parsePoint, helixPts, hangulToKeys, segments, snapCandidates, nearestSnap, ortho, extents,
+return { LTYPES, LWEIGHTS, TYPES, TAU, norm, ang, dist, parsePoint, helixPts, hangulToKeys, segments, snapCandidates, nearestSnap, ortho, extents,
          segDist, distTo, inRect, circle3p, arc3p, arcFrom, ellipsePoint, toDXF, toSVG,
          breakAt, joinEnts, lengthenAt, overkill, lengthOf, pointAlong, isClosedEnt, splinePts, parseDXF, expand, attdefsOf, refersTo, hasBlock, detectMatches, setBlocks: b => { BLOCKS = b; }, GEOM, ANNOT, dimValue, dimText: dimValue, textCorners, setMeasure: fn => { measure = fn; }, ACI, PATTERNS, hatchLines, findBoundary, inLoop, filletLines, chamferLines, XF, transform, prims, lineHits, circleHits, cutsOn, trimAt, extendAt, offsetEntity };
 })();
@@ -1674,6 +1699,22 @@ function render() {
   if (ov) { ctx.strokeStyle = colors.preview; ctx.setLineDash([4, 3]); ov.forEach(drawEntity); ctx.setLineDash([]); }
   drawMarks();
 }
+// 객체의 실제 선종류·선가중치·투명도 (객체 > 블록 > 도면층)
+function propsOf(e, e0 = e) {
+  const l = layerOf(e), L0 = layerOf(e0);
+  const ltype = [e.ltype, e0.ltype, l.ltype].find(t => t && CAD.LTYPES[t]) || "CONTINUOUS";
+  const lw = [e.lw, e0.lw, l.lw].find(v => typeof v === "number" && v >= 0);
+  const transp = [e.transp, e0.transp, l.transp].find(v => typeof v === "number" && v >= 0) || 0;
+  return { ltype: ltype === "CONTINUOUS" ? null : ltype, lw: lw === undefined ? 0.25 : lw, transp: Math.min(90, transp), lts: (e.ltscale || 1) * (e0 !== e ? (e0.ltscale || 1) : 1) };
+}
+const lwPx = mm => Math.max(1, Math.round(mm * 96 / 25.4 * 10) / 10);
+let dashScale = () => view.scale; // 플롯 때 바뀜
+function dashPx(lt, lts = 1) {
+  if (!lt) return [];
+  const k = ltscale * lts * dashScale(), d = CAD.LTYPES[lt].p.map(v => Math.abs(v) * k);
+  if (d.reduce((a, b) => a + b, 0) < 3) return []; // 너무 촘촘하면 실선처럼
+  return d.map(v => v || 0.01);
+}
 // 도면 객체 (화면과 플롯이 함께 씀)
 function drawEntities() {
   ctx.lineWidth = 1.2;
@@ -1685,12 +1726,15 @@ function drawEntities() {
     const sel = sel0, l = layerOf(e);
     const ci = e.color || e0.color || l.color; // 객체 색 > 블록 색 > 도면층 색
     ctx.strokeStyle = sel ? colors.sel : (CAD.ACI[ci] || colors.ent);
-    ctx.globalAlpha = l.locked || layerOf(e0).locked ? 0.45 : 1; // 잠긴 도면층은 흐리게
-    ctx.setLineDash(sel ? [6, 4] : []);
+    const st = propsOf(e, e0);
+    ctx.globalAlpha = (l.locked || layerOf(e0).locked ? 0.45 : 1) * (1 - st.transp / 100); // 잠긴 도면층은 흐리게
+    ctx.lineWidth = lwtOn ? lwPx(st.lw) : 1.2;
+    ctx.setLineDash(sel ? [6, 4] : dashPx(st.ltype, st.lts));
+    ctx.lineCap = st.ltype && CAD.LTYPES[st.ltype].p.includes(0) ? "round" : "butt";
     drawEntity(e);
     }
   }
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = 1; ctx.lineWidth = 1.2; ctx.lineCap = "butt";
   ctx.setLineDash([]);
 }
 function drawMarks() {
@@ -1793,6 +1837,8 @@ const rectDef = { mode: null, c1: 0, c2: 0, f: 0, w: 0, rot: 0 };
 const helixDef = { r0: 1, r1: 1, h: 1, turns: 3, cw: false };
 const lenVal = { DE: 0, T: 1 };
 let dimH = 2.5, curColor = 0;
+// 특성: null = ByLayer
+let curLtype = null, curLw = null, curTransp = null, ltscale = 1, celtscale = 1, lwtOn = false;
 const TAU0 = Math.PI * 2;
 const hatchDef = { pattern: "ANSI31", scale: null, angle: 0 };
 const undoStack = [], redoStack = [];
@@ -1820,7 +1866,17 @@ function change(fn, label) {
   fn();
   save(); render();
 }
-function addEntity(e) { e.id = nextId++; if (!e.layer) e.layer = curLayer; if (curColor && e.color === undefined && !e._keepColor) e.color = curColor; delete e._keepColor; entities.push(e); return e; }
+function addEntity(e) {
+  e.id = nextId++; if (!e.layer) e.layer = curLayer;
+  if (!e._keepColor) {
+    if (curColor && e.color === undefined) e.color = curColor;
+    if (curLtype && e.ltype === undefined) e.ltype = curLtype;
+    if (curLw !== null && e.lw === undefined) e.lw = curLw;
+    if (curTransp !== null && e.transp === undefined) e.transp = curTransp;
+    if (celtscale !== 1 && e.ltscale === undefined) e.ltscale = celtscale;
+  }
+  delete e._keepColor; entities.push(e); return e;
+}
 // 복사한 객체들에 새 그룹 번호 (원본 그룹과 섞이지 않게)
 function regroup(list) {
   const map = new Map();
@@ -2473,6 +2529,40 @@ const COMMANDS = {
   },
   LAYER() { openLayers(); return null; },
   DSETTINGS() { openDS(false); return null; },
+  LINETYPE() {
+    const names = Object.keys(CAD.LTYPES);
+    log("사용할 수 있는 선종류: " + names.map(k => `${k}(${CAD.LTYPES[k].d})`).join(", "));
+    const st = { prompt: () => `현재 선종류 지정 [ByLayer/${names.join("/")}] <${curLtype || "ByLayer"}>:`,
+      text(t) { const k = t.toUpperCase(); if (k === "BYLAYER") { curLtype = null; log("현재 선종류: ByLayer"); return finish(); }
+        if (CAD.LTYPES[k]) { curLtype = k === "CONTINUOUS" ? "CONTINUOUS" : k; log(`현재 선종류: ${k}`); return finish(); } log("목록에 있는 선종류 이름을 입력하세요."); },
+      enter() { finish(); } };
+    return st;
+  },
+  LWEIGHT() {
+    const st = { prompt: () => `현재 선가중치 지정 (mm) 또는 [ByLayer(B)/표시 켜기(ON)/표시 끄기(OFF)] <${curLw === null ? "ByLayer" : curLw}>:`,
+      text(t) { const k = t.toUpperCase();
+        if (k === "B" || k === "BYLAYER") { curLw = null; log("현재 선가중치: ByLayer"); return finish(); }
+        if (k === "ON" || k === "OFF") { setLwt(k === "ON"); return finish(); }
+        if (isNum(t)) { const v = CAD.LWEIGHTS.reduce((b, x) => Math.abs(x - +t) < Math.abs(b - +t) ? x : b, 0); curLw = v; log(`현재 선가중치: ${v.toFixed(2)} mm`); return finish(); }
+        log("숫자(mm)나 B/ON/OFF를 입력하세요."); },
+      enter() { finish(); } };
+    return st;
+  },
+  LTSCALE() {
+    const st = { prompt: () => `새 선종류 축척 비율 입력 <${ltscale}>:`, text(t) { if (isNum(t) && +t > 0) { ltscale = +t; saveSettings(); log("모형 재생성 중."); render(); return finish(); } log("0보다 큰 숫자를 입력하세요."); }, enter() { finish(); } };
+    return st;
+  },
+  CELTSCALE() {
+    const st = { prompt: () => `새 객체의 선종류 축척 입력 <${celtscale}>:`, text(t) { if (isNum(t) && +t > 0) { celtscale = +t; return finish(); } log("0보다 큰 숫자를 입력하세요."); }, enter() { finish(); } };
+    return st;
+  },
+  TRANSPARENCY() {
+    const st = { prompt: () => `새 객체의 투명도 지정 (0~90) 또는 [ByLayer(B)] <${curTransp === null ? "ByLayer" : curTransp}>:`,
+      text(t) { const k = t.toUpperCase(); if (k === "B" || k === "BYLAYER") { curTransp = null; return finish(); }
+        if (isNum(t) && +t >= 0 && +t <= 90) { curTransp = Math.round(+t); return finish(); } log("0~90 사이의 숫자를 입력하세요."); },
+      enter() { finish(); } };
+    return st;
+  },
   OSNAP() { openDS(true); return null; },
   SNAP() {
     const st = { prompt: () => `스냅 간격 지정 또는 [켜기(ON)/끄기(OFF)] <${snapSpacing}>:`,
@@ -3082,7 +3172,9 @@ const COMMANDS = {
         if (!src) { src = e; log(`현재 활성 설정: 도면층 ${src.layer || "0"}, 색상 ${src.color ? COLOR_NAMES[src.color] : "ByLayer"}`); return; }
         if (e.id === src.id) return;
         const s0 = src;
-        change(() => { entities = entities.map(x => x.id === e.id ? { ...x, layer: s0.layer, color: s0.color, ...(CAD.ANNOT.has(x.type) && CAD.ANNOT.has(s0.type) && s0.h ? { h: s0.h } : {}) } : x); });
+        const P = ["color", "ltype", "lw", "transp", "ltscale"];
+        change(() => { entities = entities.map(x => { if (x.id !== e.id) return x; const q = { ...x, layer: s0.layer }; for (const k of P) { if (s0[k] === undefined) delete q[k]; else q[k] = s0[k]; }
+          if (CAD.ANNOT.has(x.type) && CAD.ANNOT.has(s0.type) && s0.h) q.h = s0.h; return q; }); });
       },
       text() { log("화면에서 객체를 클릭하세요."); }, enter() { finish(); } };
   },
@@ -3541,7 +3633,7 @@ const COMMANDS = {
     };
   },
 };
-const ALIASES = { OS: "OSNAP", DS: "DSETTINGS", SE: "DSETTINGS", SN: "SNAP", AL: "ALIGN", PE: "PEDIT", MA: "MATCHPROP", G: "GROUP", DI: "DIST", AA: "AREA", DAL: "DIMALIGNED", DAN: "DIMANGULAR", DRA: "DIMRADIUS", DDI: "DIMDIAMETER", BR: "BREAK", J: "JOIN", LEN: "LENGTHEN", DR: "DRAWORDER", POL: "POLYGON", SPL: "SPLINE", XL: "XLINE", PO: "POINT", DO: "DONUT", DIV: "DIVIDE", ME: "MEASURE", RC: "REVCLOUD", NEW: "QNEW", SAVE: "QSAVE", PRINT: "PLOT", EXPORT: "SAVEAS", B: "BLOCK", I: "INSERT", BE: "BEDIT", ATT: "ATTDEF", DETECT: "DETECT", DT: "TEXT", T: "MTEXT", MT: "MTEXT", DLI: "DIMLINEAR", MLD: "MLEADER", LE: "MLEADER", TB: "TABLE", ED: "TEXTEDIT", DDEDIT: "TEXTEDIT", LA: "LAYER", L: "LINE", PL: "PLINE", C: "CIRCLE", A: "ARC", REC: "RECTANG", EL: "ELLIPSE", E: "ERASE", U: "UNDO", Z: "ZOOM",
+const ALIASES = { LT: "LINETYPE", LTYPE: "LINETYPE", LW: "LWEIGHT", LTS: "LTSCALE", CETRANSPARENCY: "TRANSPARENCY", OS: "OSNAP", DS: "DSETTINGS", SE: "DSETTINGS", SN: "SNAP", AL: "ALIGN", PE: "PEDIT", MA: "MATCHPROP", G: "GROUP", DI: "DIST", AA: "AREA", DAL: "DIMALIGNED", DAN: "DIMANGULAR", DRA: "DIMRADIUS", DDI: "DIMDIAMETER", BR: "BREAK", J: "JOIN", LEN: "LENGTHEN", DR: "DRAWORDER", POL: "POLYGON", SPL: "SPLINE", XL: "XLINE", PO: "POINT", DO: "DONUT", DIV: "DIVIDE", ME: "MEASURE", RC: "REVCLOUD", NEW: "QNEW", SAVE: "QSAVE", PRINT: "PLOT", EXPORT: "SAVEAS", B: "BLOCK", I: "INSERT", BE: "BEDIT", ATT: "ATTDEF", DETECT: "DETECT", DT: "TEXT", T: "MTEXT", MT: "MTEXT", DLI: "DIMLINEAR", MLD: "MLEADER", LE: "MLEADER", TB: "TABLE", ED: "TEXTEDIT", DDEDIT: "TEXTEDIT", LA: "LAYER", L: "LINE", PL: "PLINE", C: "CIRCLE", A: "ARC", REC: "RECTANG", EL: "ELLIPSE", E: "ERASE", U: "UNDO", Z: "ZOOM",
   H: "HATCH", BH: "HATCH", F: "FILLET", CHA: "CHAMFER", S: "STRETCH", AR: "ARRAY",
   M: "MOVE", CO: "COPY", CP: "COPY", RO: "ROTATE", SC: "SCALE", MI: "MIRROR", O: "OFFSET", TR: "TRIM", EX: "EXTEND", X: "EXPLODE" };
 
@@ -4177,6 +4269,8 @@ $("btn-grid").addEventListener("click", () => { setGrid(!gridOn); cmdInput.focus
 $("btn-gsnap").addEventListener("click", () => { setGSnap(!snapGridOn); cmdInput.focus(); });
 $("btn-otrack").addEventListener("click", () => { setOtrack(!otrackOn); cmdInput.focus(); });
 $("btn-dyn").addEventListener("click", () => { setDyn(!dynOn); cmdInput.focus(); });
+function setLwt(v) { lwtOn = v; $("btn-lwt").setAttribute("aria-pressed", v); log(v ? "<선가중치 표시 켜기>" : "<선가중치 표시 끄기>"); render(); }
+$("btn-lwt").addEventListener("click", () => { setLwt(!lwtOn); cmdInput.focus(); });
 // 동적 입력: 커서 옆에 질문과 거리·각도
 function showDyn() {
   const d = $("dyn"); if (!d) return;
@@ -4212,9 +4306,9 @@ function syncDS() {
 })();
 function openDS(focusModes) { syncDS(); $("dsettings").hidden = false; (focusModes ? $("ds-osnap") : $("ds-gsnap")).focus(); }
 function closeDS() { $("dsettings").hidden = true; cmdInput.focus(); }
-function saveSettings() { try { localStorage.setItem("minicad.settings", JSON.stringify({ osnap: [...osnapModes], polarInc, snapSpacing, gridSpacing })); } catch (e) { /* 저장 불가 */ } }
+function saveSettings() { try { localStorage.setItem("minicad.settings", JSON.stringify({ osnap: [...osnapModes], polarInc, snapSpacing, gridSpacing, ltscale })); } catch (e) { /* 저장 불가 */ } }
 try { const st = JSON.parse(localStorage.getItem("minicad.settings") || "null");
-  if (st) { if (Array.isArray(st.osnap)) osnapModes = new Set(st.osnap.filter(k => OSNAP_NAME[k])); if (+st.polarInc > 0) polarInc = +st.polarInc; if (+st.snapSpacing > 0) snapSpacing = +st.snapSpacing; if (+st.gridSpacing >= 0) gridSpacing = +st.gridSpacing; } } catch (e) { /* 무시 */ }
+  if (st) { if (Array.isArray(st.osnap)) osnapModes = new Set(st.osnap.filter(k => OSNAP_NAME[k])); if (+st.polarInc > 0) polarInc = +st.polarInc; if (+st.snapSpacing > 0) snapSpacing = +st.snapSpacing; if (+st.gridSpacing >= 0) gridSpacing = +st.gridSpacing; if (+st.ltscale > 0) ltscale = +st.ltscale; } } catch (e) { /* 무시 */ }
 $("btn-snap").addEventListener("click", () => { setSnap(!snapOn); cmdInput.focus(); });
 $("btn-ortho").addEventListener("click", () => { setOrtho(!orthoOn); cmdInput.focus(); });
 
@@ -4499,6 +4593,22 @@ function buildRibbon() {
         cmdInput.focus();
       });
       smalls.appendChild(el("div", { class: "layer" }, [sel]));
+      // 선종류 · 선가중치 · 투명도: 선택한 객체가 있으면 그 객체를, 없으면 새 객체 기본값을 바꿈
+      const applyProp = (key, v, label, show) => {
+        if (selected.size) {
+          const ids = new Set(selected);
+          change(() => { entities = entities.map(e => ids.has(e.id) ? (v === null ? (({ [key]: _, ...r }) => r)(e) : { ...e, [key]: v }) : e); }, label);
+          log(`${ids.size}개 객체의 ${label}을(를) ${show}(으)로 바꿨습니다.`); selected.clear(); render();
+        } else { if (key === "ltype") curLtype = v; else if (key === "lw") curLw = v; else curTransp = v; log(`새 객체 ${label}: ${show}`); }
+        cmdInput.focus();
+      };
+      const lts = el("select", { id: "ltype-select", "aria-label": "선종류", title: "선종류 (LT)" }, [el("option", { value: "", text: "선종류 ByLayer" }), ...Object.entries(CAD.LTYPES).map(([k, t]) => el("option", { value: k, text: `${k}  ${t.d.split(" ").slice(1).join(" ")}` }))]);
+      lts.addEventListener("change", () => applyProp("ltype", lts.value || null, "선종류", lts.value || "ByLayer"));
+      const lws = el("select", { id: "lw-select", "aria-label": "선가중치", title: "선가중치 (LW). 상태 표시줄의 선가중치 버튼으로 화면 표시" }, [el("option", { value: "", text: "선가중치 ByLayer" }), ...CAD.LWEIGHTS.map(v => el("option", { value: String(v), text: v.toFixed(2) + " mm" }))]);
+      lws.addEventListener("change", () => applyProp("lw", lws.value === "" ? null : +lws.value, "선가중치", lws.value === "" ? "ByLayer" : lws.value + " mm"));
+      const tps = el("select", { id: "transp-select", "aria-label": "투명도", title: "투명도 (0~90)" }, [el("option", { value: "", text: "투명도 ByLayer" }), ...[0, 10, 20, 30, 40, 50, 60, 70, 80, 90].map(v => el("option", { value: String(v), text: `투명도 ${v}` }))]);
+      tps.addEventListener("change", () => applyProp("transp", tps.value === "" ? null : +tps.value, "투명도", tps.value === "" ? "ByLayer" : tps.value));
+      for (const s1 of [lts, lws, tps]) smalls.appendChild(el("div", { class: "layer" }, [s1]));
     }
     for (const it of p.small || []) smalls.appendChild(buildButton(it, "S"));
     if (smalls.children.length) body.appendChild(smalls);
@@ -4731,7 +4841,15 @@ function refreshLayerUI() {
     lock.addEventListener("change", () => updateLayer(l.name, { locked: lock.checked }));
     color.addEventListener("change", () => updateLayer(l.name, { color: +color.value }));
     del.addEventListener("click", () => deleteLayer(l.name));
-    for (const node of [cur, name, on, frz, lock, el("span", { class: "csel" }, [sw, color]), del]) tr.appendChild(el("td", {}, [node]));
+    const lt = el("select", { class: "lltype", "aria-label": `${l.name} 선종류` }, Object.keys(CAD.LTYPES).map(k => el("option", { value: k, text: k })));
+    lt.value = l.ltype || "CONTINUOUS";
+    lt.addEventListener("change", () => updateLayer(l.name, { ltype: lt.value === "CONTINUOUS" ? undefined : lt.value }));
+    const lw = el("select", { class: "llw", "aria-label": `${l.name} 선가중치` }, [el("option", { value: "", text: "기본값" }), ...CAD.LWEIGHTS.map(v => el("option", { value: String(v), text: v.toFixed(2) + " mm" }))]);
+    lw.value = typeof l.lw === "number" ? String(l.lw) : "";
+    lw.addEventListener("change", () => updateLayer(l.name, { lw: lw.value === "" ? undefined : +lw.value }));
+    const tp = el("input", { type: "number", class: "ltransp", min: "0", max: "90", step: "1", value: String(l.transp || 0), "aria-label": `${l.name} 투명도` });
+    tp.addEventListener("change", () => { const v = Math.max(0, Math.min(90, Math.round(+tp.value || 0))); updateLayer(l.name, { transp: v || undefined }); });
+    for (const node of [cur, name, on, frz, lock, el("span", { class: "csel" }, [sw, color]), lt, lw, tp, del]) tr.appendChild(el("td", {}, [node]));
     return tr;
   }));
 }
@@ -4845,7 +4963,8 @@ function sanitize(data) {
   const valid = e => e && typeof e.id === "number" && CAD.TYPES[e.type] && CAD.TYPES[e.type].valid(e) && (e.type !== "insert" || Object.prototype.hasOwnProperty.call(bl, e.name));
   const ents = data && Array.isArray(data.entities) ? data.entities.filter(valid) : [];
   const okL = l => l && typeof l.name === "string" && l.name && CAD.ACI.hasOwnProperty(l.color);
-  const ls = data && Array.isArray(data.layers) ? data.layers.filter(okL).map(l => ({ name: l.name, color: l.color, on: l.on !== false, frozen: !!l.frozen, locked: !!l.locked })) : [];
+  const ls = data && Array.isArray(data.layers) ? data.layers.filter(okL).map(l => ({ name: l.name, color: l.color, on: l.on !== false, frozen: !!l.frozen, locked: !!l.locked,
+    ...(CAD.LTYPES[l.ltype] && l.ltype !== "CONTINUOUS" ? { ltype: l.ltype } : {}), ...(CAD.LWEIGHTS.includes(l.lw) ? { lw: l.lw } : {}), ...(l.transp > 0 && l.transp <= 90 ? { transp: +l.transp } : {}) })) : [];
   if (!ls.some(l => l.name === "0")) ls.unshift({ name: "0", color: 7, on: true, frozen: false, locked: false });
   const cl = data && ls.some(l => l.name === data.curLayer && !l.frozen) ? data.curLayer : "0";
   for (const e of ents) if (!ls.some(l => l.name === e.layer)) e.layer = "0";
@@ -4883,8 +5002,8 @@ const exportEnts = () => bedit ? bedit.main : entities; // 블록 편집기 안�
 function docName() { return (docs[curDoc] && docs[curDoc].name) || "drawing"; }
 function exportAs(kind) {
   const ents = exportEnts(), n = docName();
-  if (kind === "dxf") download(n + ".dxf", CAD.toDXF(ents, layers), "application/dxf");
-  else if (kind === "svg") download(n + ".svg", CAD.toSVG(ents, layers), "image/svg+xml");
+  if (kind === "dxf") download(n + ".dxf", CAD.toDXF(ents, layers, { ltscale }), "application/dxf");
+  else if (kind === "svg") download(n + ".svg", CAD.toSVG(ents, layers, { ltscale }), "image/svg+xml");
   else download(n + ".mcad", JSON.stringify({ format: "minicad", version: 1, entities: ents, layers, curLayer, blocks }), "application/json");
 }
 // 플롯: 도면 전체를 흰 바탕 PNG로
