@@ -162,6 +162,12 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
   background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.35);font-size:13px}
 .dlg[hidden]{display:none}
 .dsbody{padding:.5rem .7rem;display:grid;gap:.5rem}
+.dtable{border-collapse:collapse}
+.dtable th{font-weight:500;color:var(--muted);text-align:left;padding:.3rem .4rem;white-space:nowrap}
+.dtable td{padding:.2rem .4rem;border-top:1px solid var(--line);white-space:nowrap}
+.dtable input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:3px;padding:.1rem .3rem;width:8rem}
+.lhead select{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:3px}
+.dnote{margin:.3rem .6rem .5rem;color:var(--muted);font-size:12px}
 .dsbody fieldset{border:1px solid var(--line);border-radius:5px;padding:.4rem .6rem;margin:0}
 .dsbody input[type=number]{width:6rem;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:3px}
 .dsbody select{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:3px}
@@ -243,6 +249,7 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
 <div class="menu" id="menu-REDO" role="menu" hidden></div>
 <div class="menu" id="menu-DOCS" role="menu" hidden></div>
 <input id="open-file" type="file" accept=".mcad,.json,.dxf" hidden>
+<input id="xref-file" type="file" accept=".mcad,.json,.dxf" hidden>
 <div id="wrap">
   <section id="startpage" hidden aria-label="시작">
     <h2>시작</h2>
@@ -297,6 +304,10 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
       <dt>B / I</dt><dd>블록 작성(이름 → 기준점 → 객체) / 삽입(S=축척, R=회전)</dd>
       <dt>BE / ATT</dt><dd>블록 편집기 / 속성 정의</dd>
       <dt>EATTEDIT / DETECT</dt><dd>속성 편집 / 탐지(같은 모양을 찾아 블록으로 묶기)</dd>
+      <dt>W / BATTMAN</dt><dd>블록 쓰기(블록·전체·객체를 .mcad 파일로) / 블록 속성 관리자(태그·프롬프트·기본값·순서, 삽입에 바로 동기화)</dd>
+      <dt>XA / XR / XCLIP</dt><dd>외부 참조 부착(.mcad·.dxf) / 외부 참조 목록(다시 로드·분리·결합) / 블록·참조 자르기(직사각형·다각형, ON·OFF·D)</dd>
+      <dt>REFEDIT / REFCLOSE</dt><dd>참조 편집 / 저장(S)·취소(D)</dd>
+      <dt>BVSTATE / BVHIDE / BVSHOW</dt><dd>동적 블록 가시성 상태: 블록 편집기에서 상태 만들기 → 숨길 객체 고르기. 도면에서는 BVSTATE로 선택한 블록의 상태 바꾸기</dd>
     </dl>
     <h2>추가 도구 (패널 제목 ▾로 펼치기)</h2>
     <dl>
@@ -355,6 +366,15 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
   </section>
   <canvas id="cv" aria-label="도면 영역. 명령줄로 조작합니다." role="img"></canvas>
   <div id="dyn" aria-hidden="true" hidden></div>
+  <section id="xrefs" class="dlg" hidden role="dialog" aria-labelledby="xr-title">
+    <div class="lhead"><h2 id="xr-title">외부 참조</h2><button id="xr-attach" type="button">DWG(도면) 부착</button><button id="xr-close" type="button">닫기</button></div>
+    <div class="lscroll"><table class="dtable"><thead><tr><th>참조 이름</th><th>파일</th><th>상태</th><th>삽입</th><th></th></tr></thead><tbody id="xr-body"></tbody></table></div>
+  </section>
+  <section id="battman" class="dlg" hidden role="dialog" aria-labelledby="ba-title">
+    <div class="lhead"><h2 id="ba-title">블록 속성 관리자</h2><label>블록 <select id="ba-block"></select></label><button id="ba-close" type="button">닫기</button></div>
+    <div class="lscroll"><table class="dtable"><thead><tr><th>태그</th><th>프롬프트</th><th>기본값</th><th></th></tr></thead><tbody id="ba-body"></tbody></table></div>
+    <p class="dnote">바꾼 내용은 이 블록의 모든 삽입에 바로 반영됩니다(동기화).</p>
+  </section>
   <section id="dsettings" class="dlg" hidden role="dialog" aria-labelledby="ds-title">
     <div class="lhead"><h2 id="ds-title">제도 설정</h2><button id="ds-close" type="button">닫기</button></div>
     <div class="lscroll dsbody">
@@ -781,8 +801,9 @@ const hasBlock = n => Object.prototype.hasOwnProperty.call(BLOCKS, n);
 function expand(e, depth = 0) {
   const def = hasBlock(e.name) ? BLOCKS[e.name] : null;
   if (!def || depth > 8) return [];
-  const out = [];
+  const out = [], vs = Array.isArray(def.states) && def.states.length ? (def.states.includes(e.vis) ? e.vis : def.states[0]) : null;
   for (const c0 of def.ents) {
+    if (vs && Array.isArray(c0.hideIn) && c0.hideIn.includes(vs)) continue; // 가시성 상태
     const c = place(e, c0);
     if (c.type === "insert") out.push(...expand(c, depth + 1)); else out.push(c);
   }
@@ -1109,6 +1130,7 @@ function transform(e, f) {
     const p = P(e.x, e.y); q.x = p.x; q.y = p.y;
     if (f.mir !== null) { q.sy = -e.sy; q.rot = 2 * f.mir - (e.rot || 0); } else q.rot = (e.rot || 0) + f.rot;
     q.sx = e.sx * f.s; q.sy = q.sy * f.s;
+    if (e.clip) q.clip = { ...e.clip, pts: e.clip.pts.map(p => f.pt(p)) };
   } else if (e.type === "text" || e.type === "mtext" || e.type === "table" || e.type === "attdef") {
     const p = P(e.x, e.y); q.x = p.x; q.y = p.y; q.h = e.h * f.s;
     if (e.type !== "table") q.rot = f.mir !== null ? (e.rot || 0) : (e.rot || 0) + f.rot; // 대칭 시 문자는 뒤집지 않음 (MIRRTEXT=0)
@@ -1583,7 +1605,7 @@ const cv = $("cv");
 let ctx = cv.getContext("2d");
 let entities = [], nextId = 1;
 let layers = [{ name: "0", color: 7, on: true, frozen: false, locked: false }], curLayer = "0";
-let blocks = {}, bedit = null; // bedit = 블록 편집기 상태
+let blocks = {}, bedit = null, refEditOK = false; // bedit = 블록 편집기 상태
 const setBlocks = b => { blocks = Object.assign(Object.create(null), b); CAD.setBlocks(blocks); };
 const layerOf = e => layers.find(l => l.name === (e.layer || "0")) || layers[0];
 const isVisible = e => { const l = layerOf(e); return l.on && !l.frozen; };
@@ -1772,19 +1794,23 @@ function drawEntities() {
   ctx.lineWidth = 1.2;
   for (const e0 of entities) {
     if (!isVisible(e0)) continue;
-    const sel0 = selected.has(e0.id);
+    const sel0 = selected.has(e0.id), isX = e0.type === "insert" && blocks[e0.name] && blocks[e0.name].xref;
+    const clipOn = e0.type === "insert" && e0.clip && e0.clip.on !== false && e0.clip.pts.length >= 3;
+    if (clipOn) { ctx.save(); ctx.beginPath(); e0.clip.pts.forEach((p, i) => { const q = w2s(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.closePath(); ctx.clip(); }
     for (const e of e0.type === "insert" ? CAD.expand(e0) : [e0]) {
     if (!isVisible(e)) continue;
     const sel = sel0, l = layerOf(e);
     const ci = e.color || e0.color || l.color; // 객체 색 > 블록 색 > 도면층 색
     ctx.strokeStyle = sel ? colors.sel : (CAD.ACI[ci] || colors.ent);
     const st = propsOf(e, e0);
-    ctx.globalAlpha = (l.locked || layerOf(e0).locked ? 0.45 : 1) * (1 - st.transp / 100); // 잠긴 도면층은 흐리게
+    ctx.globalAlpha = (l.locked || layerOf(e0).locked ? 0.45 : 1) * (1 - st.transp / 100) * (isX ? 0.6 : 1) // 잠긴 도면층 · 외부 참조는 흐리게
+      * (bedit && bedit.vstate && Array.isArray(e.hideIn) && e.hideIn.includes(bedit.vstate) ? 0.25 : 1); // 블록 편집기: 현재 가시성 상태에서 숨긴 객체
     ctx.lineWidth = lwtOn ? lwPx(st.lw) : 1.2;
     ctx.setLineDash(sel ? [6, 4] : dashPx(st.ltype, st.lts));
     ctx.lineCap = st.ltype && CAD.LTYPES[st.ltype].p.includes(0) ? "round" : "butt";
     drawEntity(e);
     }
+    if (clipOn) { ctx.restore(); if (sel0) { ctx.save(); ctx.strokeStyle = colors.sel; ctx.setLineDash([2, 3]); ctx.beginPath(); e0.clip.pts.forEach((p, i) => { const q = w2s(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.closePath(); ctx.stroke(); ctx.restore(); } }
   }
   ctx.globalAlpha = 1; ctx.lineWidth = 1.2; ctx.lineCap = "butt";
   ctx.setLineDash([]);
@@ -3113,11 +3139,113 @@ const COMMANDS = {
     };
     return st;
   },
+  WBLOCK() {
+    let src = null, step = "mode", bname = null;
+    const usedBlocks = list => { const out = {}, walk = l => l.forEach(c => { if (c.type === "insert" && blocks[c.name] && !out[c.name]) { out[c.name] = blocks[c.name]; walk(blocks[c.name].ents); } }); walk(list); return out; };
+    const write = fname => {
+      const ents = src.map((e, i) => ({ ...JSON.parse(JSON.stringify(e)), id: i + 1 }));
+      const data = { format: "minicad", version: 1, entities: ents, layers, curLayer: "0", blocks: usedBlocks(ents) };
+      download((fname || "새 블록").replace(/\.mcad$/i, "") + ".mcad", JSON.stringify(data), "application/json");
+      log(`${ents.length}개 객체를 파일로 썼습니다.`); selected.clear(); finish();
+    };
+    const st = {
+      raw: () => step === "name" || step === "file",
+      prompt: () => ({ mode: "옵션 [블록(B)/전체 도면(E)/객체(O)] <객체>:", name: "블록 이름 입력:", base: "기준점 지정 <0,0>:", file: `파일 이름 <${bname || "새 블록"}>:` }[step]),
+      text(t) { const k = t.toUpperCase();
+        if (step === "mode") { if (k === "B") { step = "name"; return; } if (k === "E") { src = exportEnts(); bname = docName(); step = "file"; return; }
+          if (k === "O") return st.enter(); return log("B, E 또는 O를 입력하세요."); }
+        if (step === "name") { if (!CAD.hasBlock(t)) return log(`블록을 찾을 수 없습니다: ${t}`); bname = t; src = blocks[t].ents; step = "file"; return; }
+        if (step === "file") return write(t.trim() || bname);
+        const p = parsePt(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다."); },
+      point(p) { if (step !== "base") return; src = src.map(e => CAD.transform(e, CAD.XF.move(-p.x, -p.y))); step = "file"; },
+      enter() {
+        if (step === "mode") { cmd = selectThen(() => { src = selEnts(); if (!src.length) { finish(); return null; } step = "base"; return st; }, "파일로 쓸 객체 선택 [엔터=완료]:"); return; }
+        if (step === "base") { step = "file"; return; }
+        if (step === "file") return write(bname);
+        finish(); },
+    };
+    return st;
+  },
+  XATTACH() { $("xref-file").click(); return null; },
+  XREF() { openXrefs(); return null; },
+  REFEDIT() {
+    const st = { prompt: () => "참조 선택 (외부 참조 또는 블록):",
+      pickOne(raw) { const e = hitTest(raw); if (!e || e.type !== "insert") return log("외부 참조나 블록을 선택하세요.");
+        finish(); refEditOK = true; COMMANDS.BEDIT(e.name); refEditOK = false;
+        if (bedit) log("참조 편집 중: 저장하려면 REFCLOSE → S (외부 참조는 이 도면 안의 사본이 바뀝니다. WBLOCK으로 파일에 다시 쓸 수 있습니다)."); },
+      text() { log("화면에서 참조를 클릭하세요."); }, enter() { finish(); } };
+    return st;
+  },
+  REFCLOSE() {
+    if (!bedit) { log("편집 중인 참조가 없습니다."); return null; }
+    const st = { prompt: () => "옵션 입력 [저장(S)/취소(D)] <저장>:",
+      text(t) { const k = t.toUpperCase(); if (k === "S" || k === "D") { finish(); closeBedit(k === "S"); } else log("S 또는 D를 입력하세요."); },
+      enter() { finish(); closeBedit(true); } };
+    return st;
+  },
+  XCLIP() {
+    return selectThen(() => {
+      const ins = selEnts().filter(e => e.type === "insert");
+      if (!ins.length) { log("블록이나 외부 참조를 선택하세요."); selected.clear(); return null; }
+      const ids = new Set(ins.map(e => e.id)), pts = [];
+      let step = "opt", a = null;
+      const setClip = fn => { change(() => { entities = entities.map(e => ids.has(e.id) ? fn(e) : e); }, "XCLIP"); selected.clear(); finish(); };
+      const rect = (p, q) => [{ x: p.x, y: p.y }, { x: q.x, y: p.y }, { x: q.x, y: q.y }, { x: p.x, y: q.y }];
+      const st = {
+        prompt: () => ({ opt: "자르기 옵션 입력 [켜기(ON)/끄기(OFF)/삭제(D)/새 경계(N)] <새 경계>:", kind: "[다각형(P)/직사각형(R)] <직사각형>:", r1: "첫 번째 구석 지정:", r2: "반대 구석 지정:", poly: "다각형의 점 지정 [엔터=완료]:" }[step]),
+        base: () => step === "r2" ? a : pts[pts.length - 1] || null,
+        text(t) { const k = t.toUpperCase();
+          if (step === "opt") { if (k === "ON" || k === "OFF") return setClip(e => e.clip ? { ...e, clip: { ...e.clip, on: k === "ON" } } : e);
+            if (k === "D") return setClip(e => { const { clip, ...r } = e; return r; }); if (k === "N") { step = "kind"; return; } return log("ON, OFF, D 또는 N을 입력하세요."); }
+          if (step === "kind") { if (k === "P") { step = "poly"; return; } if (k === "R") { step = "r1"; return; } return log("P 또는 R을 입력하세요."); }
+          const p = pointFromText(t, st.base()); if (p) st.point(p); else log("잘못된 점 입력입니다."); },
+        point(p) { lastPt = p;
+          if (step === "r1") { a = p; step = "r2"; return; }
+          if (step === "r2") { if (p.x === a.x || p.y === a.y) return log("너비와 높이가 0이 아니어야 합니다."); const P = rect(a, p); return setClip(e => ({ ...e, clip: { on: true, pts: P } })); }
+          if (step === "poly") pts.push(p); },
+        enter() { if (step === "opt") { step = "kind"; return; } if (step === "kind") { step = "r1"; return; }
+          if (step === "poly") { if (pts.length < 3) return log("점이 3개 이상 필요합니다."); const P = pts.slice(); return setClip(e => ({ ...e, clip: { on: true, pts: P } })); }
+          selected.clear(); finish(); },
+        preview: () => step === "r2" ? [{ type: "pline", closed: true, pts: rect(a, mouse.w) }] : step === "poly" && pts.length ? [{ type: "pline", closed: false, pts: [...pts, mouse.w] }] : null,
+      };
+      return st;
+    }, "자를 블록·외부 참조 선택 [엔터=완료]:");
+  },
+  BATTMAN() { openBattman(); return null; },
+  BVSTATE() {
+    if (bedit) { // 블록 편집기: 가시성 상태 만들기·고르기·지우기
+      const st = { raw: () => step === "new",
+        prompt: () => step === "new" ? "새 가시성 상태 이름:" : step === "cur" ? `현재 상태로 할 이름 [${bedit.states.join("/")}]:` : step === "del" ? "지울 상태 이름:"
+          : `가시성 상태: ${bedit.states.length ? bedit.states.join(", ") + " (현재 " + bedit.vstate + ")" : "없음"}  옵션 [새로 만들기(N)/현재(C)/삭제(D)]:`,
+        text(t) { const k = t.toUpperCase(), v = t.trim();
+          if (step === "new") { if (!v || bedit.states.includes(v)) return log("비어 있지 않은 새 이름을 입력하세요."); bedit.states.push(v); bedit.vstate = v; log(`가시성 상태 "${v}"을(를) 만들었습니다. BVHIDE로 이 상태에서 숨길 객체를 고르세요.`); render(); return finish(); }
+          if (step === "cur") { if (!bedit.states.includes(v)) return log("목록의 이름을 입력하세요."); bedit.vstate = v; render(); return finish(); }
+          if (step === "del") { if (!bedit.states.includes(v)) return log("목록의 이름을 입력하세요."); bedit.states = bedit.states.filter(s => s !== v); bedit.vstate = bedit.states[0] || null; render(); return finish(); }
+          if (k === "N") step = "new"; else if (k === "C" && bedit.states.length) step = "cur"; else if (k === "D" && bedit.states.length) step = "del"; else log("N, C 또는 D를 입력하세요."); },
+        enter() { finish(); } };
+      let step = "opt";
+      return st;
+    }
+    // 도면: 선택한 블록의 가시성 상태 바꾸기
+    return selectThen(() => {
+      const ins = selEnts().filter(e => e.type === "insert" && blocks[e.name] && (blocks[e.name].states || []).length);
+      if (!ins.length) { log("가시성 상태가 있는 블록을 선택하세요."); selected.clear(); return null; }
+      const states = blocks[ins[0].name].states, ids = new Set(ins.map(e => e.id));
+      return { raw: () => true, prompt: () => `가시성 상태 [${states.join("/")}] <${ins[0].vis || states[0]}>:`,
+        text(t) { const v = t.trim(); if (!states.includes(v)) return log("목록의 상태 이름을 입력하세요.");
+          change(() => { entities = entities.map(e => ids.has(e.id) ? { ...e, vis: v } : e); }, "가시성 상태"); log(`${ids.size}개 블록을 "${v}" 상태로 바꿨습니다.`); selected.clear(); finish(); },
+        enter() { selected.clear(); finish(); } };
+    }, "가시성 상태를 바꿀 블록 선택 [엔터=완료]:");
+  },
+  BVHIDE() { return bvToggle(true); },
+  BVSHOW() { return bvToggle(false); },
   BEDIT(opt) {
     const sel = selEnts().find(e => e.type === "insert");
     const go = name => {
       if (!CAD.hasBlock(name)) { log(`블록을 찾을 수 없습니다: ${name}`); return false; }
-      bedit = { name, main: entities, undo: undoStack.splice(0), redo: redoStack.splice(0) };
+      if (blocks[name].xref && !refEditOK) { log("외부 참조는 REFEDIT로 편집하세요."); return false; }
+      refEditOK = false;
+      bedit = { name, main: entities, undo: undoStack.splice(0), redo: redoStack.splice(0), states: [...(blocks[name].states || [])], vstate: (blocks[name].states || [])[0] || null };
       selected.clear();
       entities = blocks[name].ents.map(c => ({ ...JSON.parse(JSON.stringify(c)), id: nextId++ }));
       $("bedit-name").textContent = name; $("bedit-bar").hidden = false;
@@ -3767,7 +3895,7 @@ const COMMANDS = {
     };
   },
 };
-const ALIASES = { DOR: "DIMORDINATE", DAR: "DIMARC", DCO: "DIMCONTINUE", DBA: "DIMBASELINE", TOL: "TOLERANCE", CM: "CENTERMARK", LT: "LINETYPE", LTYPE: "LINETYPE", LW: "LWEIGHT", LTS: "LTSCALE", CETRANSPARENCY: "TRANSPARENCY", OS: "OSNAP", DS: "DSETTINGS", SE: "DSETTINGS", SN: "SNAP", AL: "ALIGN", PE: "PEDIT", MA: "MATCHPROP", G: "GROUP", DI: "DIST", AA: "AREA", DAL: "DIMALIGNED", DAN: "DIMANGULAR", DRA: "DIMRADIUS", DDI: "DIMDIAMETER", BR: "BREAK", J: "JOIN", LEN: "LENGTHEN", DR: "DRAWORDER", POL: "POLYGON", SPL: "SPLINE", XL: "XLINE", PO: "POINT", DO: "DONUT", DIV: "DIVIDE", ME: "MEASURE", RC: "REVCLOUD", NEW: "QNEW", SAVE: "QSAVE", PRINT: "PLOT", EXPORT: "SAVEAS", B: "BLOCK", I: "INSERT", BE: "BEDIT", ATT: "ATTDEF", DETECT: "DETECT", DT: "TEXT", T: "MTEXT", MT: "MTEXT", DLI: "DIMLINEAR", MLD: "MLEADER", LE: "MLEADER", TB: "TABLE", ED: "TEXTEDIT", DDEDIT: "TEXTEDIT", LA: "LAYER", L: "LINE", PL: "PLINE", C: "CIRCLE", A: "ARC", REC: "RECTANG", EL: "ELLIPSE", E: "ERASE", U: "UNDO", Z: "ZOOM",
+const ALIASES = { W: "WBLOCK", XA: "XATTACH", XR: "XREF", DOR: "DIMORDINATE", DAR: "DIMARC", DCO: "DIMCONTINUE", DBA: "DIMBASELINE", TOL: "TOLERANCE", CM: "CENTERMARK", LT: "LINETYPE", LTYPE: "LINETYPE", LW: "LWEIGHT", LTS: "LTSCALE", CETRANSPARENCY: "TRANSPARENCY", OS: "OSNAP", DS: "DSETTINGS", SE: "DSETTINGS", SN: "SNAP", AL: "ALIGN", PE: "PEDIT", MA: "MATCHPROP", G: "GROUP", DI: "DIST", AA: "AREA", DAL: "DIMALIGNED", DAN: "DIMANGULAR", DRA: "DIMRADIUS", DDI: "DIMDIAMETER", BR: "BREAK", J: "JOIN", LEN: "LENGTHEN", DR: "DRAWORDER", POL: "POLYGON", SPL: "SPLINE", XL: "XLINE", PO: "POINT", DO: "DONUT", DIV: "DIVIDE", ME: "MEASURE", RC: "REVCLOUD", NEW: "QNEW", SAVE: "QSAVE", PRINT: "PLOT", EXPORT: "SAVEAS", B: "BLOCK", I: "INSERT", BE: "BEDIT", ATT: "ATTDEF", DETECT: "DETECT", DT: "TEXT", T: "MTEXT", MT: "MTEXT", DLI: "DIMLINEAR", MLD: "MLEADER", LE: "MLEADER", TB: "TABLE", ED: "TEXTEDIT", DDEDIT: "TEXTEDIT", LA: "LAYER", L: "LINE", PL: "PLINE", C: "CIRCLE", A: "ARC", REC: "RECTANG", EL: "ELLIPSE", E: "ERASE", U: "UNDO", Z: "ZOOM",
   H: "HATCH", BH: "HATCH", F: "FILLET", CHA: "CHAMFER", S: "STRETCH", AR: "ARRAY",
   M: "MOVE", CO: "COPY", CP: "COPY", RO: "ROTATE", SC: "SCALE", MI: "MIRROR", O: "OFFSET", TR: "TRIM", EX: "EXTEND", X: "EXPLODE" };
 
@@ -4042,6 +4170,129 @@ function chainDim(baseline) {
   return st;
 }
 function UNDO_ONE() { if (undoStack.length) { const u = undoStack.pop(); redoStack.push({ s: snapshot(), label: u.label }); restore(u.s); save(); render(); } }
+
+// 블록 편집기: 현재 가시성 상태에서 숨기기/보이기
+function bvToggle(hide) {
+  if (!bedit || !bedit.vstate) { log("블록 편집기에서 BVSTATE → N으로 가시성 상태를 먼저 만드세요."); return null; }
+  return selectThen(() => {
+    const ids = new Set(selected), s = bedit.vstate;
+    change(() => { entities = entities.map(e => { if (!ids.has(e.id)) return e; const h = new Set(e.hideIn || []); if (hide) h.add(s); else h.delete(s); const q = { ...e, hideIn: [...h] }; if (!q.hideIn.length) delete q.hideIn; return q; }); }, hide ? "BVHIDE" : "BVSHOW");
+    log(`${ids.size}개 객체를 "${s}" 상태에서 ${hide ? "숨겼" : "보이게 했"}습니다.`); selected.clear(); return null;
+  }, `"${bedit.vstate}" 상태에서 ${hide ? "숨길" : "보일"} 객체 선택 [엔터=완료]:`);
+}
+
+/* ===== 외부 참조 ===== */
+async function readDrawing(f) {
+  const text = await f.text();
+  if (/\.dxf$/i.test(f.name)) return sanitize(CAD.parseDXF(text).data);
+  let j = null; try { j = JSON.parse(text); } catch (e) { j = null; }
+  return j && Array.isArray(j.entities) ? sanitize(j) : null;
+}
+// 파일 내용을 외부 참조 블록으로 (도면층·중첩 블록 이름 앞에 "이름|")
+function attachXref(name, d, fname) {
+  const pre = name + "|", mapL = l => (l || "0") === "0" ? "0" : pre + l;
+  const fix = c => { const q = { ...JSON.parse(JSON.stringify(c)), layer: mapL(c.layer) }; delete q.id; if (q.type === "insert") q.name = pre + q.name; return q; };
+  const nb = {};
+  for (const [bn, def] of Object.entries(d.blocks || {})) nb[pre + bn] = { ...def, ents: def.ents.map(fix) };
+  const keep = Object.fromEntries(Object.entries(blocks).filter(([bn]) => !bn.startsWith(pre)));
+  setBlocks({ ...keep, ...nb, [name]: { ents: d.entities.map(fix), xref: { file: fname } } });
+  for (const l of d.layers) if (l.name !== "0" && !layers.some(x => x.name === pre + l.name)) layers = [...layers, { ...l, name: pre + l.name }];
+  refreshLayerUI();
+}
+let xrefReload = null;
+$("xref-file").addEventListener("change", async () => {
+  const f = $("xref-file").files[0]; $("xref-file").value = "";
+  if (!f) { xrefReload = null; return; }
+  const d = await readDrawing(f);
+  if (!d) { log("열 수 없는 파일입니다."); xrefReload = null; return; }
+  if (xrefReload) { const n = xrefReload; xrefReload = null; change(() => attachXref(n, d, f.name), "외부 참조 다시 로드"); log(`외부 참조 ${n}을(를) 다시 로드했습니다.`); refreshXrefs(); return; }
+  let base = f.name.replace(/\.[^.]+$/, "") || "참조", name = base, k = 2;
+  while (CAD.hasBlock(name)) name = `${base}(${k++})`;
+  change(() => attachXref(name, d, f.name), "외부 참조 부착");
+  log(`외부 참조 ${name}을(를) 부착했습니다. 삽입점을 지정하세요.`); refreshXrefs();
+  if (cmd) esc(); log(`${IDLE} INSERT`); start("INSERT", name); cmdInput.focus();
+});
+function refreshXrefs() {
+  const body = $("xr-body"); if (!body) return;
+  const xs = Object.entries(blocks).filter(([, d]) => d.xref);
+  body.replaceChildren(...(xs.length ? xs.map(([n, d]) => {
+    const cnt = entities.filter(e => e.type === "insert" && e.name === n).length;
+    const btn = (t, fn) => { const b = el("button", { type: "button", text: t }); b.addEventListener("click", fn); return b; };
+    return el("tr", { "data-name": n }, [el("td", { text: n }), el("td", { text: d.xref.file }), el("td", { text: "로드됨" }), el("td", { text: String(cnt) }),
+      el("td", {}, [btn("다시 로드", () => { xrefReload = n; $("xref-file").click(); }), btn("분리", () => detachXref(n)), btn("결합", () => bindXref(n))])]);
+  }) : [el("tr", {}, [el("td", { colspan: "5", text: "부착된 외부 참조가 없습니다." })])]));
+}
+function detachXref(n) {
+  const pre = n + "|";
+  change(() => {
+    entities = entities.filter(e => !(e.type === "insert" && (e.name === n || e.name.startsWith(pre))));
+    setBlocks(Object.fromEntries(Object.entries(blocks).filter(([bn]) => bn !== n && !bn.startsWith(pre))));
+    layers = layers.filter(l => !l.name.startsWith(pre) || entities.some(e => e.layer === l.name));
+    if (!layers.some(l => l.name === curLayer)) curLayer = "0";
+  }, "외부 참조 분리");
+  refreshLayerUI(); refreshXrefs(); log(`외부 참조 ${n}을(를) 분리했습니다.`);
+}
+function bindXref(n) {
+  const pre = n + "|", rn = s => s.startsWith(pre) ? n + "$0$" + s.slice(pre.length) : s;
+  change(() => {
+    const fixE = c => ({ ...c, layer: rn(c.layer || "0"), ...(c.type === "insert" ? { name: rn(c.name) } : {}) });
+    const nb = {};
+    for (const [bn, d] of Object.entries(blocks)) { const { xref, ...rest } = d; nb[rn(bn)] = bn === n ? { ...rest, ents: d.ents.map(fixE) } : { ...d, ents: d.ents.map(fixE) }; }
+    setBlocks(nb);
+    entities = entities.map(e => e.type === "insert" ? { ...e, name: rn(e.name) } : e);
+    layers = layers.map(l => ({ ...l, name: rn(l.name) }));
+  }, "외부 참조 결합");
+  refreshLayerUI(); refreshXrefs(); log(`외부 참조 ${n}을(를) 도면에 결합했습니다(일반 블록).`);
+}
+function openXrefs() { refreshXrefs(); $("xrefs").hidden = false; $("xr-attach").focus(); }
+$("xr-attach").addEventListener("click", () => { xrefReload = null; $("xref-file").click(); });
+$("xr-close").addEventListener("click", () => { $("xrefs").hidden = true; cmdInput.focus(); });
+$("xrefs").addEventListener("keydown", ev => { if (ev.key === "Escape") { ev.stopPropagation(); $("xrefs").hidden = true; cmdInput.focus(); } });
+
+/* ===== 블록 속성 관리자 ===== */
+function openBattman() {
+  const sel = $("ba-block"), names = Object.keys(blocks).filter(n => blocks[n].ents.some(c => c.type === "attdef"));
+  if (!names.length) { log("속성이 있는 블록이 없습니다. ATTDEF로 속성을 정의한 뒤 BLOCK으로 만드세요."); return; }
+  const cur = names.includes(sel.value) ? sel.value : names[0];
+  sel.replaceChildren(...names.map(n => el("option", { value: n, text: n }))); sel.value = cur;
+  renderBattman(); $("battman").hidden = false; sel.focus();
+}
+function battEdit(name, fn, label) {
+  change(() => {
+    const def = blocks[name], before = def.ents.filter(c => c.type === "attdef").map(c => c.tag);
+    const ents = fn(def.ents.map(c => ({ ...c })));
+    const after = ents.filter(c => c.type === "attdef");
+    setBlocks({ ...blocks, [name]: { ...def, ents } });
+    // 동기화: 태그 이름 변경·삭제·추가를 삽입에 반영
+    entities = entities.map(e => {
+      if (e.type !== "insert" || e.name !== name) return e;
+      const old = e.attrs || {}, at = {};
+      after.forEach((a, i) => { const prev = before[i] !== undefined && label.startsWith("이름") && a._from === before[i] ? before[i] : a._from || a.tag; at[a.tag] = old[prev] !== undefined ? old[prev] : (a.def || ""); });
+      return { ...e, attrs: at };
+    });
+    setBlocks(Object.fromEntries(Object.entries(blocks).map(([n, d]) => [n, n === name ? { ...d, ents: d.ents.map(c => { const { _from, ...r } = c; return r; }) } : d])));
+  }, "BATTMAN " + label);
+  renderBattman();
+}
+function renderBattman() {
+  const name = $("ba-block").value, def = blocks[name]; if (!def) return;
+  const atts = def.ents.map((c, i) => [c, i]).filter(([c]) => c.type === "attdef");
+  $("ba-body").replaceChildren(...atts.map(([a, idx], k) => {
+    const inp = (v, key, label) => { const x = el("input", { value: v || "", "aria-label": `${a.tag} ${label}` });
+      x.addEventListener("change", () => { const nv = x.value.trim(); if (key === "tag" && (!nv || atts.some(([o]) => o !== a && o.tag === nv))) { log("태그는 비어 있지 않고 겹치지 않아야 합니다."); x.value = a.tag; return; }
+        battEdit(name, ents => ents.map((c, i) => i === idx ? { ...c, [key]: nv, _from: a.tag } : c.type === "attdef" ? { ...c, _from: c.tag } : c), (key === "tag" ? "이름 " : "") + label); });
+      return x; };
+    const btn = (t, lab, fn) => { const b = el("button", { type: "button", text: t, "aria-label": `${a.tag} ${lab}` }); b.addEventListener("click", fn); return b; };
+    const move = d => battEdit(name, ents => { const pos = atts.map(([, i]) => i), j = k + d; if (j < 0 || j >= pos.length) return ents.map(c => c.type === "attdef" ? { ...c, _from: c.tag } : c);
+      const out = ents.map(c => c.type === "attdef" ? { ...c, _from: c.tag } : c); [out[pos[k]], out[pos[j]]] = [out[pos[j]], out[pos[k]]]; return out; }, "순서");
+    return el("tr", { "data-tag": a.tag }, [el("td", {}, [inp(a.tag, "tag", "태그")]), el("td", {}, [inp(a.prompt, "prompt", "프롬프트")]), el("td", {}, [inp(a.def, "def", "기본값")]),
+      el("td", {}, [btn("위로", "위로", () => move(-1)), btn("아래로", "아래로", () => move(1)),
+        btn("제거", "제거", () => battEdit(name, ents => ents.filter((c, i) => i !== idx).map(c => c.type === "attdef" ? { ...c, _from: c.tag } : c), "제거"))])]);
+  }));
+}
+$("ba-block").addEventListener("change", renderBattman);
+$("ba-close").addEventListener("click", () => { $("battman").hidden = true; cmdInput.focus(); });
+$("battman").addEventListener("keydown", ev => { if (ev.key === "Escape") { ev.stopPropagation(); $("battman").hidden = true; cmdInput.focus(); } });
 
 function circDim(kind) {
   let circ = null;
@@ -4679,7 +4930,9 @@ const RIBBON_HOME = [
       { cmd: "LAYMRG", label: "도면층 병합", icon: "layer" }, { cmd: "LAYDEL", label: "도면층 삭제", icon: "erase" }] },
   { title: "블록", large: [{ cmd: "INSERT", label: "삽입", icon: "insert", key: "I", menu: [] }, { cmd: "DETECT", label: "탐지", icon: "detect" }],
     small: [{ cmd: "BLOCK", label: "작성", icon: "block", key: "B" }, { cmd: "BEDIT", label: "편집", icon: "bedit", key: "BE" }, { cmd: "EATTEDIT", label: "속성 편집", icon: "attedit" },
-      { cmd: "ATTDEF", label: "속성 정의", icon: "attdef", key: "ATT" }] },
+      { cmd: "ATTDEF", label: "속성 정의", icon: "attdef", key: "ATT" }],
+    more: [{ cmd: "WBLOCK", label: "블록 쓰기", icon: "save", key: "W" }, { cmd: "BATTMAN", label: "속성 관리", icon: "attdef" }, { cmd: "BVSTATE", label: "가시성 상태", icon: "layiso" },
+      { cmd: "XATTACH", label: "외부 참조 부착", icon: "insert", key: "XA" }, { cmd: "XREF", label: "외부 참조", icon: "layer", key: "XR" }, { cmd: "REFEDIT", label: "참조 편집", icon: "bedit" }, { cmd: "XCLIP", label: "자르기", icon: "trim" }] },
   { title: "특성", large: [{ cmd: "MATCHPROP", label: "특성 일치", icon: "matchprop", key: "MA" }], colorBox: true },
   { title: "그룹", large: [{ cmd: "GROUP", label: "그룹", icon: "group", key: "G" }], small: [{ cmd: "UNGROUP", label: "그룹 해제", icon: "ungroup" }] },
   { title: "유틸리티", large: [{ cmd: "DIST", label: "측정", icon: "measuregeom", key: "DI", menu: [["DIST", "거리"], ["MEASURERAD", "반지름"], ["MEASUREANG", "각도"], ["AREA", "면적"]] }],
@@ -4725,6 +4978,8 @@ const TABS = {
   "삽입": [
     { title: "블록", large: [{ cmd: "INSERT", label: "삽입", icon: "insert", key: "I", menu: [] }], small: [{ cmd: "BLOCK", label: "작성", icon: "block", key: "B" }, { cmd: "BEDIT", label: "편집", icon: "bedit", key: "BE" }, { cmd: "EATTEDIT", label: "속성 편집", icon: "attedit" }] },
     { title: "블록 정의", large: [{ cmd: "BLOCK", label: "블록 작성", icon: "block", key: "B" }], small: [{ cmd: "ATTDEF", label: "속성 정의", icon: "attdef", key: "ATT" }, { cmd: "DETECT", label: "탐지", icon: "detect" }] },
+    { title: "참조", large: [{ cmd: "XATTACH", label: "부착", icon: "insert", key: "XA" }], small: [{ cmd: "XREF", label: "외부 참조", icon: "layer", key: "XR" }, { cmd: "XCLIP", label: "자르기", icon: "trim" }, { cmd: "REFEDIT", label: "참조 편집", icon: "bedit" }] },
+    { title: "블록 관리", small: [{ cmd: "WBLOCK", label: "블록 쓰기", icon: "save", key: "W" }, { cmd: "BATTMAN", label: "속성 관리", icon: "attdef" }, { cmd: "BVSTATE", label: "가시성 상태", icon: "layiso" }] },
     { title: "가져오기", large: [{ cmd: "OPEN", label: "DXF 열기", icon: "open" }] },
   ],
   "주석": [
@@ -5053,12 +5308,14 @@ $("layers").addEventListener("keydown", ev => { if (ev.key === "Escape") { ev.st
 function closeBedit(saveIt) {
   if (!bedit) return;
   if (cmd) esc();
-  const { name, main, undo, redo } = bedit, edited = entities.map(e => { const q = JSON.parse(JSON.stringify(e)); delete q.id; return q; });
+  const bedit0 = bedit, { name, main, undo, redo } = bedit, edited = entities.map(e => { const q = JSON.parse(JSON.stringify(e)); delete q.id; return q; });
   if (saveIt && CAD.refersTo(edited, name)) { log("블록이 자기 자신을 포함하고 있어 저장할 수 없습니다. 해당 삽입을 지우고 다시 저장하세요."); return; }
   bedit = null;
   entities = main; undoStack.length = 0; undoStack.push(...undo); redoStack.length = 0; redoStack.push(...redo);
   $("bedit-bar").hidden = true; selected.clear();
-  if (saveIt) { change(() => setBlocks({ ...blocks, [name]: { ents: edited } })); log(`블록 ${name}을(를) 저장했습니다.`); }
+  if (saveIt) { const old = blocks[name] || {}, states = bedit0.states;
+    for (const q of edited) if (Array.isArray(q.hideIn)) { q.hideIn = q.hideIn.filter(s => states.includes(s)); if (!q.hideIn.length) delete q.hideIn; }
+    change(() => setBlocks({ ...blocks, [name]: { ents: edited, ...(states.length ? { states } : {}), ...(old.xref ? { xref: old.xref } : {}) } })); log(`블록 ${name}을(를) 저장했습니다.`); }
   else log("변경 내용을 버리고 블록 편집기를 닫았습니다.");
   save(); zoomExtents(); cmdInput.focus();
 }
@@ -5150,7 +5407,9 @@ save = () => {
 function sanitize(data) {
   const bl = {};
   if (data && data.blocks && typeof data.blocks === "object") for (const [n, d] of Object.entries(data.blocks))
-    if (d && Array.isArray(d.ents)) bl[n] = { ents: d.ents.filter(c => c && CAD.TYPES[c.type] && CAD.TYPES[c.type].valid(c)) };
+    if (d && Array.isArray(d.ents)) bl[n] = { ents: d.ents.filter(c => c && CAD.TYPES[c.type] && CAD.TYPES[c.type].valid(c)),
+      ...(Array.isArray(d.states) && d.states.every(x => typeof x === "string") && d.states.length ? { states: d.states.slice() } : {}),
+      ...(d.xref && typeof d.xref.file === "string" ? { xref: { file: d.xref.file } } : {}) };
   const valid = e => e && typeof e.id === "number" && CAD.TYPES[e.type] && CAD.TYPES[e.type].valid(e) && (e.type !== "insert" || Object.prototype.hasOwnProperty.call(bl, e.name));
   const ents = data && Array.isArray(data.entities) ? data.entities.filter(valid) : [];
   const okL = l => l && typeof l.name === "string" && l.name && CAD.ACI.hasOwnProperty(l.color);
