@@ -389,6 +389,137 @@ function findBoundary(p, entities) {
   return [outer, ...islands];
 }
 
+/* ===== 주석: 문자·치수·지시선·테이블 =====
+   geom(e) → { lines:[[a,b]], arrows:[[tip,b1,b2]], texts:[{x,y,rot,h,value,align,base}] } 하나로 그리기·선택·내보내기 */
+let measure = (str, h) => [...str].reduce((w, c) => w + (c.charCodeAt(0) > 0x2E80 ? 1 : 0.6), 0) * h;
+const fmtDim = v => String(Math.round(v * 100 + 1e-7 * Math.sign(v)) / 100);
+const LS = 1.666; // 줄 간격 비율
+function textCorners(t) {
+  const w = measure(t.value, t.h), ox = t.align === "center" ? -w / 2 : t.align === "right" ? -w : 0;
+  const oy = t.base === "middle" ? -t.h / 2 : t.base === "top" ? -t.h : 0;
+  const c = Math.cos(t.rot || 0), sn = Math.sin(t.rot || 0);
+  return [[ox, oy], [ox + w, oy], [ox + w, oy + t.h], [ox, oy + t.h]].map(([x, y]) => ({ x: t.x + x * c - y * sn, y: t.y + x * sn + y * c }));
+}
+function wrapLines(value, w, h) {
+  const out = [];
+  for (const para of String(value).split("\n")) {
+    let line = "";
+    for (const word of para.split(/(\s+)/)) {
+      if (measure(line + word, h) <= w || !line) {
+        if (measure(word, h) > w && !line) { for (const ch of word) { if (line && measure(line + ch, h) > w) { out.push(line); line = ""; } line += ch; } }
+        else line += word;
+      } else { out.push(line.trimEnd()); line = word.trimStart(); }
+    }
+    out.push(line);
+  }
+  return out;
+}
+function arrowAt(tip, from, sz) {
+  const L = dist(tip, from) || 1, u = { x: (from.x - tip.x) / L, y: (from.y - tip.y) / L }, n = { x: -u.y, y: u.x };
+  const b = { x: tip.x + u.x * sz, y: tip.y + u.y * sz }, hw = sz / 6;
+  return [tip, { x: b.x + n.x * hw, y: b.y + n.y * hw }, { x: b.x - n.x * hw, y: b.y - n.y * hw }];
+}
+function dimValue(e) {
+  if (e.text) return e.text;
+  if (e.kind === "r") return "R" + fmtDim(e.r);
+  const v = e.kind === "h" ? Math.abs(e.p2.x - e.p1.x) : e.kind === "v" ? Math.abs(e.p2.y - e.p1.y) : dist(e.p1, e.p2);
+  return fmtDim(v);
+}
+const GEOM = {
+  text: e => ({ lines: [], arrows: [], texts: [{ x: e.x, y: e.y, rot: e.rot || 0, h: e.h, value: e.value, align: "left", base: "bottom" }] }),
+  mtext: e => {
+    const c = Math.cos(e.rot || 0), sn = Math.sin(e.rot || 0);
+    return { lines: [], arrows: [], texts: wrapLines(e.value, e.w, e.h).map((v, i) => {
+      const dy = -(e.h + i * e.h * LS);
+      return { x: e.x - dy * sn, y: e.y + dy * c, rot: e.rot || 0, h: e.h, value: v, align: "left", base: "bottom" };
+    }) };
+  },
+  dim: e => {
+    const h = e.h, asz = h, exo = h * 0.25, exe = h * 0.5, gap = h * 0.25, value = dimValue(e);
+    if (e.kind === "r") {
+      const C = e.c, L = dist(e.loc, C) || 1, u = { x: (e.loc.x - C.x) / L, y: (e.loc.y - C.y) / L };
+      const P = { x: C.x + u.x * e.r, y: C.y + u.y * e.r }, out = L >= e.r;
+      const right = e.loc.x >= C.x;
+      return { lines: out ? [[P, e.loc]] : [[C, P]], arrows: [arrowAt(P, out ? e.loc : C, asz)],
+        texts: [{ x: e.loc.x + (right ? gap : -gap), y: e.loc.y, rot: 0, h, value, align: right ? "left" : "right", base: "middle" }] };
+    }
+    let A, B, u, ext;
+    if (e.kind === "h" || e.kind === "v") {
+      const H = e.kind === "h";
+      A = H ? { x: e.p1.x, y: e.loc.y } : { x: e.loc.x, y: e.p1.y };
+      B = H ? { x: e.p2.x, y: e.loc.y } : { x: e.loc.x, y: e.p2.y };
+      u = H ? { x: 1, y: 0 } : { x: 0, y: 1 };
+    } else {
+      const L = dist(e.p1, e.p2) || 1, d0 = { x: (e.p2.x - e.p1.x) / L, y: (e.p2.y - e.p1.y) / L }, nn = { x: -d0.y, y: d0.x };
+      const off = (e.loc.x - e.p1.x) * nn.x + (e.loc.y - e.p1.y) * nn.y;
+      A = { x: e.p1.x + nn.x * off, y: e.p1.y + nn.y * off }; B = { x: e.p2.x + nn.x * off, y: e.p2.y + nn.y * off };
+      const a = Math.atan2(d0.y, d0.x);
+      u = a > Math.PI / 2 + 1e-9 || a <= -Math.PI / 2 + 1e-9 ? { x: -d0.x, y: -d0.y } : d0; // 읽기 쉬운 방향
+    }
+    const extLine = (P, Q) => { const L = dist(P, Q); if (L < 1e-12) return null; const v = { x: (Q.x - P.x) / L, y: (Q.y - P.y) / L };
+      return [{ x: P.x + v.x * exo, y: P.y + v.y * exo }, { x: Q.x + v.x * exe, y: Q.y + v.y * exe }]; };
+    ext = [extLine(e.p1, A), extLine(e.p2, B)].filter(Boolean);
+    const n = { x: -u.y, y: u.x }, M = { x: (A.x + B.x) / 2 + n.x * gap, y: (A.y + B.y) / 2 + n.y * gap };
+    return { lines: [[A, B], ...ext], arrows: dist(A, B) > 1e-12 ? [arrowAt(A, B, asz), arrowAt(B, A, asz)] : [],
+      texts: [{ x: M.x, y: M.y, rot: Math.atan2(u.y, u.x), h, value, align: "center", base: "bottom" }] };
+  },
+  leader: e => {
+    const [p0, p1] = e.pts, dir = p1.x >= p0.x ? 1 : -1, L = { x: p1.x + dir * e.h * 2, y: p1.y };
+    return { lines: [[p0, p1], [p1, L]], arrows: [arrowAt(p0, p1, e.h)],
+      texts: e.value ? [{ x: L.x + dir * e.h * 0.4, y: L.y, rot: 0, h: e.h, value: e.value, align: dir > 0 ? "left" : "right", base: "middle" }] : [] };
+  },
+  table: e => {
+    const R = e.cells.length, W = e.cols * e.cw, lines = [], texts = [];
+    for (let k = 0; k <= R; k++) lines.push([{ x: e.x, y: e.y - k * e.rh }, { x: e.x + W, y: e.y - k * e.rh }]);
+    lines.push([{ x: e.x, y: e.y }, { x: e.x, y: e.y - R * e.rh }], [{ x: e.x + W, y: e.y }, { x: e.x + W, y: e.y - R * e.rh }]);
+    for (let c = 1; c < e.cols; c++) lines.push([{ x: e.x + c * e.cw, y: e.y - e.rh }, { x: e.x + c * e.cw, y: e.y - R * e.rh }]);
+    e.cells.forEach((row, r) => row.forEach((v, c) => {
+      if (!v) return;
+      const cx = r === 0 ? e.x + W / 2 : e.x + (c + 0.5) * e.cw;
+      texts.push({ x: cx, y: e.y - (r + 0.5) * e.rh, rot: 0, h: e.h, value: v, align: "center", base: "middle" });
+    }));
+    return { lines, arrows: [], texts };
+  },
+};
+const dxfStr = v => String(v).replace(/[^\x20-\x7e]/g, c => "\\U+" + c.codePointAt(0).toString(16).toUpperCase().padStart(4, "0"));
+const xmlEsc = v => String(v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function annotType(okFn, extra = {}) {
+  return {
+    segs: e => { const g = GEOM[e.type](e); return [...g.lines, ...g.texts.flatMap(t => { const c = textCorners(t); return c.map((p, i) => [p, c[(i + 1) % 4]]); })]; },
+    snaps: e => e.type === "text" || e.type === "mtext" ? [{ x: e.x, y: e.y, kind: "end" }] : [],
+    box: e => { const g = GEOM[e.type](e); return [...g.lines.flat(), ...g.arrows.flat(), ...g.texts.flatMap(textCorners)]; },
+    dist: (e, p) => { const g = GEOM[e.type](e);
+      if (g.texts.some(t => inLoop(p, textCorners(t)))) return 0;
+      return Math.min(Infinity, ...g.lines.map(([a, b]) => segDist(p, a, b)), ...g.arrows.map(([a]) => dist(p, a))); },
+    dxf: (e, f) => { const g = GEOM[e.type](e), out = [];
+      for (const [a, b] of g.lines) out.push("0", "LINE", "8", "0", "10", f(a.x), "20", f(a.y), "30", 0, "11", f(b.x), "21", f(b.y), "31", 0);
+      for (const [t, b1, b2] of g.arrows) out.push("0", "SOLID", "8", "0", "10", f(t.x), "20", f(t.y), "30", 0, "11", f(b1.x), "21", f(b1.y), "31", 0, "12", f(b2.x), "22", f(b2.y), "32", 0, "13", f(b2.x), "23", f(b2.y), "33", 0);
+      for (const t of g.texts) {
+        const ha = t.align === "center" ? 1 : t.align === "right" ? 2 : 0, va = t.base === "middle" ? 2 : 0;
+        out.push("0", "TEXT", "8", "0", "10", f(t.x), "20", f(t.y), "30", 0, "40", f(t.h), "1", dxfStr(t.value), "50", f(norm(t.rot) * 180 / Math.PI));
+        if (ha || va) out.push("72", ha, "11", f(t.x), "21", f(t.y), "31", 0, "73", va);
+      }
+      return out; },
+    svg: (e, X, Y, S) => { const g = GEOM[e.type](e);
+      const parts = [];
+      if (g.lines.length) parts.push(`<path d="${g.lines.map(([a, b]) => `M ${X(a.x)} ${Y(a.y)} L ${X(b.x)} ${Y(b.y)}`).join(" ")}"/>`);
+      for (const [t, b1, b2] of g.arrows) parts.push(`<polygon fill="currentColor" points="${[t, b1, b2].map(p => `${X(p.x)},${Y(p.y)}`).join(" ")}"/>`);
+      for (const t of g.texts) {
+        const anchor = t.align === "center" ? "middle" : t.align === "right" ? "end" : "start", db = t.base === "middle" ? ' dominant-baseline="middle"' : "";
+        parts.push(`<text x="${X(t.x)}" y="${Y(t.y)}" font-size="${S(t.h)}" text-anchor="${anchor}"${db} fill="currentColor" stroke="none" transform="rotate(${S(-norm(t.rot) * 180 / Math.PI)} ${X(t.x)} ${Y(t.y)})">${xmlEsc(t.value)}</text>`);
+      }
+      return `<g>${parts.join("")}</g>`; },
+    valid: e => okFn(e) && e.h > 0,
+    ...extra,
+  };
+}
+const fin = (...v) => v.every(Number.isFinite), ptOk = p => p && fin(p.x, p.y);
+TYPES.text = annotType(e => fin(e.x, e.y) && typeof e.value === "string");
+TYPES.mtext = annotType(e => fin(e.x, e.y, e.w) && e.w > 0 && typeof e.value === "string");
+TYPES.dim = annotType(e => ptOk(e.loc) && (e.kind === "r" ? ptOk(e.c) && e.r > 0 : ptOk(e.p1) && ptOk(e.p2) && /^[hva]$/.test(e.kind)));
+TYPES.leader = annotType(e => Array.isArray(e.pts) && e.pts.length === 2 && e.pts.every(ptOk) && typeof e.value === "string");
+TYPES.table = annotType(e => fin(e.x, e.y, e.cw, e.rh) && e.cw > 0 && e.rh > 0 && Array.isArray(e.cells) && e.cells.every(r => Array.isArray(r)));
+
 // 폴리선의 선분 목록 (닫힌 폴리선은 마지막→첫 점 포함)
 function segments(e) {
   if (e.type && TYPES[e.type] && TYPES[e.type].segs) return TYPES[e.type].segs(e);
@@ -475,8 +606,8 @@ function toSVG(entities, layers = []) {
   const pad = 10, w = ex.maxX - ex.minX + pad * 2, h = ex.maxY - ex.minY + pad * 2;
   const S = v => +(+v).toFixed(6), X = x => S(x - ex.minX + pad), Y = y => S(ex.maxY - y + pad);
   const col = e => { const l = layers.find(x => x.name === (e.layer || "0")); return l && ACI[l.color] ? ACI[l.color] : null; };
-  const body = entities.filter(e => TYPES[e.type]).map(e => { const t = TYPES[e.type].svg(e, X, Y, S), c = col(e); return c ? t.replace(/^<(\w+)/, `<$1 stroke="${c}"`) : t; }).join("\n");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${S(w)} ${S(h)}" fill="none" stroke="black" stroke-width="${S(Math.max(w, h) / 1000)}">\n${body}\n</svg>\n`;
+  const body = entities.filter(e => TYPES[e.type]).map(e => { const t = TYPES[e.type].svg(e, X, Y, S), c = col(e); return c ? t.replace(/^<(\w+)/, `<$1 color="${c}"`) : t; }).join("\n");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${S(w)} ${S(h)}" fill="none" color="black" stroke="currentColor" stroke-width="${S(Math.max(w, h) / 1000)}" font-family="sans-serif">\n${body}\n</svg>\n`;
 }
 
 /* ===== 변환 (이동·회전·축척·대칭) ===== */
@@ -500,6 +631,17 @@ function transform(e, f) {
   } else if (e.type === "ellipse") {
     const c = P(e.cx, e.cy), m = P(e.cx + e.mx, e.cy + e.my);
     Object.assign(q, { cx: c.x, cy: c.y, mx: m.x - c.x, my: m.y - c.y });
+  } else if (e.type === "text" || e.type === "mtext" || e.type === "table") {
+    const p = P(e.x, e.y); q.x = p.x; q.y = p.y; q.h = e.h * f.s;
+    if (e.type !== "table") q.rot = f.mir !== null ? (e.rot || 0) : (e.rot || 0) + f.rot; // 대칭 시 문자는 뒤집지 않음 (MIRRTEXT=0)
+    if (e.type === "mtext") q.w = e.w * f.s;
+    if (e.type === "table") { q.cw = e.cw * f.s; q.rh = e.rh * f.s; }
+  } else if (e.type === "dim") {
+    for (const k of ["p1", "p2", "loc", "c"]) if (e[k]) q[k] = f.pt(e[k]);
+    if (e.r) q.r = e.r * f.s;
+    q.h = e.h * f.s;
+  } else if (e.type === "leader") {
+    q.pts = e.pts.map(p => f.pt(p)); q.h = e.h * f.s;
   } else if (e.type === "hatch") {
     q.loops = e.loops.map(L => L.map(p => f.pt(p)));
     q.angle = f.mir !== null ? 2 * f.mir - (e.angle || 0) : (e.angle || 0) + f.rot;
@@ -596,7 +738,9 @@ function cutsOn(e, others) {
   return [...new Set(out.map(t => +t.toFixed(9)))].sort((x, y) => x - y);
 }
 // 자르기: 성공 시 남는 조각 배열, 실패 시 문자열(이유)
+const ANNOT = new Set(["text", "mtext", "dim", "leader", "table"]);
 function trimAt(e, p, others) {
+  if (ANNOT.has(e.type)) return "주석 객체는 자를 수 없습니다.";
   if (e.type === "ellipse") return "타원은 아직 자를 수 없습니다.";
   if (e.type === "hatch") return "해치는 자를 수 없습니다.";
   const L = paramLen(e), tp = paramOf(e, p), eps = 1e-7;
@@ -622,6 +766,7 @@ function trimAt(e, p, others) {
 }
 // 연장: 고른 쪽 끝을 가장 가까운 경계까지. 실패 시 문자열
 function extendAt(e, p, others) {
+  if (ANNOT.has(e.type)) return "주석 객체는 연장할 수 없습니다.";
   const bound = others.flatMap(prims);
   if (e.type === "line" || (e.type === "pline" && !e.closed)) {
     const pts = e.type === "line" ? [{ x: e.x1, y: e.y1 }, { x: e.x2, y: e.y2 }] : e.pts;
@@ -745,7 +890,7 @@ function hangulToKeys(str) {
 
 return { TYPES, TAU, norm, ang, dist, parsePoint, hangulToKeys, segments, snapCandidates, nearestSnap, ortho, extents,
          segDist, distTo, inRect, circle3p, arc3p, arcFrom, ellipsePoint, toDXF, toSVG,
-         ACI, PATTERNS, hatchLines, findBoundary, inLoop, filletLines, chamferLines, XF, transform, prims, lineHits, circleHits, cutsOn, trimAt, extendAt, offsetEntity };
+         GEOM, ANNOT, dimValue, dimText: dimValue, textCorners, setMeasure: fn => { measure = fn; }, ACI, PATTERNS, hatchLines, findBoundary, inLoop, filletLines, chamferLines, XF, transform, prims, lineHits, circleHits, cutsOn, trimAt, extendAt, offsetEntity };
 })();
 
 /* ===== 앱 상태 ===== */
@@ -811,7 +956,28 @@ function gridStep() {
   return 1e9;
 }
 
+const FONT = 'system-ui, -apple-system, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
+function drawAnnot(e) {
+  const g = CAD.GEOM[e.type](e);
+  ctx.beginPath();
+  for (const [a, b] of g.lines) { const p = w2s(a), q = w2s(b); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); }
+  ctx.stroke();
+  ctx.save(); ctx.setLineDash([]); ctx.fillStyle = ctx.strokeStyle;
+  for (const tri of g.arrows) { ctx.beginPath(); tri.forEach((p, i) => { const q = w2s(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.closePath(); ctx.fill(); }
+  for (const t of g.texts) {
+    const px = t.h * view.scale; if (px < 1) continue;
+    const s = w2s(t);
+    ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(-(t.rot || 0));
+    ctx.font = `${px}px ${FONT}`;
+    ctx.textAlign = t.align === "center" ? "center" : t.align === "right" ? "right" : "left";
+    ctx.textBaseline = t.base === "middle" ? "middle" : t.base === "top" ? "top" : "alphabetic";
+    ctx.fillText(t.value, 0, 0);
+    ctx.restore();
+  }
+  ctx.restore();
+}
 function drawEntity(e) {
+  if (CAD.ANNOT.has(e.type)) return drawAnnot(e);
   ctx.beginPath();
   if (e.type === "line") {
     const a = w2s({ x: e.x1, y: e.y1 }), b = w2s({ x: e.x2, y: e.y2 });
@@ -936,7 +1102,7 @@ cv.addEventListener("pointerleave", () => { mouse.inside = false; render(); });
 const cmdInput = $("cmd"), promptEl = $("prompt"), histEl = $("hist");
 const logLines = [];
 let cmd = null, lastCmd = null, lastPt = null, snapOn = true, orthoOn = false, offsetDist = null;
-let filletR = 0, chamD = [0, 0], lastWindow = null;
+let filletR = 0, chamD = [0, 0], lastWindow = null, textH = 2.5;
 const hatchDef = { pattern: "ANSI31", scale: null, angle: 0 };
 const undoStack = [], redoStack = [];
 let save = () => {};
@@ -1194,6 +1360,134 @@ const COMMANDS = {
     });
   },
   LAYER() { openLayers(); return null; },
+  TEXT() {
+    let at = null, h = textH, rot = 0, mode = "pt";
+    const st = {
+      raw: () => mode === "txt",
+      prompt: () => mode === "pt" ? "문자의 시작점 지정:" : mode === "h" ? `높이 지정 <${textH}>:` : mode === "rot" ? "문자의 회전 각도 지정 <0>:" : "문자 입력 [빈 줄 엔터=완료]:",
+      base: () => at,
+      point(p) {
+        if (mode === "pt") { at = p; lastPt = p; mode = "h"; return; }
+        if (mode === "h") { const d = CAD.dist(p, at); if (d > 0) { h = textH = d; mode = "rot"; } return; }
+        if (mode === "rot") { rot = CAD.ang(at, p); mode = "txt"; }
+      },
+      text(t) {
+        if (mode === "txt") {
+          const e = { type: "text", x: at.x, y: at.y, h, rot, value: t };
+          change(() => addEntity(e));
+          at = { x: at.x + Math.sin(rot) * h * 1.666, y: at.y - Math.cos(rot) * h * 1.666 }; // 다음 줄
+          return;
+        }
+        if (mode === "h" && isNum(t)) { if (+t > 0) { h = textH = +t; mode = "rot"; } else log("높이는 0보다 커야 합니다."); return; }
+        if (mode === "rot" && isNum(t)) { rot = +t * Math.PI / 180; mode = "txt"; return; }
+        const p = CAD.parsePoint(t, lastPt); if (p) st.point(p); else log("잘못된 입력입니다.");
+      },
+      enter() { if (mode === "h") { mode = "rot"; return; } if (mode === "rot") { mode = "txt"; return; } finish(); },
+      preview: () => mode === "txt" ? [{ type: "text", x: at.x, y: at.y, h, rot, value: "▏" }] : null,
+    };
+    return st;
+  },
+  MTEXT() {
+    let a = null, b = null; const lines = [];
+    const box = () => ({ x: Math.min(a.x, b.x), y: Math.max(a.y, b.y), w: Math.abs(b.x - a.x) });
+    const st = {
+      raw: () => !!b,
+      prompt: () => !a ? "첫 번째 구석 지정:" : !b ? "반대 구석 지정:" : "문자 입력 [빈 줄 엔터=완료]:",
+      base: () => a,
+      point(p) { lastPt = p; if (!a) a = p; else if (!b) { if (p.x === a.x) return log("폭이 0이 아니어야 합니다."); b = p; } },
+      text(t) { if (b) { lines.push(t); render(); return; } const p = CAD.parsePoint(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다."); },
+      enter() {
+        if (b && lines.length) { const { x, y, w } = box(); change(() => addEntity({ type: "mtext", x, y, w, h: textH, rot: 0, value: lines.join("\n") })); }
+        finish();
+      },
+      preview: () => {
+        if (!a) return null;
+        const q = b || mouse.w, r = { type: "pline", closed: true, pts: [a, { x: q.x, y: a.y }, q, { x: a.x, y: q.y }] };
+        if (!b) return [r];
+        const { x, y, w } = box();
+        return [r, ...(lines.length ? [{ type: "mtext", x, y, w, h: textH, rot: 0, value: lines.join("\n") }] : [])];
+      },
+    };
+    return st;
+  },
+  DIMLINEAR() { return dimCmd(false); },
+  DIM() { return dimCmd(true); },
+  MLEADER() {
+    let p0 = null, p1 = null;
+    const st = {
+      raw: () => !!p1,
+      prompt: () => !p0 ? "지시선 화살촉 위치 지정:" : !p1 ? "지시선 연결선 위치 지정:" : "문자 입력:",
+      base: () => p0,
+      point(p) { lastPt = p; if (!p0) p0 = p; else if (!p1) { if (CAD.dist(p, p0) === 0) return log("두 점이 달라야 합니다."); p1 = p; } },
+      text(t) { if (p1) return make(t); const p = pointFromText(t, p0); if (p) st.point(p); else log("잘못된 점 입력입니다."); },
+      enter() { if (p1) return make(""); finish(); },
+      preview: () => p0 ? [{ type: "leader", pts: [p0, p1 || mouse.w], value: "", h: textH }] : null,
+    };
+    const make = v => { change(() => addEntity({ type: "leader", pts: [p0, p1], value: v, h: textH })); finish(); };
+    return st;
+  },
+  TABLE() {
+    let cols = 3, rows = 3, ent = null, cell = 0, step = "cols";
+    const cellsOrder = () => [[0, 0], ...Array.from({ length: cols }, (_, c) => [1, c]), ...Array.from({ length: rows * cols }, (_, k) => [2 + Math.floor(k / cols), k % cols])];
+    const label = ([r, c]) => r === 0 ? "제목" : r === 1 ? `머리글 ${c + 1}` : `데이터 (${r - 1},${c + 1})`;
+    const st = {
+      raw: () => step === "cells",
+      prompt: () => step === "cols" ? `열 수 입력 <${cols}>:` : step === "rows" ? `데이터 행 수 입력 <${rows}>:` : step === "ins" ? "삽입점 지정:"
+        : `${label(cellsOrder()[cell])} 입력 [엔터=건너뛰기, Esc=끝]:`,
+      point(p) {
+        if (step !== "ins") return log("숫자를 입력하세요.");
+        const cells = [[""], Array(cols).fill(""), ...Array.from({ length: rows }, () => Array(cols).fill(""))];
+        ent = { type: "table", x: p.x, y: p.y, cols, cw: textH * 10, rh: textH * 3, h: textH, cells };
+        change(() => addEntity(ent)); step = "cells"; cell = 0;
+      },
+      text(t) {
+        if (step === "cells") { const [r, c] = cellsOrder()[cell], id = ent.id;
+          change(() => { entities = entities.map(e => e.id === id ? { ...e, cells: e.cells.map((row, ri) => ri === r ? row.map((v, ci) => ci === c ? t : v) : row) } : e); });
+          return st.next(); }
+        if (step === "cols" || step === "rows") { if (Number.isInteger(+t) && +t >= 1 && +t <= 50) { if (step === "cols") { cols = +t; step = "rows"; } else { rows = +t; step = "ins"; } } else log("1~50 사이의 정수를 입력하세요."); return; }
+        const p = CAD.parsePoint(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다.");
+      },
+      next() { cell++; if (cell >= cellsOrder().length) finish(); },
+      enter() { if (step === "cols") step = "rows"; else if (step === "rows") step = "ins"; else if (step === "cells") st.next(); else finish(); },
+      preview: () => step === "ins" ? [{ type: "table", x: mouse.w.x, y: mouse.w.y, cols, cw: textH * 10, rh: textH * 3, h: textH, cells: [[""], Array(cols).fill(""), ...Array.from({ length: rows }, () => Array(cols).fill(""))] }] : null,
+    };
+    return st;
+  },
+  TEXTEDIT(preset) {
+    let ent = null, cellRC = null;
+    const current = () => {
+      if (ent.type === "table") return ent.cells[cellRC[0]][cellRC[1]];
+      if (ent.type === "dim") return CAD.dimValue(ent);
+      return ent.type === "mtext" ? ent.value.replace(/\n/g, "\\P") : ent.value;
+    };
+    const choose = (e, p) => {
+      if (!CAD.ANNOT.has(e.type)) { log("문자, 치수, 지시선, 테이블만 편집할 수 있습니다."); return; }
+      ent = e;
+      if (e.type === "table") {
+        const r = Math.max(0, Math.min(e.cells.length - 1, Math.floor((e.y - p.y) / e.rh))), c = r === 0 ? 0 : Math.max(0, Math.min(e.cols - 1, Math.floor((p.x - e.x) / e.cw)));
+        cellRC = [r, c];
+      }
+    };
+    if (preset) choose(preset.e, preset.p);
+    const st = {
+      raw: () => !!ent,
+      prompt: () => ent ? `${ent.type === "dim" ? "치수 문자 입력" : "새 문자 입력"} <${current()}>:` : "주석 객체 선택:",
+      pickOne(raw) { if (ent) return; const e = hitTest(raw); if (!e) return log("객체를 찾지 못했습니다."); choose(e, raw); },
+      text(t) {
+        if (!ent) return log("화면에서 객체를 클릭하세요.");
+        const id = ent.id, rc = cellRC;
+        change(() => { entities = entities.map(e => {
+          if (e.id !== id) return e;
+          if (e.type === "table") return { ...e, cells: e.cells.map((row, r) => r === rc[0] ? row.map((v, c) => c === rc[1] ? t : v) : row) };
+          if (e.type === "dim") return { ...e, text: t };
+          return { ...e, value: e.type === "mtext" ? t.replace(/\\P/g, "\n") : t };
+        }); });
+        finish();
+      },
+      enter() { finish(); },
+    };
+    return st;
+  },
   FILLET() { return cornerCmd("fillet"); },
   CHAMFER() { return cornerCmd("chamfer"); },
   STRETCH() {
@@ -1318,13 +1612,12 @@ const COMMANDS = {
     };
   },
 };
-const ALIASES = { LA: "LAYER", L: "LINE", PL: "PLINE", C: "CIRCLE", A: "ARC", REC: "RECTANG", EL: "ELLIPSE", E: "ERASE", U: "UNDO", Z: "ZOOM",
+const ALIASES = { DT: "TEXT", T: "MTEXT", MT: "MTEXT", DLI: "DIMLINEAR", MLD: "MLEADER", LE: "MLEADER", TB: "TABLE", ED: "TEXTEDIT", DDEDIT: "TEXTEDIT", LA: "LAYER", L: "LINE", PL: "PLINE", C: "CIRCLE", A: "ARC", REC: "RECTANG", EL: "ELLIPSE", E: "ERASE", U: "UNDO", Z: "ZOOM",
   H: "HATCH", BH: "HATCH", F: "FILLET", CHA: "CHAMFER", S: "STRETCH", AR: "ARRAY",
   M: "MOVE", CO: "COPY", CP: "COPY", RO: "ROTATE", SC: "SCALE", MI: "MIRROR", O: "OFFSET", TR: "TRIM", EX: "EXTEND", X: "EXPLODE" };
 
 /* 아직 없는 명령: 이름, 단계 */
 const TODO = {
-  TEXT: ["문자", 5, "DT"], MTEXT: ["여러 줄 문자", 5, "T"], DIM: ["치수", 5, "DIM"], DIMLINEAR: ["선형 치수", 5, "DLI"], MLEADER: ["지시선", 5, "MLD"], TABLE: ["테이블", 5, "TB"],
   INSERT: ["삽입", 6, "I"], DETECT: ["탐지", 6, ""], BLOCK: ["블록 작성", 6, "B"], BEDIT: ["블록 편집", 6, "BE"], EATTEDIT: ["속성 편집", 6, ""],
 };
 for (const [k, [, , a]] of Object.entries(TODO)) if (a && !ALIASES[a]) ALIASES[a] = k;
@@ -1388,6 +1681,54 @@ function modifySteps(kind) {
     { prompt: "원본 객체를 지우시겠습니까? [예(Y)/아니오(N)] <N>:", opts: { Y: () => finishMirror(true), N: () => finishMirror(false) },
       enter: () => finishMirror(false), bad: "Y 또는 N을 입력하세요." },
   ]);
+}
+
+/* 치수: DIMLINEAR(선형) / DIM(객체를 고르면 정렬·반지름) */
+function dimCmd(smart) {
+  let p1 = null, p2 = null, kind = null, circ = null, pickObj = false;
+  const linKind = q => {
+    const minx = Math.min(p1.x, p2.x), maxx = Math.max(p1.x, p2.x), miny = Math.min(p1.y, p2.y), maxy = Math.max(p1.y, p2.y);
+    if (q.x > minx && q.x < maxx) return "h";
+    if (q.y > miny && q.y < maxy) return "v";
+    return maxx - minx >= maxy - miny ? "h" : "v";
+  };
+  const make = q => {
+    const e = circ ? { type: "dim", kind: "r", c: { x: circ.cx, y: circ.cy }, r: circ.r, loc: q, h: textH }
+      : { type: "dim", kind: kind || linKind(q), p1, p2, loc: q, h: textH };
+    change(() => addEntity(e)); finish();
+  };
+  const fromObject = e => {
+    if (e.type === "line") { p1 = { x: e.x1, y: e.y1 }; p2 = { x: e.x2, y: e.y2 }; if (smart) kind = "a"; return true; }
+    if (smart && (e.type === "circle" || e.type === "arc")) { circ = e; return true; }
+    log(smart ? "선, 원, 호를 고르세요." : "선을 고르세요."); return false;
+  };
+  const st = {
+    prompt: () => pickObj ? "치수를 기입할 객체 선택:" : !p1 && !circ ? (smart ? "객체 선택 또는 첫 번째 치수보조선 원점 지정:" : "첫 번째 치수보조선 원점 지정 또는 <객체 선택>:")
+      : !p2 && !circ ? "두 번째 치수보조선 원점 지정:" : "치수선의 위치 지정:",
+    base: () => p2 || p1,
+    point(p) {
+      lastPt = p;
+      if (!p1 && !circ) { p1 = p; return; }
+      if (!p2 && !circ) { if (CAD.dist(p, p1) === 0) return log("두 점이 달라야 합니다."); p2 = p; return; }
+      make(p);
+    },
+    pickOne(raw) {
+      if (pickObj) { const e = hitTest(raw); if (!e) return log("객체를 찾지 못했습니다."); if (fromObject(e)) pickObj = false; return; }
+      if (smart && !p1 && !circ) {
+        const sn = snapOn ? CAD.nearestSnap(raw, visEnts(), 10 / view.scale) : null, e = hitTest(raw);
+        if (e && !(sn && (sn.kind === "end" || sn.kind === "center"))) { fromObject(e); return; }
+      }
+      st.point(resolve(raw));
+    },
+    text(t) { const p = pointFromText(t, st.base()); if (p) st.point(p); else log("잘못된 점 입력입니다."); },
+    enter() { if (!smart && !p1 && !pickObj) { pickObj = true; return; } finish(); },
+    preview: () => {
+      if (circ) return [{ type: "dim", kind: "r", c: { x: circ.cx, y: circ.cy }, r: circ.r, loc: mouse.w, h: textH }];
+      if (p1 && p2) return [{ type: "dim", kind: kind || linKind(mouse.w), p1, p2, loc: mouse.w, h: textH }];
+      return p1 ? [{ type: "line", x1: p1.x, y1: p1.y, x2: mouse.w.x, y2: mouse.w.y }] : null;
+    },
+  };
+  return st;
 }
 
 /* 모깎기 / 모따기 */
@@ -1558,7 +1899,14 @@ function start(name, opt) {
   refreshPrompt(); syncRibbon(); render();
 }
 
+const rawMode = () => !!(cmd && cmd.raw && cmd.raw());
 function run(text) {
+  if (rawMode()) { // 문자 입력 단계: 한글·공백을 그대로
+    const v = String(text);
+    log(`${cmd.prompt()} ${v}`);
+    if (!v.trim()) { if (cmd.enter) cmd.enter(); else finish(); } else cmd.text(v.trim());
+    if (cmd) refreshPrompt(); syncRibbon(); render(); return;
+  }
   const t = CAD.hangulToKeys(String(text).trim());
   if (!cmd) {
     if (!t) { if (lastCmd) { log(`${IDLE} ${lastCmd}`); start(lastCmd); } return; }
@@ -1624,6 +1972,11 @@ cv.addEventListener("pointerup", ev => {
   selBox.down = false;
   if (Math.hypot(selBox.b.x - selBox.a.x, selBox.b.y - selBox.a.y) > 5) boxSelectScreen(selBox.a, selBox.b); // 드래그
 });
+cv.addEventListener("dblclick", ev => {
+  if (cmd) return;
+  const raw = s2w({ x: ev.offsetX, y: ev.offsetY }), e = hitTest(raw);
+  if (e && CAD.ANNOT.has(e.type)) { selBox = null; selected.clear(); log(`${IDLE} TEXTEDIT`); start("TEXTEDIT", { e, p: raw }); cmdInput.focus(); }
+});
 cv.addEventListener("contextmenu", ev => { ev.preventDefault(); run(""); cmdInput.focus(); });
 
 function setSnap(v) { snapOn = v; $("btn-snap").setAttribute("aria-pressed", v); log(v ? "<스냅 켜기>" : "<스냅 끄기>"); render(); }
@@ -1635,6 +1988,7 @@ let submitAfterIME = false;
 function submit() { const v = cmdInput.value; cmdInput.value = ""; run(v); }
 cmdInput.addEventListener("keydown", ev => {
   if (ev.key !== "Enter" && ev.key !== " ") return;
+  if (ev.key === " " && rawMode()) return; // 문자 입력 중에는 스페이스가 그대로 들어감
   ev.preventDefault();
   // 한글 조합 중이면 조합이 끝난 뒤에 처리 (마지막 글자가 다시 나타나는 문제 방지)
   if (ev.isComposing || ev.keyCode === 229) { submitAfterIME = true; return; }
@@ -1968,6 +2322,11 @@ $("btn-help").addEventListener("click", () => {
   cmdInput.focus();
 });
 
+{ // 실제 글꼴로 문자 폭 측정
+  const mc = document.createElement("canvas").getContext("2d");
+  mc.font = `100px ${FONT}`;
+  CAD.setMeasure((str, h) => mc.measureText(str).width / 100 * h);
+}
 buildRibbon();
 load();
 refreshLayerUI();
