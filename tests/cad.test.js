@@ -66,6 +66,7 @@ const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
   if (process.env.UPTO === '2') return finish();
 
   console.log('Task 3: commands');
+  await ev(() => { CAD._setEntities([]); CAD.view.scale = 1; CAD.view.ox = 60; CAD.view.oy = 500; });
   const runAll = cmds => ev(c => { c.forEach(x => CAD.run(x)); return CAD.entities(); }, cmds);
   let ents = await runAll(['L', '0,0', '@100,0', '@0,50', '']);
   ok(ents.length === 2 && ents[1].x1 === 100 && ents[1].y2 === 50, 'LINE chain → 2 lines');
@@ -89,14 +90,14 @@ const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
   ok(ents.length === 3, 'UNDO');
   ents = await runAll(['REDO']);
   ok(ents.length === 4, 'REDO');
-  ents = await runAll(['', '10,10', '20,10', '']);
-  ok(ents.length === 5, 'empty enter repeats last command (LINE)');
+  ents = await runAll(['L', '10,10', '20,10', '', '', '30,30', '40,30', '']);
+  ok(ents.length === 6, 'empty enter repeats last command (LINE)');
   // ERASE by click
   ents = await ev(() => { CAD.run('E'); CAD.click({ x: 15, y: 10 }); CAD.run(''); return CAD.entities(); });
-  ok(ents.length === 4 && !ents.some(e => e.type === 'line' && e.y1 === 10 && e.y2 === 10), 'ERASE click+enter');
+  ok(ents.length === 5 && !ents.some(e => e.type === 'line' && e.y1 === 10 && e.y2 === 10), 'ERASE click+enter');
   // esc mid-command leaves entities alone
   ents = await ev(() => { CAD.run('L'); CAD.click({ x: 0, y: 0 }); CAD.esc(); return CAD.entities(); });
-  ok(ents.length === 4, 'esc mid-LINE no change');
+  ok(ents.length === 5, 'esc mid-LINE no change');
   // circle by click radius
   ents = await ev(() => { CAD.run('C'); CAD.click({ x: 200, y: 200 }); CAD.click({ x: 203, y: 204 }); return CAD.entities(); });
   ok(ents[ents.length - 1].r === 5, 'CIRCLE radius by click');
