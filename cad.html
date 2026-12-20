@@ -184,6 +184,12 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
 .matlist button{width:100%;text-align:left;display:flex;gap:.4rem;align-items:center}
 .matlist .sw{display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid var(--line)}
 .renderout{padding:.4rem;max-width:min(80vw,900px);overflow:auto}
+.plbody{display:flex;gap:.8rem;padding:.6rem;flex-wrap:wrap}
+.plform{display:grid;gap:.35rem;align-content:start}
+.plform select,.plform input[type=number]{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:3px;margin-left:.3rem}
+.plform input[type=number]{width:6rem}
+.plpreview{background:#8a8f96;padding:.6rem;border-radius:4px;display:grid;place-items:center;min-width:220px;min-height:160px}
+.plprev{max-width:340px;max-height:260px;box-shadow:0 2px 8px rgba(0,0,0,.4);background:#fff}
 @media (max-width:640px){#viewcube{transform:scale(.85);transform-origin:top right}}
 .lhead{display:flex;align-items:center;gap:.4rem;padding:.4rem .6rem;border-bottom:1px solid var(--line)}
 .lhead h2{font-size:.9rem;margin:0 auto 0 0}
@@ -337,6 +343,9 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
       <dt>DI / AA / ID</dt><dd>거리 / 면적(O=객체) / 점 좌표</dd>
       <dt>Ctrl+A / C / X / V</dt><dd>모두 선택 / 복사 / 잘라내기 / 붙여넣기 (다른 도면 탭으로도)</dd>
       <dt>Ctrl+S / Ctrl+O</dt><dd>저장 / 열기(.mcad, .dxf)</dd>
+      <dt>PLOT / PAGESETUP / PUBLISH</dt><dd>플롯(용지·방향·영역·축척·흑백·선가중치·미리보기, PNG·PDF) / 페이지 설정 저장 / 열린 도면 모두를 PDF 한 파일로</dd>
+      <dt>EXPORT / IMPORT</dt><dd>내보내기(DXF·SVG·PNG·PDF·STL·MCAD) / 다른 도면을 지금 도면에 합치기</dd>
+      <dt>ETRANSMIT / PURGE / AUDIT / RECOVER</dt><dd>전달 ZIP(도면·DXF·외부 참조·보고서) / 쓰지 않는 블록·도면층 정리 / 오류 검사(Y=고침) / 손상된 파일 복구</dd>
     </dl>
     <h2>3D (솔리드 · 표면 · 메시 · 시각화 탭)</h2>
     <dl>
@@ -402,6 +411,24 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
     <div class="vcrow"><button type="button" data-v="아래" title="아래">아래</button><button type="button" id="vc-orbit" title="3D 궤도 (3DO)">궤도</button></div>
     <select id="vstyle" aria-label="표시 스타일"></select>
   </div>
+  <section id="plotdlg" class="dlg" hidden role="dialog" aria-labelledby="pl-title">
+    <div class="lhead"><h2 id="pl-title">플롯</h2><button id="pl-go" type="button">플롯</button><button id="pl-save" type="button" hidden>설정 저장</button><button id="pl-close" type="button">닫기</button></div>
+    <div class="lscroll plbody">
+      <div class="plform">
+        <label>출력 장치 <select id="pl-device"><option value="PNG">PNG 그림</option><option value="PDF">PDF</option></select></label>
+        <label>용지 크기 <select id="pl-paper"><option>A4</option><option>A3</option><option>A2</option><option>A1</option><option>A0</option><option>Letter</option></select></label>
+        <label>도면 방향 <select id="pl-orient"><option>가로</option><option>세로</option></select></label>
+        <label>플롯 영역 <select id="pl-area"><option>범위</option><option>화면</option><option>한계</option><option>윈도우</option></select></label>
+        <button id="pl-win" type="button">윈도우 지정 &lt;</button>
+        <label>플롯 축척 <select id="pl-scale"><option value="맞춤">용지에 맞춤</option><option value="비율">1 mm =</option></select></label>
+        <label><input id="pl-scalen" type="number" min="0.000001" step="any" value="1" aria-label="1 mm 당 도면 단위"> 단위</label>
+        <label>플롯 스타일 <select id="pl-style"><option value="monochrome">monochrome.ctb (흑백)</option><option value="acad">acad.ctb (색)</option></select></label>
+        <label><input id="pl-lw" type="checkbox"> 선가중치 플롯</label>
+        <label>해상도 <select id="pl-dpi"><option value="100">100 dpi</option><option value="150">150 dpi</option><option value="300">300 dpi</option></select></label>
+      </div>
+      <div id="pl-preview" class="plpreview" aria-label="미리보기"></div>
+    </div>
+  </section>
   <section id="mats" class="dlg" hidden role="dialog" aria-labelledby="mats-title">
     <div class="lhead"><h2 id="mats-title">재질 탐색기</h2><button id="mats-close" type="button">닫기</button></div>
     <p class="dnote">3D 객체를 선택한 뒤 재질을 누르면 적용됩니다. 음영처리·렌더에 반영됩니다.</p>
@@ -2385,11 +2412,11 @@ function drawEntities() {
     if (!isVisible(e)) continue;
     const sel = sel0, l = layerOf(e);
     const ci = e.color || e0.color || l.color; // 객체 색 > 블록 색 > 도면층 색
-    ctx.strokeStyle = sel ? colors.sel : (CAD.ACI[ci] || colors.ent);
+    ctx.strokeStyle = sel ? colors.sel : plotMono ? "#000" : (CAD.ACI[ci] || colors.ent);
     const st = propsOf(e, e0);
     ctx.globalAlpha = (l.locked || layerOf(e0).locked ? 0.45 : 1) * (1 - st.transp / 100) * (isX ? 0.6 : 1) // 잠긴 도면층 · 외부 참조는 흐리게
       * (bedit && bedit.vstate && Array.isArray(e.hideIn) && e.hideIn.includes(bedit.vstate) ? 0.25 : 1); // 블록 편집기: 현재 가시성 상태에서 숨긴 객체
-    ctx.lineWidth = lwtOn ? lwPx(st.lw) : 1.2;
+    ctx.lineWidth = plotLw ? Math.max(1, st.lw * plotLw) : lwtOn ? lwPx(st.lw) : 1.2;
     ctx.setLineDash(sel ? [6, 4] : dashPx(st.ltype, st.lts));
     ctx.lineCap = st.ltype && CAD.LTYPES[st.ltype].p.includes(0) ? "round" : "butt";
     drawEntity(e);
@@ -3627,7 +3654,47 @@ const COMMANDS = {
   SAVEAS(opt) { exportAs(opt || "mcad"); return null; },
   EXPORTDXF() { exportAs("dxf"); return null; },
   EXPORTSVG() { exportAs("svg"); return null; },
-  PLOT() { plotPNG(); return null; },
+  PLOT() { openPlotDlg("plot"); return null; },
+  PAGESETUP() { openPlotDlg("setup"); return null; },
+  EXPORTPNG() { doPlot({ ...curSetup(), device: "PNG" }); return null; },
+  EXPORTPDF() { doPlot({ ...curSetup(), device: "PDF" }); return null; },
+  EXPORTSTL() { const s = exportEnts().filter(e => e.type === "solid3d"); if (!s.length) { log("STL로 내보낼 3D 솔리드가 없습니다."); return null; } download(docName() + ".stl", toSTL(s), "model/stl"); return null; },
+  EXPORT() {
+    const st = { prompt: () => "내보낼 형식 [DXF/SVG/PNG/PDF/STL/MCAD] <DXF>:",
+      text(t) { const k = t.toUpperCase(), m = { DXF: () => exportAs("dxf"), SVG: () => exportAs("svg"), MCAD: () => exportAs("mcad"), PNG: () => COMMANDS.EXPORTPNG(), PDF: () => COMMANDS.EXPORTPDF(), STL: () => COMMANDS.EXPORTSTL() };
+        if (!m[k]) return log("목록의 형식을 입력하세요."); finish(); m[k](); },
+      enter() { finish(); exportAs("dxf"); } };
+    return st;
+  },
+  IMPORT() { fileMode = "import"; $("open-file").click(); return null; },
+  RECOVER() { fileMode = "recover"; $("open-file").click(); return null; },
+  PUBLISH() {
+    stashDoc();
+    const pages = docs.map(d => plotCanvas(d.setup || curSetup(), { entities: d === docs[curDoc] ? exportEnts() : d.entities, layers: d.layers, blocks: d.blocks || {} })).filter(Boolean);
+    if (!pages.length) { log("게시할 도면이 없습니다."); return null; }
+    download("게시-" + new Date().toISOString().slice(0, 10) + ".pdf", pdfFromCanvases(pages), "application/pdf");
+    log(`도면 ${pages.length}장을 PDF 한 파일로 게시했습니다.`); return null;
+  },
+  ETRANSMIT() {
+    const n = docName(), files = [{ name: n + ".mcad", data: docData() }, { name: n + ".dxf", data: CAD.toDXF(exportEnts(), layers, { ltscale }) }];
+    const xs = Object.entries(blocks).filter(([, d]) => d.xref);
+    for (const [bn, d] of xs) { const pre = bn + "|", nested = Object.fromEntries(Object.entries(blocks).filter(([k]) => k.startsWith(pre)).map(([k, v]) => [k.slice(pre.length), v]));
+      files.push({ name: "참조/" + d.xref.file.replace(/\.[^.]+$/, "") + ".mcad", data: JSON.stringify({ format: "minicad", version: 1, entities: d.ents.map((e, i) => ({ ...e, id: i + 1, layer: (e.layer || "0").startsWith(pre) ? e.layer.slice(pre.length) : e.layer, ...(e.type === "insert" && e.name.startsWith(pre) ? { name: e.name.slice(pre.length) } : {}) })), layers: [{ name: "0", color: 7, on: true }], blocks: nested }) }); }
+    files.push({ name: "전달 보고서.txt", data: [`미니 CAD 전달 패키지`, `도면: ${n}`, `만든 때: ${new Date().toLocaleString("ko-KR")}`, `객체 ${exportEnts().length}개, 도면층 ${layers.length}개, 블록 ${Object.keys(blocks).length}개`, `외부 참조 ${xs.length}개: ${xs.map(([b, d]) => `${b} (${d.xref.file})`).join(", ") || "없음"}`, "", "포함 파일:", ...files.map(f => " - " + f.name)].join("\r\n") });
+    download(n + "-전달.zip", zipFiles(files), "application/zip"); log(`전달 패키지(파일 ${files.length}개)를 만들었습니다.`); return null;
+  },
+  PURGE() {
+    const st = { prompt: () => "정리할 항목 [블록(B)/도면층(LA)/모두(A)] <모두>:",
+      text(t) { const k = t.toUpperCase(); if (!["B", "LA", "A"].includes(k)) return log("B, LA 또는 A를 입력하세요."); go(k); }, enter() { go("A"); } };
+    const go = k => { let r; change(() => { r = purgeUnused(k); }, "PURGE"); log(`쓰지 않는 블록 ${r.nb}개, 도면층 ${r.nl}개를 정리했습니다.`); finish(); };
+    return st;
+  },
+  AUDIT() {
+    const st = { prompt: () => "발견된 오류를 수정하시겠습니까? [예(Y)/아니오(N)] <N>:",
+      text(t) { const k = t.toUpperCase(); if (k === "Y" || k === "N") return go(k === "Y"); log("Y 또는 N을 입력하세요."); }, enter() { go(false); } };
+    const go = fix => { const is = auditDrawing(fix); if (!is.length) log("검사 완료: 오류가 없습니다."); else { is.slice(0, 20).forEach(x => log(" - " + x)); log(`검사 완료: 오류 ${is.length}개를 찾았습니다. ` + (fix ? "모두 고쳤습니다." : "고치지 않았습니다.")); } finish(); };
+    return st;
+  },
   ZOOMIN() { zoomAt({ x: W / 2, y: H / 2 }, 1.5); return null; },
   ZOOMOUT() { zoomAt({ x: W / 2, y: H / 2 }, 1 / 1.5); return null; },
   CLOSEDOC(opt) {
@@ -4499,7 +4566,7 @@ const COMMANDS = {
     };
   },
 };
-const ALIASES = { BOX: "BOX", CYL: "CYLINDER", EXT: "EXTRUDE", REV: "REVOLVE", UNI: "UNION", SU: "SUBTRACT", IN: "INTERSECT", SL: "SLICE", "3DO": "3DORBIT", ORBIT: "3DORBIT", VS: "VSCURRENT", MAT: "MATERIALS", RR: "RENDER", PRESS: "PRESSPULL", F3D: "FILLETEDGE", W: "WBLOCK", XA: "XATTACH", XR: "XREF", DOR: "DIMORDINATE", DAR: "DIMARC", DCO: "DIMCONTINUE", DBA: "DIMBASELINE", TOL: "TOLERANCE", CM: "CENTERMARK", LT: "LINETYPE", LTYPE: "LINETYPE", LW: "LWEIGHT", LTS: "LTSCALE", CETRANSPARENCY: "TRANSPARENCY", OS: "OSNAP", DS: "DSETTINGS", SE: "DSETTINGS", SN: "SNAP", AL: "ALIGN", PE: "PEDIT", MA: "MATCHPROP", G: "GROUP", DI: "DIST", AA: "AREA", DAL: "DIMALIGNED", DAN: "DIMANGULAR", DRA: "DIMRADIUS", DDI: "DIMDIAMETER", BR: "BREAK", J: "JOIN", LEN: "LENGTHEN", DR: "DRAWORDER", POL: "POLYGON", SPL: "SPLINE", XL: "XLINE", PO: "POINT", DO: "DONUT", DIV: "DIVIDE", ME: "MEASURE", RC: "REVCLOUD", NEW: "QNEW", SAVE: "QSAVE", PRINT: "PLOT", EXPORT: "SAVEAS", B: "BLOCK", I: "INSERT", BE: "BEDIT", ATT: "ATTDEF", DETECT: "DETECT", DT: "TEXT", T: "MTEXT", MT: "MTEXT", DLI: "DIMLINEAR", MLD: "MLEADER", LE: "MLEADER", TB: "TABLE", ED: "TEXTEDIT", DDEDIT: "TEXTEDIT", LA: "LAYER", L: "LINE", PL: "PLINE", C: "CIRCLE", A: "ARC", REC: "RECTANG", EL: "ELLIPSE", E: "ERASE", U: "UNDO", Z: "ZOOM",
+const ALIASES = { BOX: "BOX", CYL: "CYLINDER", EXT: "EXTRUDE", REV: "REVOLVE", UNI: "UNION", SU: "SUBTRACT", IN: "INTERSECT", SL: "SLICE", "3DO": "3DORBIT", ORBIT: "3DORBIT", VS: "VSCURRENT", MAT: "MATERIALS", RR: "RENDER", PRESS: "PRESSPULL", F3D: "FILLETEDGE", W: "WBLOCK", XA: "XATTACH", XR: "XREF", DOR: "DIMORDINATE", DAR: "DIMARC", DCO: "DIMCONTINUE", DBA: "DIMBASELINE", TOL: "TOLERANCE", CM: "CENTERMARK", LT: "LINETYPE", LTYPE: "LINETYPE", LW: "LWEIGHT", LTS: "LTSCALE", CETRANSPARENCY: "TRANSPARENCY", OS: "OSNAP", DS: "DSETTINGS", SE: "DSETTINGS", SN: "SNAP", AL: "ALIGN", PE: "PEDIT", MA: "MATCHPROP", G: "GROUP", DI: "DIST", AA: "AREA", DAL: "DIMALIGNED", DAN: "DIMANGULAR", DRA: "DIMRADIUS", DDI: "DIMDIAMETER", BR: "BREAK", J: "JOIN", LEN: "LENGTHEN", DR: "DRAWORDER", POL: "POLYGON", SPL: "SPLINE", XL: "XLINE", PO: "POINT", DO: "DONUT", DIV: "DIVIDE", ME: "MEASURE", RC: "REVCLOUD", NEW: "QNEW", SAVE: "QSAVE", PRINT: "PLOT", B: "BLOCK", I: "INSERT", BE: "BEDIT", ATT: "ATTDEF", DETECT: "DETECT", DT: "TEXT", T: "MTEXT", MT: "MTEXT", DLI: "DIMLINEAR", MLD: "MLEADER", LE: "MLEADER", TB: "TABLE", ED: "TEXTEDIT", DDEDIT: "TEXTEDIT", LA: "LAYER", L: "LINE", PL: "PLINE", C: "CIRCLE", A: "ARC", REC: "RECTANG", EL: "ELLIPSE", E: "ERASE", U: "UNDO", Z: "ZOOM",
   H: "HATCH", BH: "HATCH", F: "FILLET", CHA: "CHAMFER", S: "STRETCH", AR: "ARRAY",
   M: "MOVE", CO: "COPY", CP: "COPY", RO: "ROTATE", SC: "SCALE", MI: "MIRROR", O: "OFFSET", TR: "TRIM", EX: "EXTEND", X: "EXPLODE" };
 
@@ -5758,6 +5825,21 @@ function syncDS() {
 })();
 function openDS(focusModes) { syncDS(); $("dsettings").hidden = false; (focusModes ? $("ds-osnap") : $("ds-gsnap")).focus(); }
 function closeDS() { $("dsettings").hidden = true; cmdInput.focus(); }
+// 플롯 · 페이지 설정 대화상자
+(() => {
+  const dlg = $("plotdlg"), close = () => { dlg.hidden = true; cmdInput.focus(); };
+  for (const id of ["pl-device", "pl-paper", "pl-orient", "pl-area", "pl-scale", "pl-scalen", "pl-style", "pl-lw", "pl-dpi"]) $(id).addEventListener("change", plotPreview);
+  $("pl-go").addEventListener("click", () => { const S = readPlotDlg(); close(); doPlot(S); });
+  $("pl-save").addEventListener("click", () => { readPlotDlg(); save(); log("페이지 설정을 저장했습니다."); close(); });
+  $("pl-close").addEventListener("click", close);
+  $("pl-win").addEventListener("click", () => { dlg.hidden = true; let a = null;
+    cmd = { prompt: () => a ? "반대 구석 지정:" : "플롯 영역의 첫 번째 구석 지정:", base: () => a,
+      point(p) { if (!a) { a = p; return; } const S = curSetup(), A = is3D() ? cam(a) : a, B = is3D() ? cam(p) : p; S.win = [A, B]; S.area = "윈도우"; finish(); openPlotDlg(dlg.dataset.mode || "plot"); },
+      text(t) { const p = parsePt(t, lastPt); if (p) this.point(p); }, enter() { finish(); openPlotDlg(dlg.dataset.mode || "plot"); },
+      preview: () => a ? [{ type: "pline", closed: true, pts: [a, { x: mouse.w.x, y: a.y }, mouse.w, { x: a.x, y: mouse.w.y }] }] : null };
+    refreshPrompt(); });
+  dlg.addEventListener("keydown", ev => { if (ev.key === "Escape") { ev.stopPropagation(); close(); } });
+})();
 // 뷰 큐브 · 표시 스타일 · 재질 · 렌더 창
 (() => {
   const vs = $("vstyle"); vs.replaceChildren(...VSTYLES.map(v => el("option", { value: v, text: v }))); vs.value = visualStyle;
@@ -6040,7 +6122,7 @@ const TABS = {
     { title: "팔레트", large: [{ cmd: "LAYER", label: "도면층 특성", icon: "layer", key: "LA" }, { cmd: "DETECT", label: "탐지", icon: "detect" }] },
   ],
   "관리": [
-    { title: "정리", large: [{ cmd: "OVERKILL", label: "겹치는 객체 삭제", icon: "overkill" }], small: [{ cmd: "UNDO", label: "명령 취소", icon: "undo" }, { cmd: "REDO", label: "명령 복구", icon: "redo" }] },
+    { title: "정리", large: [{ cmd: "OVERKILL", label: "겹치는 객체 삭제", icon: "overkill" }, { cmd: "PURGE", label: "소거", icon: "erase" }], small: [{ cmd: "AUDIT", label: "검사", icon: "detect" }, { cmd: "RECOVER", label: "복구", icon: "open" }, { cmd: "UNDO", label: "명령 취소", icon: "undo" }, { cmd: "REDO", label: "명령 복구", icon: "redo" }] },
   ],
   "솔리드": [
     { title: "기본체", large: [{ cmd: "BOX", label: "상자", icon: "box3" }, { cmd: "CYLINDER", label: "원통", icon: "cyl3" }],
@@ -6065,8 +6147,10 @@ const TABS = {
     { title: "렌더", large: [{ cmd: "RENDER", label: "렌더", icon: "plot" }] },
   ],
   "출력": [
-    { title: "플롯", large: [{ cmd: "PLOT", label: "플롯", icon: "plot" }] },
-    { title: "내보내기", large: [{ cmd: "EXPORTDXF", label: "DXF", icon: "save" }, { cmd: "EXPORTSVG", label: "SVG", icon: "save" }, { cmd: "PLOT", label: "PNG", icon: "plot" }] },
+    { title: "플롯", large: [{ cmd: "PLOT", label: "플롯", icon: "plot" }, { cmd: "PUBLISH", label: "배치 플롯", icon: "plot" }], small: [{ cmd: "PAGESETUP", label: "페이지 설정 관리자", icon: "layer" }] },
+    { title: "PDF로 내보내기", large: [{ cmd: "EXPORTPDF", label: "PDF", icon: "save" }] },
+    { title: "내보내기", small: [{ cmd: "EXPORTDXF", label: "DXF", icon: "save" }, { cmd: "EXPORTSVG", label: "SVG", icon: "save" }, { cmd: "EXPORTPNG", label: "PNG", icon: "plot" }, { cmd: "EXPORTSTL", label: "STL (3D)", icon: "box3" }] },
+    { title: "파일", small: [{ cmd: "IMPORT", label: "가져오기", icon: "open" }, { cmd: "ETRANSMIT", label: "전달", icon: "save" }, { cmd: "RECOVER", label: "복구", icon: "open" }] },
   ],
 };
 function buildRibbon() {
@@ -6463,7 +6547,7 @@ const KEY = "minicad.v1";
 save = () => {
   try {
     stashDoc();
-    const pack = docs.map((d, i) => ({ id: d.id, name: d.name, dirty: !!d.dirty, curLayer: d.curLayer, layers: d.layers, blocks: d.blocks,
+    const pack = docs.map((d, i) => ({ id: d.id, name: d.name, dirty: !!d.dirty, curLayer: d.curLayer, layers: d.layers, blocks: d.blocks, ...(d.setup ? { setup: d.setup } : {}),
       entities: i === curDoc && bedit ? bedit.main : d.entities }));
     localStorage.setItem(KEY, JSON.stringify({ docs: pack, cur: curDoc }));
   } catch (e) { /* 저장 공간 부족 등은 무시 */ }
@@ -6521,26 +6605,176 @@ function exportAs(kind) {
   else if (kind === "svg") download(n + ".svg", CAD.toSVG(ents, layers, { ltscale }), "image/svg+xml");
   else download(n + ".mcad", JSON.stringify({ format: "minicad", version: 1, entities: ents, layers, curLayer, blocks }), "application/json");
 }
-// 플롯: 도면 전체를 흰 바탕 PNG로
-function plotPNG() {
-  const ents = exportEnts(), ex = CAD.extents(ents);
-  if (!ex) return log("플롯할 객체가 없습니다.");
-  const pad = 20, maxPx = 2400, w = Math.max(ex.maxX - ex.minX, 1e-6), h = Math.max(ex.maxY - ex.minY, 1e-6);
-  const sc = Math.min((maxPx - pad * 2) / w, (maxPx - pad * 2) / h), PW = Math.ceil(w * sc + pad * 2), PH = Math.ceil(h * sc + pad * 2);
+
+/* ===== 출력 · 파일 관리: 페이지 설정 · 플롯 · PDF · 게시 · 전달 · 정리 · 검사 · 복구 ===== */
+const PAPERS = { A4: [297, 210], A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841], Letter: [279.4, 215.9] };
+const defaultSetup = () => ({ paper: "A4", orient: "가로", area: "범위", scale: "맞춤", scaleN: 1, style: "monochrome", lw: true, dpi: 150, device: "PNG", win: null });
+function curSetup() { const d = docs[curDoc]; if (!d) return defaultSetup(); if (!d.setup) d.setup = defaultSetup(); return d.setup; }
+// 한 도면을 용지 캔버스로 (ents·layers·blocks를 잠시 바꿔 그림)
+function plotCanvas(setup, src) {
+  const S = { ...defaultSetup(), ...setup }, [pw0, ph0] = PAPERS[S.paper] || PAPERS.A4, land = S.orient === "가로", pw = land ? pw0 : ph0, ph = land ? ph0 : pw0;
+  const pxmm = S.dpi / 25.4, PW = Math.round(pw * pxmm), PH = Math.round(ph * pxmm), margin = 10 * pxmm;
+  const saved = { ctx, view: { ...view }, colors: { ...colors }, entities, layers, blocks, sel: new Set(selected), lwtOn, W, H, dashScale, plotMono, plotLw };
+  if (src) { entities = src.entities; layers = src.layers; setBlocks(src.blocks || {}); }
+  // 플롯 영역 (카메라 좌표)
+  let box;
+  if (S.area === "화면") { const a = s2w({ x: 0, y: 0 }), b = s2w({ x: saved.W, y: saved.H }); box = [a, b].map(p => (is3D() ? cam(p) : p)); box = { x0: Math.min(box[0].x, box[1].x), x1: Math.max(box[0].x, box[1].x), y0: Math.min(box[0].y, box[1].y), y1: Math.max(box[0].y, box[1].y) }; }
+  else if (S.area === "윈도우" && S.win) box = { x0: Math.min(S.win[0].x, S.win[1].x), x1: Math.max(S.win[0].x, S.win[1].x), y0: Math.min(S.win[0].y, S.win[1].y), y1: Math.max(S.win[0].y, S.win[1].y) };
+  else if (S.area === "한계" && drawLimits) box = { x0: drawLimits.x0, x1: drawLimits.x1, y0: drawLimits.y0, y1: drawLimits.y1 };
+  else { const P = entities.filter(e => isVisible(e)).flatMap(pts3).map(p => (is3D() ? cam(p) : p)); if (!P.length) { restorePlot(saved); return null; }
+    box = { x0: Math.min(...P.map(p => p.x)), x1: Math.max(...P.map(p => p.x)), y0: Math.min(...P.map(p => p.y)), y1: Math.max(...P.map(p => p.y)) }; }
+  const bw = Math.max(box.x1 - box.x0, 1e-9), bh = Math.max(box.y1 - box.y0, 1e-9);
+  const sc = S.scale === "맞춤" ? Math.min((PW - 2 * margin) / bw, (PH - 2 * margin) / bh) : pxmm / (+S.scaleN || 1); // 1 mm = scaleN 단위
   const oc = document.createElement("canvas"); oc.width = PW; oc.height = PH;
-  const saved = { ctx, view: { ...view }, colors: { ...colors }, entities, sel: new Set(selected) };
   ctx = oc.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, PW, PH);
-  Object.assign(view, { scale: sc, ox: pad - ex.minX * sc, oy: pad + ex.maxY * sc });
-  colors.ent = "#000"; colors.sel = "#000"; entities = ents; selected.clear();
-  try { drawEntities(); } finally {
-    ctx = saved.ctx; Object.assign(view, saved.view); colors = saved.colors; entities = saved.entities; saved.sel.forEach(i => selected.add(i));
-  }
-  oc.toBlob(b => { if (b) download(docName() + ".png", b, "image/png"); else log("플롯을 만들지 못했습니다."); }, "image/png");
+  W = PW; H = PH;
+  view.scale = sc; view.ox = PW / 2 - (box.x0 + bw / 2) * sc; view.oy = PH / 2 + (box.y0 + bh / 2) * sc;
+  colors.ent = "#000"; colors.sel = "#000"; colors.bg = "#fff"; selected.clear();
+  plotMono = S.style === "monochrome"; plotLw = S.lw ? pxmm : 0; lwtOn = !!S.lw; dashScale = () => view.scale;
+  try { drawEntities(); } finally { restorePlot(saved); }
+  return { canvas: oc, wmm: pw, hmm: ph };
 }
+function restorePlot(s) { ctx = s.ctx; Object.assign(view, s.view); colors = s.colors; entities = s.entities; layers = s.layers; setBlocks(s.blocks); s.sel.forEach(i => selected.add(i));
+  lwtOn = s.lwtOn; W = s.W; H = s.H; dashScale = s.dashScale; plotMono = s.plotMono; plotLw = s.plotLw; }
+let plotMono = false, plotLw = 0, drawLimits = null;
+// JPEG 그림들로 PDF 만들기 (페이지마다 한 장)
+function pdfFromCanvases(pages) {
+  const enc = new TextEncoder(), parts = [], offs = [];
+  let size = 0; const push = x => { const b = typeof x === "string" ? enc.encode(x) : x; parts.push(b); size += b.length; };
+  const obj = (n, body) => { offs[n] = size; push(`${n} 0 obj\n`); body(); push("\nendobj\n"); };
+  push("%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n");
+  const n = pages.length, kids = pages.map((_, i) => `${3 + i * 3} 0 R`).join(" ");
+  obj(1, () => push("<< /Type /Catalog /Pages 2 0 R >>"));
+  obj(2, () => push(`<< /Type /Pages /Kids [${kids}] /Count ${n} >>`));
+  pages.forEach((p, i) => {
+    const pg = 3 + i * 3, wpt = p.wmm / 25.4 * 72, hpt = p.hmm / 25.4 * 72;
+    const b64 = p.canvas.toDataURL("image/jpeg", 0.92).split(",")[1], bin = atob(b64), jpg = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) jpg[k] = bin.charCodeAt(k);
+    const content = `q ${wpt.toFixed(2)} 0 0 ${hpt.toFixed(2)} 0 0 cm /Im0 Do Q`;
+    obj(pg, () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${wpt.toFixed(2)} ${hpt.toFixed(2)}] /Resources << /XObject << /Im0 ${pg + 1} 0 R >> >> /Contents ${pg + 2} 0 R >>`));
+    obj(pg + 1, () => { push(`<< /Type /XObject /Subtype /Image /Width ${p.canvas.width} /Height ${p.canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`); push(jpg); push("\nendstream"); });
+    obj(pg + 2, () => push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`));
+  });
+  const total = 3 + n * 3, xref = size;
+  push(`xref\n0 ${total}\n0000000000 65535 f \n` + Array.from({ length: total - 1 }, (_, i) => String(offs[i + 1]).padStart(10, "0") + " 00000 n \n").join(""));
+  push(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(parts, { type: "application/pdf" });
+}
+// 압축하지 않은 ZIP (전달 패키지)
+const CRC = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[i] = c >>> 0; } return t; })();
+const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zipFiles(files) {
+  const enc = new TextEncoder(), out = [], cen = []; let off = 0;
+  const u16 = v => [v & 255, (v >>> 8) & 255], u32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+  for (const f of files) {
+    const name = enc.encode(f.name), data = typeof f.data === "string" ? enc.encode(f.data) : f.data, crc = crc32(data);
+    const head = [...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(name.length), ...u16(0)];
+    out.push(new Uint8Array(head), name, data);
+    cen.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(name.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]), name);
+    off += head.length + name.length + data.length;
+  }
+  const cenSize = cen.reduce((s, b) => s + b.length, 0);
+  const end = new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(cenSize), ...u32(off), ...u16(0)]);
+  return new Blob([...out, ...cen, end], { type: "application/zip" });
+}
+// STL (3D 솔리드 삼각형)
+function toSTL(ents) {
+  const lines = ["solid minicad"];
+  for (const e of ents) if (e.type === "solid3d") for (const f of G3.polysOf(e.mesh)) for (let i = 1; i + 1 < f.length; i++) {
+    const a = f[0], b = f[i], c = f[i + 1], n = G3.unit(G3.cross(G3.sub(b, a), G3.sub(c, a)));
+    lines.push(` facet normal ${n.x} ${n.y} ${n.z}`, "  outer loop", ...[a, b, c].map(p => `   vertex ${p.x} ${p.y} ${p.z}`), "  endloop", " endfacet");
+  }
+  lines.push("endsolid minicad"); return lines.join("\n") + "\n";
+}
+const docData = () => JSON.stringify({ format: "minicad", version: 1, entities: exportEnts(), layers, curLayer, blocks });
+// 정리: 쓰지 않는 블록 · 도면층
+function purgeUnused(kind) {
+  let nb = 0, nl = 0;
+  const all = () => [...exportEnts(), ...Object.values(blocks).flatMap(b => b.ents)];
+  if (kind === "B" || kind === "A") { let changed = true;
+    while (changed) { changed = false; const used = new Set(all().filter(e => e.type === "insert").map(e => e.name));
+      for (const n of Object.keys(blocks)) if (!used.has(n) && !blocks[n].xref) { const b = { ...blocks }; delete b[n]; setBlocks(b); nb++; changed = true; } } }
+  if (kind === "LA" || kind === "A") { const used = new Set(all().map(e => e.layer || "0"));
+    const keep = layers.filter(l => l.name === "0" || l.name === curLayer || used.has(l.name)); nl = layers.length - keep.length; layers = keep; refreshLayerUI(); }
+  return { nb, nl };
+}
+// 검사: 문제를 찾고 (fix면) 고침
+function auditDrawing(fix) {
+  const issues = [], ids = new Set(); let maxId = 0;
+  const ents = [];
+  for (const e of entities) {
+    const T = CAD.TYPES[e.type];
+    if (!T || !T.valid(e)) { issues.push(`잘못된 객체(${e.type || "?"}, id ${e.id})`); continue; }
+    let q = e;
+    if (typeof e.id !== "number" || ids.has(e.id)) { issues.push(`겹치거나 없는 객체 번호 (${e.id})`); q = { ...q, id: undefined }; }
+    if (!layers.some(l => l.name === (q.layer || "0"))) { issues.push(`없는 도면층 "${q.layer}" → 0`); q = { ...q, layer: "0" }; }
+    if (q.type === "insert" && !CAD.hasBlock(q.name)) { issues.push(`없는 블록 "${q.name}" 삽입`); continue; }
+    if (q.type === "line" && q.x1 === q.x2 && q.y1 === q.y2) { issues.push(`길이가 0인 선 (id ${e.id})`); continue; }
+    if (q.type === "solid3d" && q.sub === "solid" && G3.signedVolume(q.mesh) < 0) { issues.push(`안팎이 뒤집힌 솔리드 (id ${q.id})`); q = { ...q, mesh: G3.flip(q.mesh) }; }
+    if (typeof q.id === "number") { ids.add(q.id); maxId = Math.max(maxId, q.id); }
+    ents.push(q);
+  }
+  if (fix && issues.length) change(() => { let nid = Math.max(maxId + 1, nextId); entities = ents.map(e => typeof e.id === "number" ? e : { ...e, id: nid++ }); nextId = nid; }, "AUDIT");
+  return issues;
+}
+// 복구: 잘린 JSON도 되살려 봄
+function recoverText(text) {
+  try { return { data: JSON.parse(text), repaired: false }; } catch (e) { /* 아래에서 고쳐 봄 */ }
+  const i = text.indexOf('"entities"'); if (i < 0) return null;
+  for (let cut = text.length; cut > i; cut = text.lastIndexOf("}", cut - 1)) {
+    if (cut < 0) break;
+    for (const tail of ["]}", "]}}", "}]}", ""]) { try { const d = JSON.parse(text.slice(0, cut + 1) + tail); if (d && Array.isArray(d.entities)) return { data: d, repaired: true }; } catch (e) { /* 계속 */ } }
+  }
+  return null;
+}
+let fileMode = null; // "import" | "recover" (open-file 공용)
+function openPlotDlg(mode) {
+  const S = curSetup(), dlg = $("plotdlg");
+  $("pl-title").textContent = mode === "setup" ? "페이지 설정" : "플롯";
+  $("pl-paper").value = S.paper; $("pl-orient").value = S.orient; $("pl-area").value = S.area; $("pl-scale").value = S.scale === "맞춤" ? "맞춤" : "비율";
+  $("pl-scalen").value = S.scaleN; $("pl-style").value = S.style; $("pl-lw").checked = S.lw; $("pl-dpi").value = String(S.dpi); $("pl-device").value = S.device;
+  $("pl-go").hidden = mode === "setup"; $("pl-save").hidden = mode !== "setup";
+  dlg.hidden = false; dlg.dataset.mode = mode; $("pl-paper").focus(); plotPreview();
+}
+function readPlotDlg() {
+  const S = curSetup();
+  Object.assign(S, { paper: $("pl-paper").value, orient: $("pl-orient").value, area: $("pl-area").value, scale: $("pl-scale").value === "맞춤" ? "맞춤" : "비율",
+    scaleN: Math.max(1e-6, +$("pl-scalen").value || 1), style: $("pl-style").value, lw: $("pl-lw").checked, dpi: +$("pl-dpi").value || 150, device: $("pl-device").value });
+  return S;
+}
+function plotPreview() {
+  const S = { ...readPlotDlg(), dpi: 40 }, r = plotCanvas(S), box = $("pl-preview");
+  if (!r) { box.replaceChildren(el("p", { class: "dnote", text: "플롯할 객체가 없습니다." })); return; }
+  r.canvas.className = "plprev"; box.replaceChildren(r.canvas);
+}
+function doPlot(S) {
+  const r = plotCanvas(S); if (!r) return log("플롯할 객체가 없습니다.");
+  if (S.device === "PDF") { download(docName() + ".pdf", pdfFromCanvases([r]), "application/pdf"); log(`${S.paper} ${S.orient} PDF로 플롯했습니다.`); }
+  else r.canvas.toBlob(b => { if (b) { download(docName() + ".png", b, "image/png"); } else log("플롯을 만들지 못했습니다."); }, "image/png");
+}
+
 // 열기: .mcad(JSON) 또는 DXF
 $("open-file").addEventListener("change", async () => {
   const f = $("open-file").files[0]; $("open-file").value = "";
+  const mode = fileMode; fileMode = null;
   if (!f) return;
+  if (mode === "import") { // 가져오기: 지금 도면에 합침
+    const d = await readDrawing(f); if (!d) return log("가져올 수 없는 파일입니다.");
+    const nb = { ...blocks }; for (const [n, b] of Object.entries(d.blocks || {})) if (!nb[n]) nb[n] = b;
+    change(() => { setBlocks(nb); for (const l of d.layers) if (!layers.some(x => x.name === l.name)) layers = [...layers, l];
+      for (const e of d.entities) { const q = JSON.parse(JSON.stringify(e)); delete q.id; addEntity({ ...q, _keepColor: true, color: q.color }); } }, "IMPORT");
+    refreshLayerUI(); zoomExtents(); log(`${f.name}에서 객체 ${d.entities.length}개를 가져왔습니다.`); return;
+  }
+  if (mode === "recover") { // 복구: 손상된 파일을 되살려 새 탭으로
+    const text = await f.text(); let raw = null, repaired = false;
+    if (/\.dxf$/i.test(f.name)) { try { raw = CAD.parseDXF(text).data; } catch (e) { raw = null; } }
+    else { const r = recoverText(text); if (r) { raw = r.data; repaired = r.repaired; } }
+    if (!raw) return log("파일을 복구하지 못했습니다.");
+    const before = Array.isArray(raw.entities) ? raw.entities.length : 0, d = sanitize(raw);
+    let name = (f.name.replace(/\.[^.]+$/, "") || "도면") + " (복구)", k = 2; while (docs.some(x => x.name === name)) name = `${name} ${k++}`;
+    addDoc({ id: docSeq++, name, dirty: true, ...d, view: null }); zoomExtents();
+    log(`복구 완료: 객체 ${d.entities.length}개를 살렸습니다.` + (before - d.entities.length > 0 ? ` 손상된 객체 ${before - d.entities.length}개는 버렸습니다.` : "") + (repaired ? " 잘린 파일을 이어 붙여 읽었습니다." : ""));
+    return;
+  }
   const text = await f.text(), base = f.name.replace(/\.[^.]+$/, "") || "도면";
   let d;
   if (/\.dxf$/i.test(f.name)) { const r = CAD.parseDXF(text); d = sanitize(r.data); if (r.skipped) log(`지원하지 않는 객체 ${r.skipped}개는 건너뛰었습니다.`); }
@@ -6598,6 +6832,7 @@ Object.assign(CAD, {
   _addLayer(n) { if (!layers.some(l => l.name === n)) { layers = [...layers, { name: n, color: 7, on: true, frozen: false, locked: false }]; refreshLayerUI(); } },
   _exportEntities: () => JSON.parse(JSON.stringify(exportEnts())),
   _acquire: p => { acquirePoint(p); render(); },
+  _fileMode: m => { fileMode = m; },
   draft: () => ({ snapOn, orthoOn, polarOn, polarInc, otrackOn, dynOn, gridOn, gridSpacing, snapGridOn, snapSpacing, osnap: [...osnapModes], ucs: { ...ucs } }),
   _draft(o) { if ("polarInc" in o) polarInc = o.polarInc; if ("osnap" in o) osnapModes = new Set(o.osnap); if ("polarOn" in o) setPolar(o.polarOn); if ("otrackOn" in o) setOtrack(o.otrackOn); if ("snapOn" in o) setSnap(o.snapOn); },
   _setEntitiesKeep(list) { selected.clear(); entities = JSON.parse(JSON.stringify(list)); nextId = entities.reduce((m, e) => Math.max(m, e.id + 1), nextId); save(); render(); },
