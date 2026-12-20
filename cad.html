@@ -158,6 +158,16 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
 #layers{position:absolute;z-index:2;top:.5rem;left:.5rem;max-width:calc(100% - 1rem);max-height:calc(100% - 1rem);display:flex;flex-direction:column;
   background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.35);font-size:13px}
 #layers[hidden]{display:none}
+.dlg{position:absolute;z-index:3;top:.5rem;left:.5rem;max-width:calc(100% - 1rem);max-height:calc(100% - 1rem);display:flex;flex-direction:column;
+  background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.35);font-size:13px}
+.dlg[hidden]{display:none}
+.dsbody{padding:.5rem .7rem;display:grid;gap:.5rem}
+.dsbody fieldset{border:1px solid var(--line);border-radius:5px;padding:.4rem .6rem;margin:0}
+.dsbody input[type=number]{width:6rem;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:3px}
+.dsbody select{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:3px}
+.dsmodes{display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr));gap:.15rem .6rem;margin:.4rem 0}
+#dyn{position:absolute;z-index:1;pointer-events:none;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:4px;padding:.1rem .4rem;font-size:12px;white-space:nowrap;opacity:.92}
+#dyn[hidden]{display:none}
 .lhead{display:flex;align-items:center;gap:.4rem;padding:.4rem .6rem;border-bottom:1px solid var(--line)}
 .lhead h2{font-size:.9rem;margin:0 auto 0 0}
 .lscroll{overflow:auto}
@@ -308,7 +318,12 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
       <dt>엔터 / 스페이스 / 오른쪽 클릭</dt><dd>확인, 명령 종료, 빈 상태면 직전 명령 반복</dd>
       <dt>Esc</dt><dd>취소</dd>
       <dt>휠 / 가운데 버튼·Shift+드래그</dt><dd>확대·축소 / 화면 이동</dd>
-      <dt>F3 / F8</dt><dd>객체 스냅(끝점·중간점·중심·사분점) / 직교 모드</dd>
+      <dt>F3 / F8</dt><dd>객체 스냅 / 직교 모드</dd>
+      <dt>F7 / F9 / F10 / F11 / F12</dt><dd>모눈 / 그리드 스냅(SNAP=간격) / 극좌표 추적 / 객체 스냅 추적(점 위에 잠시 멈춰 잡기) / 동적 입력</dd>
+      <dt>OS / DS</dt><dd>객체 스냅 종류(끝점·중간점·중심·기하학적 중심·노드·사분점·교차점·연장선·삽입·직교·접점·근처점·가상 교차점·평행) / 제도 설정. 명령 중에도 'DS 로 열 수 있습니다.</dd>
+      <dt>END, MID, PER, TAN …</dt><dd>점을 물을 때 입력하면 그 스냅을 한 번만 씁니다. NON = 스냅 없이</dd>
+      <dt>UCS / UCSICON</dt><dd>사용자 좌표계(원점 → X축 점, W=표준, P=이전, Z=회전, OB=객체) / 아이콘 켜기·끄기. *x,y 는 표준 좌표</dd>
+      <dt>GRID / SNAP</dt><dd>모눈 간격(0=자동) / 스냅 간격</dd>
     </dl>
   </section>
   <aside id="detect-pal" hidden aria-label="탐지">
@@ -333,6 +348,23 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
     </table></div>
   </section>
   <canvas id="cv" aria-label="도면 영역. 명령줄로 조작합니다." role="img"></canvas>
+  <div id="dyn" aria-hidden="true" hidden></div>
+  <section id="dsettings" class="dlg" hidden role="dialog" aria-labelledby="ds-title">
+    <div class="lhead"><h2 id="ds-title">제도 설정</h2><button id="ds-close" type="button">닫기</button></div>
+    <div class="lscroll dsbody">
+      <fieldset><legend>스냅 및 모눈</legend>
+        <label><input type="checkbox" id="ds-gsnap"> 스냅 켜기 (F9)</label> <label>스냅 간격 <input type="number" id="ds-snapsp" min="0.0001" step="any"></label><br>
+        <label><input type="checkbox" id="ds-grid"> 모눈 켜기 (F7)</label> <label>모눈 간격 (0=자동) <input type="number" id="ds-gridsp" min="0" step="any"></label></fieldset>
+      <fieldset><legend>극좌표 추적</legend>
+        <label><input type="checkbox" id="ds-polar"> 극좌표 추적 켜기 (F10)</label>
+        <label>증분 각도 <select id="ds-polarinc"><option>90</option><option>45</option><option>30</option><option>22.5</option><option>18</option><option>15</option><option>10</option><option>5</option></select></label></fieldset>
+      <fieldset><legend>객체 스냅</legend>
+        <label><input type="checkbox" id="ds-osnap"> 객체 스냅 켜기 (F3)</label> <label><input type="checkbox" id="ds-otrack"> 객체 스냅 추적 켜기 (F11)</label>
+        <div id="ds-modes" class="dsmodes"></div>
+        <button type="button" id="ds-all">모두 선택</button> <button type="button" id="ds-none">모두 지우기</button></fieldset>
+      <fieldset><legend>동적 입력</legend><label><input type="checkbox" id="ds-dyn"> 동적 입력 켜기 (F12)</label></fieldset>
+    </div>
+  </section>
 </div>
 <section id="console" aria-label="명령줄">
   <ul id="hist" aria-live="polite"></ul>
@@ -343,8 +375,14 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
 </section>
 <footer id="status">
   <span id="coords">0.0000, 0.0000</span>
-  <button id="btn-snap" type="button" aria-pressed="true">스냅 F3</button>
-  <button id="btn-ortho" type="button" aria-pressed="false">직교 F8</button>
+  <button id="btn-grid" type="button" aria-pressed="true" title="모눈 표시 (F7)">모눈 F7</button>
+  <button id="btn-gsnap" type="button" aria-pressed="false" title="그리드 스냅 (F9, SNAP으로 간격)">스냅 F9</button>
+  <button id="btn-ortho" type="button" aria-pressed="false" title="직교 모드 (F8)">직교 F8</button>
+  <button id="btn-polar" type="button" aria-pressed="false" title="극좌표 추적 (F10)">극좌표 F10</button>
+  <button id="btn-snap" type="button" aria-pressed="true" title="객체 스냅 (F3, OS로 종류 설정)">객체 스냅 F3</button>
+  <button id="btn-otrack" type="button" aria-pressed="false" title="객체 스냅 추적 (F11)">추적 F11</button>
+  <button id="btn-dyn" type="button" aria-pressed="true" title="동적 입력 (F12)">동적 입력 F12</button>
+  <button type="button" data-cmd="DSETTINGS" title="제도 설정 (DS)">설정</button>
   <button type="button" data-cmd="ZOOM_E" title="전체 보기 (Z → E)">전체 보기</button>
 </footer>
 <script>
@@ -1601,10 +1639,11 @@ function render() {
   if (!W) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = colors.bg; ctx.fillRect(0, 0, W, H);
-  // 모눈
-  const step = gridStep(), tl = s2w({ x: 0, y: 0 }), br = s2w({ x: W, y: H });
+  // 모눈 (F7)
+  let step = gridStep(); const tl = s2w({ x: 0, y: 0 }), br = s2w({ x: W, y: H });
+  if (gridSpacing > 0) { step = gridSpacing; while (step * view.scale < 8) step *= 5; }
   ctx.lineWidth = 1;
-  for (const pass of [0, 1]) {
+  if (gridOn && ucsIsWorld()) for (const pass of [0, 1]) {
     ctx.strokeStyle = pass ? colors.grid2 : colors.grid;
     ctx.beginPath();
     for (let x = Math.floor(tl.x / step) * step; x <= br.x; x += step) {
@@ -1616,6 +1655,13 @@ function render() {
       const sy = Math.round(w2s({ x: 0, y }).y) + 0.5; ctx.moveTo(0, sy); ctx.lineTo(W, sy);
     }
     ctx.stroke();
+  }
+  if (gridOn && !ucsIsWorld()) { // UCS 모눈: 회전된 격자
+    const cs = [tl, br, { x: tl.x, y: br.y }, { x: br.x, y: tl.y }].map(toU), x0 = Math.min(...cs.map(p => p.x)), x1 = Math.max(...cs.map(p => p.x)), y0 = Math.min(...cs.map(p => p.y)), y1 = Math.max(...cs.map(p => p.y));
+    for (const pass of [0, 1]) { ctx.strokeStyle = pass ? colors.grid2 : colors.grid; ctx.beginPath();
+      for (let x = Math.floor(x0 / step) * step; x <= x1; x += step) { if ((Math.abs(Math.round(x / step)) % 5 === 0) !== !!pass) continue; const a = w2s(toW({ x, y: y0 })), b = w2s(toW({ x, y: y1 })); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
+      for (let y = Math.floor(y0 / step) * step; y <= y1; y += step) { if ((Math.abs(Math.round(y / step)) % 5 === 0) !== !!pass) continue; const a = w2s(toW({ x: x0, y })), b = w2s(toW({ x: x1, y })); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
+      ctx.stroke(); }
   }
   // 축
   const o = w2s({ x: 0, y: 0 });
@@ -1664,8 +1710,44 @@ function drawMarks() {
     if (k === "end") ctx.rect(p.x - r, p.y - r, r * 2, r * 2);
     else if (k === "mid") { ctx.moveTo(p.x, p.y - r); ctx.lineTo(p.x + r, p.y + r); ctx.lineTo(p.x - r, p.y + r); ctx.closePath(); }
     else if (k === "quad") { ctx.moveTo(p.x, p.y - r); ctx.lineTo(p.x + r, p.y); ctx.lineTo(p.x, p.y + r); ctx.lineTo(p.x - r, p.y); ctx.closePath(); }
+    else if (k === "int" || k === "app") { ctx.moveTo(p.x - r, p.y - r); ctx.lineTo(p.x + r, p.y + r); ctx.moveTo(p.x + r, p.y - r); ctx.lineTo(p.x - r, p.y + r); if (k === "app") ctx.rect(p.x - r, p.y - r, r * 2, r * 2); }
+    else if (k === "per") { ctx.moveTo(p.x - r, p.y + r); ctx.lineTo(p.x + r, p.y + r); ctx.moveTo(p.x - r, p.y + r); ctx.lineTo(p.x - r, p.y - r); ctx.moveTo(p.x - r, p.y); ctx.lineTo(p.x, p.y); ctx.lineTo(p.x, p.y + r); }
+    else if (k === "tan") { ctx.arc(p.x, p.y, r * 0.8, 0, Math.PI * 2); ctx.moveTo(p.x - r, p.y - r); ctx.lineTo(p.x + r, p.y - r); }
+    else if (k === "nea") { ctx.moveTo(p.x - r, p.y - r); ctx.lineTo(p.x + r, p.y - r); ctx.lineTo(p.x - r, p.y + r); ctx.lineTo(p.x + r, p.y + r); ctx.closePath(); }
+    else if (k === "node") { ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.moveTo(p.x - r * .7, p.y - r * .7); ctx.lineTo(p.x + r * .7, p.y + r * .7); ctx.moveTo(p.x + r * .7, p.y - r * .7); ctx.lineTo(p.x - r * .7, p.y + r * .7); }
+    else if (k === "ins") { ctx.moveTo(p.x - r, p.y - r); ctx.lineTo(p.x, p.y - r); ctx.lineTo(p.x, p.y); ctx.lineTo(p.x + r, p.y); ctx.lineTo(p.x + r, p.y + r); ctx.lineTo(p.x - r, p.y + r); ctx.closePath(); }
+    else if (k === "gcen") { ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.moveTo(p.x - 2, p.y); ctx.lineTo(p.x + 2, p.y); ctx.moveTo(p.x, p.y - 2); ctx.lineTo(p.x, p.y + 2); }
+    else if (k === "ext") { for (const dx of [-r, 0, r]) ctx.rect(p.x + dx - 1, p.y - 1, 2, 2); }
+    else if (k === "par") { ctx.moveTo(p.x - r, p.y + r * .3); ctx.lineTo(p.x + r * .3, p.y - r); ctx.moveTo(p.x - r * .3, p.y + r); ctx.lineTo(p.x + r, p.y - r * .3); }
     else ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.font = `11px ${FONT}`; ctx.fillStyle = colors.snap; ctx.textAlign = "left"; ctx.textBaseline = "top";
+    if (OSNAP_NAME[k]) ctx.fillText(OSNAP_NAME[k], p.x + 10, p.y + 10);
+  }
+  // 추적: 잡은 점(+) · 정렬선(점선)
+  if (mouse.inside && acquired.length && (otrackOn || osnapModes.has("ext") || osnapModes.has("par"))) {
+    ctx.strokeStyle = colors.snap; ctx.lineWidth = 1; ctx.beginPath();
+    for (const a of acquired) { const q = w2s(a.p); ctx.moveTo(q.x - 4, q.y); ctx.lineTo(q.x + 4, q.y); ctx.moveTo(q.x, q.y - 4); ctx.lineTo(q.x, q.y + 4); }
+    ctx.stroke();
+  }
+  if (mouse.track && mouse.inside) {
+    ctx.save(); ctx.strokeStyle = colors.snap; ctx.lineWidth = 1; ctx.setLineDash([3, 4]); ctx.beginPath();
+    const R = Math.hypot(W, H) / view.scale;
+    for (const L of mouse.track.lines) { const a = w2s(L.p), b = w2s({ x: L.p.x + L.u.x * R, y: L.p.y + L.u.y * R }); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
+    ctx.stroke(); ctx.restore();
+    const q = w2s(mouse.track.p); ctx.strokeStyle = colors.snap; ctx.beginPath(); ctx.moveTo(q.x - 5, q.y - 5); ctx.lineTo(q.x + 5, q.y + 5); ctx.moveTo(q.x + 5, q.y - 5); ctx.lineTo(q.x - 5, q.y + 5); ctx.stroke();
+  }
+  // UCS 아이콘
+  if (ucsIconOn) {
+    const o = w2s({ x: ucs.x, y: ucs.y }), inView = o.x > 10 && o.x < W - 50 && o.y > 50 && o.y < H - 10, P = inView ? o : { x: 18, y: H - 18 };
+    const ax = { x: Math.cos(ucs.rot), y: -Math.sin(ucs.rot) }, ay = { x: -Math.sin(ucs.rot), y: -Math.cos(ucs.rot) }, L = 30;
+    ctx.save(); ctx.lineWidth = 1.5;
+    ctx.strokeStyle = colors.axisx; ctx.beginPath(); ctx.moveTo(P.x, P.y); ctx.lineTo(P.x + ax.x * L, P.y + ax.y * L); ctx.stroke();
+    ctx.strokeStyle = colors.axisy; ctx.beginPath(); ctx.moveTo(P.x, P.y); ctx.lineTo(P.x + ay.x * L, P.y + ay.y * L); ctx.stroke();
+    ctx.font = `10px ${FONT}`; ctx.fillStyle = colors.axisx; ctx.fillText("X", P.x + ax.x * (L + 7) - 3, P.y + ax.y * (L + 7) + 3);
+    ctx.fillStyle = colors.axisy; ctx.fillText("Y", P.x + ay.x * (L + 7) - 3, P.y + ay.y * (L + 7) + 3);
+    if (!ucsIsWorld() || !inView) { ctx.strokeStyle = colors.ent; ctx.strokeRect(P.x - 3, P.y - 3, 6, 6); }
+    ctx.restore();
   }
   // 십자선
   if (mouse.s && mouse.inside) {
@@ -1696,7 +1778,7 @@ cv.addEventListener("pointerup", endPan);
 cv.addEventListener("pointercancel", endPan);
 cv.addEventListener("lostpointercapture", endPan);
 cv.addEventListener("auxclick", ev => ev.preventDefault());
-cv.addEventListener("pointerleave", () => { mouse.inside = false; render(); });
+cv.addEventListener("pointerleave", () => { mouse.inside = false; showDyn(); render(); });
 
 /* ===== 명령 ===== */
 const cmdInput = $("cmd"), promptEl = $("prompt"), histEl = $("hist");
@@ -1759,19 +1841,176 @@ function hitTest(raw, opt) {
   return best;
 }
 
+/* ===== 정밀 제도: 객체 스냅 · 추적 · 그리드 스냅 · UCS ===== */
+const OSNAP_KINDS = [["end", "끝점", "END"], ["mid", "중간점", "MID"], ["cen", "중심", "CEN"], ["gcen", "기하학적 중심", "GCE"], ["node", "노드", "NOD"],
+  ["quad", "사분점", "QUA"], ["int", "교차점", "INT"], ["ext", "연장선", "EXT"], ["ins", "삽입", "INS"], ["per", "직교", "PER"],
+  ["tan", "접점", "TAN"], ["nea", "근처점", "NEA"], ["app", "가상 교차점", "APP"], ["par", "평행", "PAR"]];
+const OSNAP_NAME = Object.fromEntries(OSNAP_KINDS.map(([k, n]) => [k, n]));
+const OSNAP_KEY = Object.fromEntries(OSNAP_KINDS.map(([k, , c]) => [c, k]));
+let osnapModes = new Set(["end", "mid", "cen", "quad", "int", "node", "ins", "gcen"]);
+let osnapOnce = null; // 한 번만 쓰는 스냅 (명령 중 END, PER 등 입력)
+let polarOn = false, polarInc = 90, otrackOn = false, dynOn = true, gridOn = true, gridSpacing = 0, snapGridOn = false, snapSpacing = 10;
+let ucs = { x: 0, y: 0, rot: 0 }, ucsPrev = [], ucsIconOn = true;
+const acquired = []; // 추적용으로 잡은 점 {p, e}
+const ANNOT_INS = new Set(["text", "mtext", "attdef", "table", "insert"]);
+
+// UCS <-> WCS
+const toU = p => { const dx = p.x - ucs.x, dy = p.y - ucs.y, c = Math.cos(ucs.rot), s = Math.sin(ucs.rot); return { x: dx * c + dy * s, y: -dx * s + dy * c }; };
+const toW = p => { const c = Math.cos(ucs.rot), s = Math.sin(ucs.rot); return { x: ucs.x + p.x * c - p.y * s, y: ucs.y + p.x * s + p.y * c }; };
+const ucsIsWorld = () => !ucs.x && !ucs.y && !ucs.rot;
+// 좌표 입력: UCS 기준. *x,y = 표준 좌표
+function parsePt(t, last) {
+  const s0 = String(t).trim();
+  if (s0.startsWith("*")) return CAD.parsePoint(s0.slice(1), last);
+  if (ucsIsWorld()) return CAD.parsePoint(s0, last);
+  const p = CAD.parsePoint(s0, last ? toU(last) : null);
+  return p ? toW(p) : null;
+}
+const fmtU = p => { const u = toU(p); return `${u.x.toFixed(4)}, ${u.y.toFixed(4)}`; };
+
+function polygonCentroid(P) {
+  let A = 0, cx = 0, cy = 0;
+  for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], k = a.x * b.y - b.x * a.y; A += k; cx += (a.x + b.x) * k; cy += (a.y + b.y) * k; }
+  if (Math.abs(A) < 1e-12) return null;
+  return { x: cx / (3 * A), y: cy / (3 * A) };
+}
+const primDist = (pr, p) => pr.k === "seg" ? CAD.segDist(p, pr.a, pr.b)
+  : (pr.a1 - pr.a0 >= CAD.TAU - 1e-12 || CAD.norm(CAD.ang(pr.c, p) - pr.a0) <= pr.a1 - pr.a0 + 1e-12) ? Math.abs(CAD.dist(p, pr.c) - pr.r)
+  : Math.min(CAD.dist(p, { x: pr.c.x + pr.r * Math.cos(pr.a0), y: pr.c.y + pr.r * Math.sin(pr.a0) }), CAD.dist(p, { x: pr.c.x + pr.r * Math.cos(pr.a1), y: pr.c.y + pr.r * Math.sin(pr.a1) }));
+const onSweep = (pr, p) => pr.k !== "arc" || pr.a1 - pr.a0 >= CAD.TAU - 1e-12 || CAD.norm(CAD.ang(pr.c, p) - pr.a0) <= pr.a1 - pr.a0 + 1e-9;
+function primHits(A, B) {
+  if (A.k === "seg" && B.k === "seg") return CAD.lineHits(A.a, { x: A.b.x - A.a.x, y: A.b.y - A.a.y }, B).filter(h => h.s >= -1e-9 && h.s <= 1 + 1e-9).map(h => h.pt);
+  if (A.k === "seg") return CAD.lineHits(A.a, { x: A.b.x - A.a.x, y: A.b.y - A.a.y }, B).filter(h => h.s >= -1e-9 && h.s <= 1 + 1e-9).map(h => h.pt);
+  if (B.k === "seg") return primHits(B, A);
+  return CAD.circleHits(A.c, A.r, B).filter(p => onSweep(A, p));
+}
+// 객체 단위 기하 조각 (블록은 펼침, 주석은 건너뜀)
+function geoPrims(e) {
+  if (e.type === "insert") return CAD.expand(e).flatMap(geoPrims);
+  if (CAD.ANNOT.has(e.type) || e.type === "hatch" || e.type === "point") return [];
+  if (e.type === "xline" || e.type === "ray") { const R = 1e7; return [{ k: "seg", a: { x: e.x - (e.type === "ray" ? 0 : R) * e.dx, y: e.y - (e.type === "ray" ? 0 : R) * e.dy }, b: { x: e.x + R * e.dx, y: e.y + R * e.dy } }]; }
+  try { return CAD.prims(e); } catch (err) { return []; }
+}
+// 가장 알맞은 스냅점 찾기 (base = 명령의 기준점)
+function osnapFind(raw, tol, base) {
+  const modes = osnapOnce || osnapModes;
+  if (!modes.size) return null;
+  const ents = visEnts();
+  let best = null;
+  const take = (x, y, kind, d, pri) => { if (d > tol || !modes.has(kind)) return; if (!best || pri < best.pri || (pri === best.pri && d < best.d)) best = { x, y, kind, d, pri }; };
+  // 점 종류: 끝점·중간점·중심·사분점·노드·삽입
+  for (const e of ents) {
+    const T = CAD.TYPES[e.type]; if (!T) continue;
+    for (const c of T.snaps(e)) {
+      let k = c.kind === "center" ? "cen" : c.kind;
+      if (e.type === "point") k = "node";
+      else if (ANNOT_INS.has(e.type) && k === "end" && c.x === e.x && c.y === e.y) k = "ins";
+      take(c.x, c.y, k, CAD.dist(c, raw), 0);
+    }
+  }
+  // 근처 조각
+  const near = [];
+  for (const e of ents) for (const pr of geoPrims(e)) if (primDist(pr, raw) <= tol) near.push({ e, pr });
+  // 원·호 가장자리에 커서가 있으면 중심, 닫힌 폴리선 가장자리면 기하학적 중심
+  for (const { e, pr } of near) {
+    if (pr.k === "arc") take(pr.c.x, pr.c.y, "cen", primDist(pr, raw) + tol * 0.5, 0.5);
+    if (e.type === "pline" && e.closed) { const g = polygonCentroid(e.pts); if (g) take(g.x, g.y, "gcen", primDist(pr, raw) + tol * 0.5, 0.5); }
+  }
+  // 교차점 (가상 교차점은 2D에서 같음)
+  if (modes.has("int") || modes.has("app")) for (let i = 0; i < near.length; i++) for (let j = i + 1; j < near.length; j++) {
+    if (near[i].e === near[j].e && near[i].e.type !== "pline") continue;
+    for (const p of primHits(near[i].pr, near[j].pr)) { const d = CAD.dist(p, raw); take(p.x, p.y, modes.has("int") ? "int" : "app", d, 0); if (modes.has("app")) take(p.x, p.y, "app", d, 0); }
+  }
+  // 직교 · 접점 (기준점 필요)
+  if (base) for (const { pr } of near) {
+    const ed = primDist(pr, raw);
+    if (pr.k === "seg") { const D = { x: pr.b.x - pr.a.x, y: pr.b.y - pr.a.y }, L2 = D.x * D.x + D.y * D.y; if (!L2) continue;
+      const t = ((base.x - pr.a.x) * D.x + (base.y - pr.a.y) * D.y) / L2, F = { x: pr.a.x + D.x * t, y: pr.a.y + D.y * t };
+      if (CAD.dist(F, base) > 1e-12) take(F.x, F.y, "per", ed, 1); }
+    else { const d = CAD.dist(base, pr.c);
+      if (d > 1e-12) for (const sg of [1, -1]) { const F = { x: pr.c.x + (base.x - pr.c.x) / d * pr.r * sg, y: pr.c.y + (base.y - pr.c.y) / d * pr.r * sg }; if (onSweep(pr, F)) take(F.x, F.y, "per", ed + CAD.dist(F, raw) * 1e-6, 1); }
+      if (d > pr.r + 1e-12) { const th = CAD.ang(pr.c, base), al = Math.acos(pr.r / d);
+        for (const sg of [1, -1]) { const F = { x: pr.c.x + pr.r * Math.cos(th + sg * al), y: pr.c.y + pr.r * Math.sin(th + sg * al) }; if (onSweep(pr, F)) take(F.x, F.y, "tan", ed + CAD.dist(F, raw) * 1e-3, 1); } } }
+  }
+  // 연장선 · 평행 (잡아 둔 선 기준)
+  for (const a of acquired) {
+    const e = a.e; if (!e || e.type !== "line") continue;
+    const D = { x: e.x2 - e.x1, y: e.y2 - e.y1 }, L = Math.hypot(D.x, D.y); if (!L) continue;
+    const u = { x: D.x / L, y: D.y / L };
+    const t = (raw.x - e.x1) * u.x + (raw.y - e.y1) * u.y, F = { x: e.x1 + u.x * t, y: e.y1 + u.y * t }, pd = CAD.dist(F, raw);
+    if ((t < -1e-9 || t > L + 1e-9)) take(F.x, F.y, "ext", pd, 2);
+    if (base) { const tb = (raw.x - base.x) * u.x + (raw.y - base.y) * u.y, G = { x: base.x + u.x * tb, y: base.y + u.y * tb }; take(G.x, G.y, "par", CAD.dist(G, raw), 2); }
+  }
+  // 근처점
+  if (modes.has("nea")) for (const { pr } of near) {
+    let F;
+    if (pr.k === "seg") { const D = { x: pr.b.x - pr.a.x, y: pr.b.y - pr.a.y }, L2 = D.x * D.x + D.y * D.y, t = L2 ? Math.max(0, Math.min(1, ((raw.x - pr.a.x) * D.x + (raw.y - pr.a.y) * D.y) / L2)) : 0; F = { x: pr.a.x + D.x * t, y: pr.a.y + D.y * t }; }
+    else { const d = CAD.dist(raw, pr.c); if (!d) continue; F = { x: pr.c.x + (raw.x - pr.c.x) / d * pr.r, y: pr.c.y + (raw.y - pr.c.y) / d * pr.r }; if (!onSweep(pr, F)) continue; }
+    take(F.x, F.y, "nea", CAD.dist(F, raw), 3);
+  }
+  return best ? { x: best.x, y: best.y, kind: best.kind } : null;
+}
+// 극좌표 · 객체 스냅 추적: 화면 10px 안의 정렬선으로 끌어당김
+function trackFind(raw, base) {
+  const tol = 10 / view.scale, lines = [];
+  const angs = [];
+  if (polarOn) for (let a = 0; a < 360 - 1e-9; a += polarInc) angs.push(a * Math.PI / 180 + ucs.rot);
+  if (polarOn && base) for (const a of angs) lines.push({ p: base, u: { x: Math.cos(a), y: Math.sin(a) }, ray: true, label: "극좌표", ang: a });
+  if (otrackOn) for (const q of acquired) for (const a of polarOn ? angs : [ucs.rot, ucs.rot + Math.PI / 2, ucs.rot + Math.PI, ucs.rot + 3 * Math.PI / 2])
+    lines.push({ p: q.p, u: { x: Math.cos(a), y: Math.sin(a) }, ray: true, label: "추적", ang: a });
+  const hits = [];
+  for (const L of lines) {
+    const t = (raw.x - L.p.x) * L.u.x + (raw.y - L.p.y) * L.u.y; if (L.ray && t <= 0) continue;
+    const F = { x: L.p.x + L.u.x * t, y: L.p.y + L.u.y * t }, d = CAD.dist(F, raw);
+    if (d <= tol) hits.push({ L, F, d });
+  }
+  if (!hits.length) return null;
+  hits.sort((a, b) => a.d - b.d);
+  const h0 = hits[0];
+  for (const h1 of hits.slice(1)) { // 두 정렬선의 교점
+    const den = h0.L.u.x * h1.L.u.y - h0.L.u.y * h1.L.u.x; if (Math.abs(den) < 1e-9) continue;
+    const t = ((h1.L.p.x - h0.L.p.x) * h1.L.u.y - (h1.L.p.y - h0.L.p.y) * h1.L.u.x) / den, X = { x: h0.L.p.x + h0.L.u.x * t, y: h0.L.p.y + h0.L.u.y * t };
+    if (CAD.dist(X, raw) <= tol * 1.5) return { p: X, lines: [h0.L, h1.L], label: "교차" };
+  }
+  return { p: h0.F, lines: [h0.L], label: h0.L.label };
+}
+function gridSnapPt(raw) { const u = toU(raw); return toW({ x: Math.round(u.x / snapSpacing) * snapSpacing, y: Math.round(u.y / snapSpacing) * snapSpacing }); }
+function orthoPt(b, raw) { const ub = toU(b), ur = toU(raw); return toW(CAD.ortho(ub, ur)); }
+let acqTimer = null, acqKey = "";
+function acquireLater(sn) {
+  const key = sn ? `${sn.x},${sn.y}` : "";
+  if (key === acqKey) return;
+  acqKey = key; clearTimeout(acqTimer);
+  if (!sn || !otrackOn && !osnapModes.has("ext") && !osnapModes.has("par")) return;
+  acqTimer = setTimeout(() => { acquirePoint(sn); render(); }, 350);
+}
+function acquirePoint(sn) {
+  const i = acquired.findIndex(a => CAD.dist(a.p, sn) < 1e-9);
+  if (i >= 0) { acquired.splice(i, 1); return; }
+  const e = visEnts().find(o => o.type === "line" && (CAD.dist(sn, { x: o.x1, y: o.y1 }) < 1e-9 || CAD.dist(sn, { x: o.x2, y: o.y2 }) < 1e-9));
+  acquired.push({ p: { x: sn.x, y: sn.y }, e });
+  if (acquired.length > 7) acquired.shift();
+}
+
 function basePoint() { return cmd && cmd.base ? cmd.base() : null; }
-function resolve(raw) {
-  if (snapOn) { const s = CAD.nearestSnap(raw, visEnts(), 10 / view.scale); if (s) return s; }
+// 커서 위치 → 실제 입력점: 객체 스냅 > 추적(극좌표·객체 스냅 추적) > 직교 > 그리드 스냅
+function resolve(raw, keepOnce) {
   const b = basePoint();
-  return orthoOn && b ? CAD.ortho(b, raw) : raw;
+  mouse.track = null;
+  if (snapOn || osnapOnce) { const s = osnapFind(raw, 10 / view.scale, b); if (!keepOnce) osnapOnce = null; if (s) return s; }
+  if (osnapOnce && !keepOnce) osnapOnce = null;
+  if (orthoOn && b) return orthoPt(b, raw);
+  if (cmd && (polarOn || otrackOn)) { const t = trackFind(raw, b); if (t) { mouse.track = t; return t.p; } }
+  if (snapGridOn) return gridSnapPt(raw);
+  return raw;
 }
 
 // 숫자 입력 + 기준점이 있으면 커서 방향으로 그 거리만큼 (직접 거리 입력)
 function pointFromText(t, base) {
-  const p = CAD.parsePoint(t, lastPt);
+  const p = parsePt(t, lastPt);
   if (p) return p;
   if (base && isNum(t)) {
-    const dir = orthoOn ? CAD.ortho(base, mouse.w) : mouse.w;
+    const dir = orthoOn ? orthoPt(base, mouse.w) : mouse.w;
     const dx = dir.x - base.x, dy = dir.y - base.y, L = Math.hypot(dx, dy);
     if (L > 0) return { x: base.x + dx / L * +t, y: base.y + dy / L * +t };
   }
@@ -2233,6 +2472,53 @@ const COMMANDS = {
     });
   },
   LAYER() { openLayers(); return null; },
+  DSETTINGS() { openDS(false); return null; },
+  OSNAP() { openDS(true); return null; },
+  SNAP() {
+    const st = { prompt: () => `스냅 간격 지정 또는 [켜기(ON)/끄기(OFF)] <${snapSpacing}>:`,
+      text(t) { const k = t.toUpperCase(); if (k === "ON") { setGSnap(true); return finish(); } if (k === "OFF") { setGSnap(false); return finish(); }
+        if (isNum(t) && +t > 0) { snapSpacing = +t; saveSettings(); setGSnap(true); return finish(); } log("0보다 큰 간격이나 ON/OFF를 입력하세요."); },
+      enter() { finish(); } };
+    return st;
+  },
+  GRID() {
+    const st = { prompt: () => `모눈 간격 지정 또는 [켜기(ON)/끄기(OFF)/스냅(S)] <${gridSpacing || "자동"}>:`,
+      text(t) { const k = t.toUpperCase(); if (k === "ON") { setGrid(true); return finish(); } if (k === "OFF") { setGrid(false); return finish(); }
+        if (k === "S") { gridSpacing = snapSpacing; saveSettings(); setGrid(true); return finish(); }
+        if (isNum(t) && +t >= 0) { gridSpacing = +t; saveSettings(); setGrid(true); return finish(); } log("0 이상의 간격(0=자동)이나 ON/OFF를 입력하세요."); },
+      enter() { finish(); } };
+    return st;
+  },
+  UCS() {
+    let o = null;
+    const setU = (u, msg) => { ucsPrev.push({ ...ucs }); if (ucsPrev.length > 10) ucsPrev.shift(); ucs = u; log(msg); render(); };
+    const st = {
+      prompt: () => o ? "X축 위의 점 지정 또는 <수락>:" : "UCS의 원점 지정 또는 [표준(W)/이전(P)/Z축 회전(Z)/객체(OB)/3점(3)] <표준>:",
+      base: () => o,
+      point(p) { lastPt = p;
+        if (!o) { o = p; return; }
+        const a = CAD.ang(o, p); if (!CAD.dist(o, p)) return log("원점과 다른 점을 지정하세요.");
+        setU({ x: o.x, y: o.y, rot: a }, "UCS를 바꿨습니다."); finish(); },
+      text(t) { const k = t.toUpperCase();
+        if (!o && k === "W") { setU({ x: 0, y: 0, rot: 0 }, "표준 좌표계(WCS)로 돌아갑니다."); return finish(); }
+        if (!o && k === "P") { if (!ucsPrev.length) return log("이전 UCS가 없습니다."); ucs = ucsPrev.pop(); log("이전 UCS로 돌아갑니다."); render(); return finish(); }
+        if (!o && k === "Z") { cmd = stepper([{ prompt: "Z축을 중심으로 회전 각도 지정 <90>:", value: v => { setU({ ...ucs, rot: ucs.rot + v * Math.PI / 180 }, "UCS를 회전했습니다."); finish(); return true; },
+          enter: () => { setU({ ...ucs, rot: ucs.rot + Math.PI / 2 }, "UCS를 회전했습니다."); finish(); } }]); return; }
+        if (!o && k === "3") { log("원점 → X축 위의 점 순서로 지정하세요."); return; }
+        if (!o && k === "OB") { cmd = { prompt: () => "UCS를 맞출 객체 선택:", pickOne(raw) { const e = hitTest(raw); if (!e) return log("객체를 찾지 못했습니다.");
+          let O, a = 0; if (e.type === "line") { O = { x: e.x1, y: e.y1 }; a = Math.atan2(e.y2 - e.y1, e.x2 - e.x1); } else if (e.type === "pline") { O = e.pts[0]; a = CAD.ang(e.pts[0], e.pts[1]); }
+          else if (e.type === "circle" || e.type === "arc") O = { x: e.cx, y: e.cy }; else if ("x" in e) { O = { x: e.x, y: e.y }; a = e.rot || 0; } else return log("이 객체에는 UCS를 맞출 수 없습니다.");
+          setU({ x: O.x, y: O.y, rot: a }, "객체에 UCS를 맞췄습니다."); finish(); }, enter() { finish(); } }; return; }
+        const p = pointFromText(t, o); if (p) st.point(p); else log("잘못된 입력입니다."); },
+      enter() { if (!o) { setU({ x: 0, y: 0, rot: 0 }, "표준 좌표계(WCS)로 돌아갑니다."); return finish(); } setU({ ...ucs, x: o.x, y: o.y }, "UCS 원점을 옮겼습니다."); finish(); },
+    };
+    return st;
+  },
+  UCSICON() {
+    const st = { prompt: () => `옵션 입력 [켜기(ON)/끄기(OFF)] <${ucsIconOn ? "켜기" : "끄기"}>:`,
+      text(t) { const k = t.toUpperCase(); if (k === "ON" || k === "OFF") { ucsIconOn = k === "ON"; render(); return finish(); } log("ON 또는 OFF를 입력하세요."); }, enter() { finish(); } };
+    return st;
+  },
   POLYGON() {
     let n = polySides, c = null, mode = null, e1 = null;
     const poly = pts => ({ type: "pline", closed: true, pts });
@@ -2321,7 +2607,7 @@ const COMMANDS = {
   POINT() {
     const st = {
       prompt: () => "점 지정 [엔터=종료]:",
-      text(t) { const p = CAD.parsePoint(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다."); },
+      text(t) { const p = parsePt(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다."); },
       point(p) { lastPt = p; change(() => addEntity({ type: "point", x: p.x, y: p.y })); },
       enter() { finish(); },
     };
@@ -2334,7 +2620,7 @@ const COMMANDS = {
       text(t) {
         if (step !== "c") { if (!isNum(t) || +t < 0) return log("0 이상의 숫자를 입력하세요.");
           if (step === "in") { donutD[0] = +t; step = "out"; } else { if (+t <= donutD[0]) return log("외부 지름은 내부 지름보다 커야 합니다."); donutD[1] = +t; step = "c"; } return; }
-        const p = CAD.parsePoint(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다.");
+        const p = parsePt(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다.");
       },
       point(p) { if (step !== "c") return; lastPt = p; change(() => addEntity({ type: "donut", cx: p.x, cy: p.y, ri: donutD[0] / 2, ro: donutD[1] / 2 })); },
       enter() { if (step === "in") step = "out"; else if (step === "out") { if (donutD[1] <= donutD[0]) return log("외부 지름은 내부 지름보다 커야 합니다."); step = "c"; } else finish(); },
@@ -2588,7 +2874,7 @@ const COMMANDS = {
         if (tag === null) { tag = t.replace(/\s+/g, "_"); return; }
         if (pr === null) { pr = t; return; }
         if (def === null) { def = t; return; }
-        const p = CAD.parsePoint(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다.");
+        const p = parsePt(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다.");
       },
       enter() { if (tag === null) return log("태그를 입력해야 합니다."); if (pr === null) { pr = tag; return; } if (def === null) { def = ""; return; } finish(); },
       point(p) { if (def === null) return log("먼저 태그와 값을 입력하세요."); lastPt = p; change(() => addEntity({ type: "attdef", x: p.x, y: p.y, h: textH, rot: 0, tag, prompt: pr, def })); finish(); },
@@ -2616,7 +2902,7 @@ const COMMANDS = {
       prompt: () => name === null ? "블록 이름 입력:" : !base ? "기준점 지정:" : "객체 선택 [엔터=완료]:",
       text(t) {
         if (name === null) { if (CAD.hasBlock(t)) return log(`이미 있는 블록 이름입니다: ${t}`); name = t; return; }
-        if (!base) { const p = CAD.parsePoint(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다."); return; }
+        if (!base) { const p = parsePt(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다."); return; }
         log("화면에서 객체를 클릭하거나 드래그해 선택하세요.");
       },
       point(p) { if (name === null) return log("먼저 이름을 입력하세요."); lastPt = p; base = p; if (selected.size) make(); },
@@ -2645,7 +2931,7 @@ const COMMANDS = {
         const k = t.toUpperCase();
         if (k === "S") { ask = { prompt: `축척 비율 지정 <${sc}>:`, set: v => { if (isNum(v) && +v > 0) { sc = +v; ask = null; } else log("0보다 큰 숫자를 입력하세요."); } }; return; }
         if (k === "R") { ask = { prompt: `회전 각도 지정 <${rot * 180 / Math.PI}>:`, set: v => { if (isNum(v)) { rot = +v * Math.PI / 180; ask = null; } else log("각도를 숫자로 입력하세요."); } }; return; }
-        const p = CAD.parsePoint(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다.");
+        const p = parsePt(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다.");
       },
       point(p) {
         if (name === null || ask || at) return;
@@ -2756,7 +3042,7 @@ const COMMANDS = {
         }
         if (mode === "h" && isNum(t)) { if (+t > 0) { h = textH = +t; mode = "rot"; } else log("높이는 0보다 커야 합니다."); return; }
         if (mode === "rot" && isNum(t)) { rot = +t * Math.PI / 180; mode = "txt"; return; }
-        const p = CAD.parsePoint(t, lastPt); if (p) st.point(p); else log("잘못된 입력입니다.");
+        const p = parsePt(t, lastPt); if (p) st.point(p); else log("잘못된 입력입니다.");
       },
       enter() { if (mode === "h") { mode = "rot"; return; } if (mode === "rot") { mode = "txt"; return; } finish(); },
       preview: () => mode === "txt" ? [{ type: "text", x: at.x, y: at.y, h, rot, value: "▏" }] : null,
@@ -2771,7 +3057,7 @@ const COMMANDS = {
       prompt: () => !a ? "첫 번째 구석 지정:" : !b ? "반대 구석 지정:" : "문자 입력 [빈 줄 엔터=완료]:",
       base: () => a,
       point(p) { lastPt = p; if (!a) a = p; else if (!b) { if (p.x === a.x) return log("폭이 0이 아니어야 합니다."); b = p; } },
-      text(t) { if (b) { lines.push(t); render(); return; } const p = CAD.parsePoint(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다."); },
+      text(t) { if (b) { lines.push(t); render(); return; } const p = parsePt(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다."); },
       enter() {
         if (b && lines.length) { const { x, y, w } = box(); change(() => addEntity({ type: "mtext", x, y, w, h: textH, rot: 0, value: lines.join("\n") })); }
         finish();
@@ -2870,8 +3156,8 @@ const COMMANDS = {
       text() { log("화면에서 객체를 클릭하세요."); }, enter() { finish(); } };
   },
   ID() {
-    const st = { prompt: () => "점 지정:", point(p) { lastPt = p; log(`X = ${+p.x.toFixed(4)}  Y = ${+p.y.toFixed(4)}`); finish(); },
-      text(t) { const p = CAD.parsePoint(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다."); }, enter() { finish(); } };
+    const st = { prompt: () => "점 지정:", point(p) { lastPt = p; const u = toU(p); log(`X = ${+u.x.toFixed(4)}  Y = ${+u.y.toFixed(4)}`); finish(); },
+      text(t) { const p = parsePt(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다."); }, enter() { finish(); } };
     return st;
   },
   SELECTALL() { selected.clear(); for (const e of entities) if (isPickable(e)) selected.add(e.id); log(`${selected.size}개를 선택했습니다.`); render(); return null; },
@@ -2891,7 +3177,7 @@ const COMMANDS = {
         }, "붙여넣기");
         refreshLayerUI(); refreshInsertMenu(); log(`${clip.ents.length}개를 붙여넣었습니다.`); finish();
       },
-      text(t) { const p = CAD.parsePoint(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다."); },
+      text(t) { const p = parsePt(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다."); },
       enter() { finish(); },
       preview: () => placed(mouse.w) };
     return st;
@@ -2926,7 +3212,7 @@ const COMMANDS = {
         const e = { type: "dim", kind: "ang", c: def.c, a0, a1, rad: r, h: dimH };
         change(() => addEntity(e)); finish();
       },
-      text(t) { const p = CAD.parsePoint(t, lastPt); if (p && def) st.point(p); else log(def ? "잘못된 점 입력입니다." : "화면에서 객체를 클릭하세요."); },
+      text(t) { const p = parsePt(t, lastPt); if (p && def) st.point(p); else log(def ? "잘못된 점 입력입니다." : "화면에서 객체를 클릭하세요."); },
       enter() { finish(); },
       preview: () => def && CAD.dist(mouse.w, def.c) > 0 ? [{ type: "dim", kind: "ang", c: def.c, a0: def.a0, a1: def.a1, rad: CAD.dist(mouse.w, def.c), h: dimH }] : null,
     };
@@ -2965,7 +3251,7 @@ const COMMANDS = {
           change(() => { entities = entities.map(e => e.id === id ? { ...e, cells: e.cells.map((row, ri) => ri === r ? row.map((v, ci) => ci === c ? t : v) : row) } : e); });
           return st.next(); }
         if (step === "cols" || step === "rows") { if (Number.isInteger(+t) && +t >= 1 && +t <= 50) { if (step === "cols") { cols = +t; step = "rows"; } else { rows = +t; step = "ins"; } } else log("1~50 사이의 정수를 입력하세요."); return; }
-        const p = CAD.parsePoint(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다.");
+        const p = parsePt(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다.");
       },
       next() { cell++; if (cell >= cellsOrder().length) finish(); },
       enter() { if (step === "cols") step = "rows"; else if (step === "rows") step = "ins"; else if (step === "cells") st.next(); else finish(); },
@@ -3157,7 +3443,7 @@ const COMMANDS = {
         if (k === "P") { ask = { prompt: "패턴 이름 입력 [ANSI31/ANSI37/LINE/SOLID]:", set: v => { const u = v.toUpperCase(); if (CAD.PATTERNS[u]) hatchDef.pattern = u; else log("지원하는 패턴: ANSI31, ANSI37, LINE, SOLID"); } }; return; }
         if (k === "S") { ask = { prompt: "패턴 축척 입력 (0=자동):", set: v => { if (isNum(v) && +v >= 0) hatchDef.scale = +v || null; else log("0 이상의 숫자를 입력하세요."); } }; return; }
         if (k === "A") { ask = { prompt: "패턴 각도 입력 (도):", set: v => { if (isNum(v)) hatchDef.angle = +v; else log("각도를 숫자로 입력하세요."); } }; return; }
-        const p = CAD.parsePoint(t, lastPt);
+        const p = parsePt(t, lastPt);
         if (p) addAt(p); else log("잘못된 점 입력입니다.");
       },
       enter() {
@@ -3209,7 +3495,7 @@ const COMMANDS = {
           if (k === "L") { ask = { prompt: `간격띄우기 객체의 도면층 옵션 입력 [현재(C)/원본(S)] <${O.layer === "C" ? "현재" : "원본"}>:`, set: v => { if (v === "C" || v === "S") { O.layer = v; ask = null; } else if (!v) ask = null; else log("C 또는 S를 입력하세요."); } }; return; }
           if (isNum(t) && +t > 0) { d = offsetDist = +t; } else log("거리는 0보다 큰 숫자여야 합니다."); return;
         }
-        if (target) { const p = CAD.parsePoint(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다."); return; }
+        if (target) { const p = parsePt(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다."); return; }
         log("화면에서 객체를 클릭하세요.");
       },
       pickOne(raw) {
@@ -3255,7 +3541,7 @@ const COMMANDS = {
     };
   },
 };
-const ALIASES = { AL: "ALIGN", PE: "PEDIT", MA: "MATCHPROP", G: "GROUP", DI: "DIST", AA: "AREA", DAL: "DIMALIGNED", DAN: "DIMANGULAR", DRA: "DIMRADIUS", DDI: "DIMDIAMETER", BR: "BREAK", J: "JOIN", LEN: "LENGTHEN", DR: "DRAWORDER", POL: "POLYGON", SPL: "SPLINE", XL: "XLINE", PO: "POINT", DO: "DONUT", DIV: "DIVIDE", ME: "MEASURE", RC: "REVCLOUD", NEW: "QNEW", SAVE: "QSAVE", PRINT: "PLOT", EXPORT: "SAVEAS", B: "BLOCK", I: "INSERT", BE: "BEDIT", ATT: "ATTDEF", DETECT: "DETECT", DT: "TEXT", T: "MTEXT", MT: "MTEXT", DLI: "DIMLINEAR", MLD: "MLEADER", LE: "MLEADER", TB: "TABLE", ED: "TEXTEDIT", DDEDIT: "TEXTEDIT", LA: "LAYER", L: "LINE", PL: "PLINE", C: "CIRCLE", A: "ARC", REC: "RECTANG", EL: "ELLIPSE", E: "ERASE", U: "UNDO", Z: "ZOOM",
+const ALIASES = { OS: "OSNAP", DS: "DSETTINGS", SE: "DSETTINGS", SN: "SNAP", AL: "ALIGN", PE: "PEDIT", MA: "MATCHPROP", G: "GROUP", DI: "DIST", AA: "AREA", DAL: "DIMALIGNED", DAN: "DIMANGULAR", DRA: "DIMRADIUS", DDI: "DIMDIAMETER", BR: "BREAK", J: "JOIN", LEN: "LENGTHEN", DR: "DRAWORDER", POL: "POLYGON", SPL: "SPLINE", XL: "XLINE", PO: "POINT", DO: "DONUT", DIV: "DIVIDE", ME: "MEASURE", RC: "REVCLOUD", NEW: "QNEW", SAVE: "QSAVE", PRINT: "PLOT", EXPORT: "SAVEAS", B: "BLOCK", I: "INSERT", BE: "BEDIT", ATT: "ATTDEF", DETECT: "DETECT", DT: "TEXT", T: "MTEXT", MT: "MTEXT", DLI: "DIMLINEAR", MLD: "MLEADER", LE: "MLEADER", TB: "TABLE", ED: "TEXTEDIT", DDEDIT: "TEXTEDIT", LA: "LAYER", L: "LINE", PL: "PLINE", C: "CIRCLE", A: "ARC", REC: "RECTANG", EL: "ELLIPSE", E: "ERASE", U: "UNDO", Z: "ZOOM",
   H: "HATCH", BH: "HATCH", F: "FILLET", CHA: "CHAMFER", S: "STRETCH", AR: "ARRAY",
   M: "MOVE", CO: "COPY", CP: "COPY", RO: "ROTATE", SC: "SCALE", MI: "MIRROR", O: "OFFSET", TR: "TRIM", EX: "EXTEND", X: "EXPLODE" };
 
@@ -3318,7 +3604,7 @@ function modifySteps(kind) {
         if (step === "arr") { if (Number.isInteger(+t) && +t >= 2 && +t <= 10000) { arrN = +t; step = "second"; } else log("2 이상의 정수를 입력하세요."); return; }
         if (step === "second" && kind === "copy" && k === "A" && arrN <= 1) { step = "arr"; return; }
         if (step === "second" && kind === "copy" && k === "F" && arrN > 1) { fit = true; return; }
-        if (step === "disp") { const p = CAD.parsePoint(t, null); if (p) return st.point(p); return log("변위를 x,y로 입력하세요."); }
+        if (step === "disp") { const p = parsePt(t, null); if (p) return st.point(p); return log("변위를 x,y로 입력하세요."); }
         const p = pointFromText(t, st.base()); if (p) st.point(p); else log("잘못된 점 입력입니다."); },
       enter() {
         if (step === "base" || step === "disp") { const d = lastDisp; place(d.x, d.y); if (kind === "copy") done(); return; }
@@ -3433,7 +3719,7 @@ function breakCmd(atPoint) {
     point(p) { lastPt = p; if (!e) return; if (askFirst) { p1 = p; askFirst = false; return; } doBreak(atPoint ? p : p); if (atPoint) return; },
     text(t) {
       if (e && !atPoint && !askFirst && t.toUpperCase() === "F") { askFirst = true; return; }
-      const p = CAD.parsePoint(t, lastPt); if (p && e) { if (atPoint) { p1 = p; doBreak(p); } else st.point(p); } else log(e ? "잘못된 점 입력입니다." : "화면에서 객체를 클릭하세요.");
+      const p = parsePt(t, lastPt); if (p && e) { if (atPoint) { p1 = p; doBreak(p); } else st.point(p); } else log(e ? "잘못된 점 입력입니다." : "화면에서 객체를 클릭하세요.");
     },
     enter() { selected.clear(); finish(); },
   };
@@ -3489,7 +3775,7 @@ function circDim(kind) {
     prompt: () => circ ? "치수선의 위치 지정:" : "원 또는 호 선택:",
     pickOne(raw) { if (circ) return st.point(resolve(raw)); const e = hitTest(raw); if (!e || (e.type !== "circle" && e.type !== "arc")) return log("원이나 호를 고르세요."); circ = e; },
     point(p) { if (!circ) return; change(() => addEntity({ type: "dim", kind, c: { x: circ.cx, y: circ.cy }, r: circ.r, loc: p, h: dimH })); finish(); },
-    text(t) { const p = CAD.parsePoint(t, lastPt); if (p && circ) st.point(p); else log(circ ? "잘못된 점 입력입니다." : "화면에서 원이나 호를 클릭하세요."); },
+    text(t) { const p = parsePt(t, lastPt); if (p && circ) st.point(p); else log(circ ? "잘못된 점 입력입니다." : "화면에서 원이나 호를 클릭하세요."); },
     enter() { finish(); },
     preview: () => circ ? [{ type: "dim", kind, c: { x: circ.cx, y: circ.cy }, r: circ.r, loc: mouse.w, h: dimH }] : null,
   };
@@ -3806,6 +4092,15 @@ function run(text) {
     return;
   }
   log(`${cmd.prompt()} ${t}`);
+  const ok1 = t.toUpperCase();
+  // 투명 명령: 명령 중에도 설정 창 열기 ('DS, 'OS, 'LA 또는 그냥 DS/OS)
+  const tr = ok1.replace(/^'/, ""), trName = ALIASES[tr] || tr;
+  if ((ok1.startsWith("'") || ["DS", "OS", "DSETTINGS", "OSNAP"].includes(ok1)) && ["DSETTINGS", "OSNAP", "LAYER"].includes(trName)) {
+    if (trName === "LAYER") openLayers(); else openDS(trName === "OSNAP"); return; }
+  if ((cmd.point || cmd.pickOne) && (OSNAP_KEY[ok1] || ok1 === "NON" || ok1 === "NONE")) { // 한 번만 쓰는 객체 스냅
+    osnapOnce = OSNAP_KEY[ok1] ? new Set([OSNAP_KEY[ok1]]) : new Set();
+    log(OSNAP_KEY[ok1] ? `<${OSNAP_NAME[OSNAP_KEY[ok1]]}> 위치:` : "<스냅 없음>"); render(); return;
+  }
   if (!t) { if (cmd.enter) cmd.enter(); else finish(); if (cmd) refreshPrompt(); syncRibbon(); render(); return; }
   if (cmd.text) cmd.text(t);
   if (cmd) refreshPrompt();
@@ -3821,7 +4116,7 @@ function click(raw) {
 
 function esc() {
   if (cmd) { cmd = null; log("*취소*"); }
-  selBox = null; closeMenus();
+  selBox = null; closeMenus(); osnapOnce = null; showDyn();
   selected.clear(); setPrompt(IDLE); syncRibbon(); render();
 }
 
@@ -3832,9 +4127,11 @@ function updateMouse(ev) {
   mouse.s = { x: ev.offsetX, y: ev.offsetY };
   mouse.inside = true;
   const raw = s2w(mouse.s);
-  mouse.snap = snapOn && !selBox ? CAD.nearestSnap(raw, visEnts(), 10 / view.scale) : null;
-  mouse.w = resolve(raw);
-  $("coords").textContent = `${mouse.w.x.toFixed(4)}, ${mouse.w.y.toFixed(4)}`;
+  mouse.snap = (snapOn || osnapOnce) && !selBox ? osnapFind(raw, 10 / view.scale, basePoint()) : null;
+  acquireLater(mouse.snap && ["end", "mid", "cen", "int", "quad", "node", "gcen", "ins"].includes(mouse.snap.kind) ? mouse.snap : null);
+  mouse.w = selBox ? raw : resolve(raw, true);
+  $("coords").textContent = fmtU(mouse.w);
+  showDyn();
   return raw;
 }
 cv.addEventListener("pointermove", ev => {
@@ -3868,8 +4165,56 @@ cv.addEventListener("dblclick", ev => {
 });
 cv.addEventListener("contextmenu", ev => { ev.preventDefault(); run(""); cmdInput.focus(); });
 
-function setSnap(v) { snapOn = v; $("btn-snap").setAttribute("aria-pressed", v); log(v ? "<스냅 켜기>" : "<스냅 끄기>"); render(); }
-function setOrtho(v) { orthoOn = v; $("btn-ortho").setAttribute("aria-pressed", v); log(v ? "<직교 켜기>" : "<직교 끄기>"); render(); }
+function setSnap(v) { snapOn = v; $("btn-snap").setAttribute("aria-pressed", v); log(v ? "<객체 스냅 켜기>" : "<객체 스냅 끄기>"); syncDS(); render(); }
+function setOrtho(v) { orthoOn = v; if (v && polarOn) { polarOn = false; $("btn-polar").setAttribute("aria-pressed", false); } $("btn-ortho").setAttribute("aria-pressed", v); log(v ? "<직교 켜기>" : "<직교 끄기>"); syncDS(); render(); }
+function setPolar(v) { polarOn = v; if (v && orthoOn) { orthoOn = false; $("btn-ortho").setAttribute("aria-pressed", false); } $("btn-polar").setAttribute("aria-pressed", v); log(v ? "<극좌표 켜기>" : "<극좌표 끄기>"); syncDS(); render(); }
+function setGrid(v) { gridOn = v; $("btn-grid").setAttribute("aria-pressed", v); log(v ? "<모눈 켜기>" : "<모눈 끄기>"); syncDS(); render(); }
+function setGSnap(v) { snapGridOn = v; $("btn-gsnap").setAttribute("aria-pressed", v); log(v ? "<스냅 켜기>" : "<스냅 끄기>"); syncDS(); render(); }
+function setOtrack(v) { otrackOn = v; if (!v) acquired.length = 0; $("btn-otrack").setAttribute("aria-pressed", v); log(v ? "<객체 스냅 추적 켜기>" : "<객체 스냅 추적 끄기>"); syncDS(); render(); }
+function setDyn(v) { dynOn = v; $("btn-dyn").setAttribute("aria-pressed", v); log(v ? "<동적 입력 켜기>" : "<동적 입력 끄기>"); showDyn(); syncDS(); }
+$("btn-polar").addEventListener("click", () => { setPolar(!polarOn); cmdInput.focus(); });
+$("btn-grid").addEventListener("click", () => { setGrid(!gridOn); cmdInput.focus(); });
+$("btn-gsnap").addEventListener("click", () => { setGSnap(!snapGridOn); cmdInput.focus(); });
+$("btn-otrack").addEventListener("click", () => { setOtrack(!otrackOn); cmdInput.focus(); });
+$("btn-dyn").addEventListener("click", () => { setDyn(!dynOn); cmdInput.focus(); });
+// 동적 입력: 커서 옆에 질문과 거리·각도
+function showDyn() {
+  const d = $("dyn"); if (!d) return;
+  if (!dynOn || !mouse.inside || !mouse.s || !cmd) { d.hidden = true; return; }
+  const b = basePoint();
+  let t = promptEl.textContent;
+  if (b) { const L = CAD.dist(b, mouse.w), a = (CAD.norm(CAD.ang(b, mouse.w) - ucs.rot) * 180 / Math.PI); t += `  ${+L.toFixed(4)} < ${+a.toFixed(2)}°`; }
+  if (mouse.track) t += `  (${mouse.track.label})`;
+  d.textContent = t; d.hidden = false;
+  const r = cv.getBoundingClientRect(), x = Math.min(mouse.s.x + 18, r.width - d.offsetWidth - 4), y = Math.min(mouse.s.y + 20, r.height - d.offsetHeight - 4);
+  d.style.left = (cv.offsetLeft + Math.max(0, x)) + "px"; d.style.top = (cv.offsetTop + Math.max(0, y)) + "px";
+}
+// 제도 설정 대화상자
+function syncDS() {
+  if (!$("ds-modes")) return;
+  $("ds-gsnap").checked = snapGridOn; $("ds-snapsp").value = snapSpacing; $("ds-grid").checked = gridOn; $("ds-gridsp").value = gridSpacing;
+  $("ds-polar").checked = polarOn; $("ds-polarinc").value = String(polarInc); $("ds-osnap").checked = snapOn; $("ds-otrack").checked = otrackOn; $("ds-dyn").checked = dynOn;
+  for (const cb of $("ds-modes").querySelectorAll("input")) cb.checked = osnapModes.has(cb.value);
+}
+(() => {
+  const box = $("ds-modes");
+  for (const [k, n, c] of OSNAP_KINDS) box.appendChild(el("label", {}, [el("input", { type: "checkbox", value: k }), document.createTextNode(` ${n} (${c})`)]));
+  box.addEventListener("change", ev => { const v = ev.target.value; if (ev.target.checked) osnapModes.add(v); else osnapModes.delete(v); saveSettings(); render(); });
+  $("ds-all").addEventListener("click", () => { osnapModes = new Set(OSNAP_KINDS.map(k => k[0])); syncDS(); saveSettings(); });
+  $("ds-none").addEventListener("click", () => { osnapModes = new Set(); syncDS(); saveSettings(); });
+  const on = (id, fn) => $(id).addEventListener("change", ev => { fn(ev.target); saveSettings(); });
+  on("ds-gsnap", t => setGSnap(t.checked)); on("ds-grid", t => setGrid(t.checked)); on("ds-polar", t => setPolar(t.checked)); on("ds-osnap", t => setSnap(t.checked));
+  on("ds-otrack", t => setOtrack(t.checked)); on("ds-dyn", t => setDyn(t.checked));
+  on("ds-snapsp", t => { if (+t.value > 0) snapSpacing = +t.value; }); on("ds-gridsp", t => { if (+t.value >= 0) { gridSpacing = +t.value; render(); } });
+  on("ds-polarinc", t => { polarInc = +t.value; render(); });
+  $("ds-close").addEventListener("click", closeDS);
+  $("dsettings").addEventListener("keydown", ev => { if (ev.key === "Escape") { ev.stopPropagation(); closeDS(); } });
+})();
+function openDS(focusModes) { syncDS(); $("dsettings").hidden = false; (focusModes ? $("ds-osnap") : $("ds-gsnap")).focus(); }
+function closeDS() { $("dsettings").hidden = true; cmdInput.focus(); }
+function saveSettings() { try { localStorage.setItem("minicad.settings", JSON.stringify({ osnap: [...osnapModes], polarInc, snapSpacing, gridSpacing })); } catch (e) { /* 저장 불가 */ } }
+try { const st = JSON.parse(localStorage.getItem("minicad.settings") || "null");
+  if (st) { if (Array.isArray(st.osnap)) osnapModes = new Set(st.osnap.filter(k => OSNAP_NAME[k])); if (+st.polarInc > 0) polarInc = +st.polarInc; if (+st.snapSpacing > 0) snapSpacing = +st.snapSpacing; if (+st.gridSpacing >= 0) gridSpacing = +st.gridSpacing; } } catch (e) { /* 무시 */ }
 $("btn-snap").addEventListener("click", () => { setSnap(!snapOn); cmdInput.focus(); });
 $("btn-ortho").addEventListener("click", () => { setOrtho(!orthoOn); cmdInput.focus(); });
 
@@ -3895,6 +4240,11 @@ document.addEventListener("keydown", ev => {
   }
   if (ev.key === "F3") { ev.preventDefault(); setSnap(!snapOn); return; }
   if (ev.key === "F8") { ev.preventDefault(); setOrtho(!orthoOn); return; }
+  if (ev.key === "F7") { ev.preventDefault(); setGrid(!gridOn); return; }
+  if (ev.key === "F9") { ev.preventDefault(); setGSnap(!snapGridOn); return; }
+  if (ev.key === "F10") { ev.preventDefault(); setPolar(!polarOn); return; }
+  if (ev.key === "F11") { ev.preventDefault(); setOtrack(!otrackOn); return; }
+  if (ev.key === "F12") { ev.preventDefault(); setDyn(!dynOn); return; }
   // 다른 입력칸(도면층 이름 등)이나 글자가 든 명령줄에서는 단축키를 쓰지 않음
   const inField = /INPUT|SELECT|TEXTAREA/.test(ev.target.tagName) && !(ev.target === cmdInput && cmdInput.value === "");
   if ((ev.ctrlKey || ev.metaKey) && !inField) {
@@ -4613,6 +4963,9 @@ Object.assign(CAD, {
   docs: () => docs.map(d => d.name), currentDoc: () => docs[curDoc] && docs[curDoc].name,
   _addLayer(n) { if (!layers.some(l => l.name === n)) { layers = [...layers, { name: n, color: 7, on: true, frozen: false, locked: false }]; refreshLayerUI(); } },
   _exportEntities: () => JSON.parse(JSON.stringify(exportEnts())),
+  _acquire: p => { acquirePoint(p); render(); },
+  draft: () => ({ snapOn, orthoOn, polarOn, polarInc, otrackOn, dynOn, gridOn, gridSpacing, snapGridOn, snapSpacing, osnap: [...osnapModes], ucs: { ...ucs } }),
+  _draft(o) { if ("polarInc" in o) polarInc = o.polarInc; if ("osnap" in o) osnapModes = new Set(o.osnap); if ("polarOn" in o) setPolar(o.polarOn); if ("otrackOn" in o) setOtrack(o.otrackOn); if ("snapOn" in o) setSnap(o.snapOn); },
   _setEntitiesKeep(list) { selected.clear(); entities = JSON.parse(JSON.stringify(list)); nextId = entities.reduce((m, e) => Math.max(m, e.id + 1), nextId); save(); render(); },
   boxSelect: (wa, wb) => boxSelectScreen(w2s(wa), w2s(wb)),
   _setEntities(list) { selected.clear(); if (!list.length) { setBlocks({}); layers = [{ name: "0", color: 7, on: true, frozen: false, locked: false }]; curLayer = "0"; refreshLayerUI(); } entities = JSON.parse(JSON.stringify(list)); nextId = entities.reduce((m, e) => Math.max(m, e.id + 1), 1); save(); render(); },
