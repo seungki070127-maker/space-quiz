@@ -4,55 +4,82 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>미니 CAD</title>
-<meta name="claude:search" content="오토캐드처럼 홈 리본 버튼이나 명령줄로 선, 폴리선, 원을 그리는 브라우저용 2D 제도 도구입니다. L, C, E 같은 명령과 @100,0 같은 좌표 입력, 객체 스냅, 직교 모드, 휠 확대·축소를 지원합니다. 모눈이 깔린 어두운 도면 화면 아래에 명령줄과 상태줄이 있습니다. CAD, drafting, AutoCAD-style drawing tool.">
+<meta name="claude:search" content="오토캐드 홈 탭처럼 그리기·수정·주석·도면층·블록 리본과 명령줄로 선, 폴리선, 원, 호, 직사각형, 타원을 그리는 브라우저용 2D 제도 도구입니다. L, C, A, REC, EL 같은 명령과 @100,0 같은 좌표 입력, 객체 스냅, 직교 모드, 윈도우·걸침 드래그 선택, 휠 확대·축소를 지원합니다. 모눈이 깔린 어두운 도면 화면 아래에 명령줄과 상태줄이 있습니다. CAD, drafting, AutoCAD-style drawing tool.">
 <style>
 :root{
-  --bg:#1e2229;--panel:#14171c;--line:#2b313b;--text:#d8dee9;--muted:#8a93a3;
+  --bg:#1e2229;--panel:#14171c;--panel2:#1b1f26;--line:#2b313b;--text:#d8dee9;--muted:#8a93a3;
   --grid:#272c35;--grid2:#323946;--axisx:#a04848;--axisy:#4a8f4a;
   --ent:#e8e8e8;--sel:#4da3ff;--snap:#f2c94c;--preview:#7fb3ff;--accent:#4da3ff;
+  --win:#4da3ff;--cross:#4cc38a;
 }
 @media (prefers-color-scheme: light){
   :root{
-    --bg:#ffffff;--panel:#eef1f5;--line:#cfd6df;--text:#1d2430;--muted:#5b6575;
+    --bg:#ffffff;--panel:#eef1f5;--panel2:#e3e7ed;--line:#cfd6df;--text:#1d2430;--muted:#5b6575;
     --grid:#eef1f4;--grid2:#dde2e8;--axisx:#c76060;--axisy:#4f9a4f;
     --ent:#1a1a1a;--sel:#0a66d8;--snap:#c27c00;--preview:#2f6fd6;--accent:#0a66d8;
+    --win:#0a66d8;--cross:#1f8a4c;
   }
 }
 :root[data-theme=dark]{
-  --bg:#1e2229;--panel:#14171c;--line:#2b313b;--text:#d8dee9;--muted:#8a93a3;
+  --bg:#1e2229;--panel:#14171c;--panel2:#1b1f26;--line:#2b313b;--text:#d8dee9;--muted:#8a93a3;
   --grid:#272c35;--grid2:#323946;--axisx:#a04848;--axisy:#4a8f4a;
   --ent:#e8e8e8;--sel:#4da3ff;--snap:#f2c94c;--preview:#7fb3ff;--accent:#4da3ff;
+  --win:#4da3ff;--cross:#4cc38a;
 }
 :root[data-theme=light]{
-  --bg:#ffffff;--panel:#eef1f5;--line:#cfd6df;--text:#1d2430;--muted:#5b6575;
+  --bg:#ffffff;--panel:#eef1f5;--panel2:#e3e7ed;--line:#cfd6df;--text:#1d2430;--muted:#5b6575;
   --grid:#eef1f4;--grid2:#dde2e8;--axisx:#c76060;--axisy:#4f9a4f;
   --ent:#1a1a1a;--sel:#0a66d8;--snap:#c27c00;--preview:#2f6fd6;--accent:#0a66d8;
+  --win:#0a66d8;--cross:#1f8a4c;
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
-body{display:grid;grid-template-rows:auto auto 1fr auto auto;height:100vh;background:var(--panel);color:var(--text);
+body{display:grid;grid-template-rows:auto auto 1fr auto auto;grid-template-columns:minmax(0,1fr);height:100vh;background:var(--panel);color:var(--text);
   font:14px/1.4 system-ui,-apple-system,"Malgun Gothic","Apple SD Gothic Neo",sans-serif}
-header{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.4rem .6rem;border-bottom:1px solid var(--line)}
-header h1{font-size:1rem;margin:0 .5rem 0 0}
+header,#ribbon,#status,.menu{-webkit-user-select:none;user-select:none}
+header,#ribbon{min-width:0}
 button{font:inherit;color:var(--text);background:transparent;border:1px solid var(--line);border-radius:4px;padding:.25rem .6rem;cursor:pointer}
 button:hover{border-color:var(--accent)}
 button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+/* 제목줄 + 빠른 실행 */
+#qa{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;padding:.3rem .6rem}
+#qa h1{font-size:1rem;margin:0 .6rem 0 0}
+#qa .ico{padding:.25rem .35rem;border-color:transparent;display:inline-flex}
+#qa .ico:hover{border-color:var(--line)}
 .grow{flex:1}
-.tab{border:none;border-bottom:2px solid transparent;border-radius:0;padding:.3rem .8rem}
-.tab[aria-expanded="true"]{border-bottom-color:var(--accent);color:var(--accent)}
-#ribbon{display:flex;flex-wrap:wrap;gap:.2rem;padding:.3rem .5rem;border-bottom:1px solid var(--line);overflow-x:auto}
+#tabs{display:flex;gap:.1rem;padding:0 .4rem;overflow-x:auto;border-bottom:1px solid var(--line)}
+.tab{border:none;border-bottom:2px solid transparent;border-radius:0;padding:.3rem .75rem;white-space:nowrap;color:var(--muted)}
+.tab:hover{color:var(--text)}
+#tab-home{color:var(--text)}
+#tab-home[aria-expanded="true"]{border-bottom-color:var(--accent);color:var(--accent)}
+/* 리본 */
+#ribbon{display:flex;background:var(--panel2);border-bottom:1px solid var(--line);overflow-x:auto;overflow-y:hidden}
 #ribbon[hidden]{display:none}
-.grp{display:flex;flex-direction:column;align-items:center;padding:0 .5rem;border-right:1px solid var(--line)}
-.grp:last-child{border-right:none}
-.btns{display:flex;gap:.15rem}
-.gl{font-size:11px;color:var(--muted);margin-top:.1rem}
-#ribbon button{display:flex;flex-direction:column;align-items:center;gap:.15rem;min-width:3.6rem;min-height:44px;padding:.3rem .4rem;border-color:transparent;font-size:12px}
+.panel{display:flex;flex-direction:column;border-right:1px solid var(--line);flex:none}
+.pbody{display:flex;align-items:flex-start;gap:.15rem;padding:.3rem .35rem 0;flex:1}
+.ptitle{font-size:11px;color:var(--muted);text-align:center;padding:.1rem .3rem .2rem;border-top:1px solid var(--line);margin-top:.2rem}
+.big{display:flex;flex-direction:column;align-items:center}
+#ribbon .big>button.main{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;min-width:3.5rem;min-height:58px;padding:.3rem .35rem;border-color:transparent;font-size:12px}
+#ribbon .big svg.i{width:30px;height:30px;stroke-width:1.4}
+.smalls{display:grid;grid-template-rows:repeat(3,auto);grid-auto-flow:column;gap:.05rem .2rem}
+.sm{display:flex;align-items:center}
+#ribbon .sm>button.main{display:flex;align-items:center;gap:.3rem;padding:.15rem .35rem;border-color:transparent;font-size:12px;white-space:nowrap;min-height:28px}
 #ribbon button:hover{border-color:var(--line)}
 #ribbon button[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
-#ribbon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#ribbon button.todo{opacity:.55}
+#ribbon button.drop{border-color:transparent;padding:0 .15rem;font-size:10px;line-height:1;min-height:20px;color:var(--muted)}
+.big>button.drop{width:100%}
+.menu{position:fixed;z-index:5;display:flex;flex-direction:column;min-width:11rem;padding:.25rem;background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+.menu[hidden]{display:none}
+.menu button{text-align:left;border-color:transparent;padding:.4rem .6rem;min-height:36px}
+.menu button:hover,.menu button:focus-visible{background:var(--accent);color:#fff}
+.layer{display:flex;align-items:center;gap:.3rem;font-size:12px;padding:.15rem .35rem}
+.layer select{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:.15rem .3rem;min-width:7rem}
+/* 도면 */
 #wrap{position:relative;min-height:0;background:var(--bg)}
-#help{position:absolute;z-index:1;top:.5rem;right:.5rem;max-width:min(26rem,calc(100% - 1rem));max-height:calc(100% - 1rem);overflow:auto;
+#help{position:absolute;z-index:1;top:.5rem;right:.5rem;max-width:min(28rem,calc(100% - 1rem));max-height:calc(100% - 1rem);overflow:auto;
   background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:.4rem .9rem;font-size:13px}
 #help h2{font-size:.9rem;margin:.6rem 0 .3rem}
 #help dl{display:grid;grid-template-columns:auto 1fr;gap:.2rem .8rem;margin:0}
@@ -62,66 +89,59 @@ button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);
 #console{border-top:1px solid var(--line);padding:.3rem .6rem;font-family:ui-monospace,Consolas,monospace;font-size:13px}
 #hist{margin:0;padding:0;list-style:none;height:4.2em;overflow-y:auto;color:var(--muted)}
 #cmdrow{display:flex;gap:.5rem;align-items:center}
-#prompt{white-space:nowrap}
+#prompt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:70%}
 #cmd{flex:1;min-width:0;font:inherit;color:var(--text);background:transparent;border:none;border-bottom:1px solid var(--line);padding:.2rem 0}
 #cmd:focus{outline:none;border-bottom-color:var(--accent)}
 #status{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;padding:.25rem .6rem;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
 #coords{font-family:ui-monospace,Consolas,monospace;min-width:16ch}
 #status button{padding:.1rem .5rem;font-size:12px}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-@media (max-width:600px){header h1{width:100%}}
+@media (pointer:coarse){#ribbon .sm>button.main{min-height:40px}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
 <header>
-  <h1>미니 CAD</h1>
-  <button id="tab-home" class="tab" type="button" aria-expanded="true" aria-controls="ribbon">홈</button>
-  <span class="grow"></span>
-  <button id="btn-new" type="button">새 도면</button>
-  <button id="btn-svg" type="button">SVG 내보내기</button>
-  <button id="btn-dxf" type="button">DXF 내보내기</button>
-  <button id="btn-help" type="button" aria-expanded="false" aria-controls="help">도움말</button>
+  <div id="qa">
+    <h1>미니 CAD</h1>
+    <button id="btn-new" class="ico" type="button" title="새 도면" aria-label="새 도면"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg></button>
+    <button class="ico" type="button" data-cmd="UNDO" title="명령 취소 (U, Ctrl+Z)" aria-label="되돌리기"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+    <button class="ico" type="button" data-cmd="REDO" title="명령 복구 (Ctrl+Y)" aria-label="다시 실행"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+    <span class="grow"></span>
+    <button id="btn-svg" type="button">SVG 내보내기</button>
+    <button id="btn-dxf" type="button">DXF 내보내기</button>
+    <button id="btn-help" type="button" aria-expanded="false" aria-controls="help">도움말</button>
+  </div>
+  <div id="tabs">
+    <button id="tab-home" class="tab" type="button" aria-expanded="true" aria-controls="ribbon">홈</button>
+    <button class="tab" type="button" data-tab="삽입">삽입</button>
+    <button class="tab" type="button" data-tab="주석">주석</button>
+    <button class="tab" type="button" data-tab="파라메트릭">파라메트릭</button>
+    <button class="tab" type="button" data-tab="뷰">뷰</button>
+    <button class="tab" type="button" data-tab="관리">관리</button>
+    <button class="tab" type="button" data-tab="출력">출력</button>
+    <button class="tab" type="button" data-tab="애드인">애드인</button>
+    <button class="tab" type="button" data-tab="공동 작업">공동 작업</button>
+    <button class="tab" type="button" data-tab="Express Tools">Express Tools</button>
+    <button class="tab" type="button" data-tab="주요 응용프로그램">주요 응용프로그램</button>
+  </div>
 </header>
-<nav id="ribbon" aria-label="홈 리본">
-  <div class="grp" role="group" aria-labelledby="g-draw">
-    <div class="btns">
-      <button type="button" data-cmd="LINE" aria-pressed="false" title="선 (L)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 20 4"/><circle cx="4" cy="20" r="1.6"/><circle cx="20" cy="4" r="1.6"/></svg><span>선</span></button>
-      <button type="button" data-cmd="PLINE" aria-pressed="false" title="폴리선 (PL)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19 9 8l6 7 6-10"/></svg><span>폴리선</span></button>
-      <button type="button" data-cmd="CIRCLE" aria-pressed="false" title="원 (C)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.2"/></svg><span>원</span></button>
-    </div>
-    <span class="gl" id="g-draw">그리기</span>
-  </div>
-  <div class="grp" role="group" aria-labelledby="g-mod">
-    <div class="btns">
-      <button type="button" data-cmd="ERASE" aria-pressed="false" title="지우기 (E)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 15 9-9 7 7-6 6H8z"/><path d="M9 10l7 7M8 19h12"/></svg><span>지우기</span></button>
-    </div>
-    <span class="gl" id="g-mod">수정</span>
-  </div>
-  <div class="grp" role="group" aria-labelledby="g-edit">
-    <div class="btns">
-      <button type="button" data-cmd="UNDO" title="되돌리기 (U, Ctrl+Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span>되돌리기</span></button>
-      <button type="button" data-cmd="REDO" title="다시 실행 (Ctrl+Y)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg><span>다시 실행</span></button>
-    </div>
-    <span class="gl" id="g-edit">편집</span>
-  </div>
-  <div class="grp" role="group" aria-labelledby="g-view">
-    <div class="btns">
-      <button type="button" data-cmd="ZOOM_E" title="전체 보기 (Z → E)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><rect x="9" y="9" width="6" height="6"/></svg><span>전체 보기</span></button>
-    </div>
-    <span class="gl" id="g-view">보기</span>
-  </div>
-</nav>
+<nav id="ribbon" aria-label="홈 리본"></nav>
 <div id="wrap">
   <section id="help" hidden aria-label="도움말">
-    <h2>명령</h2>
+    <h2>그리기</h2>
     <dl>
       <dt>L / LINE</dt><dd>선. 점을 계속 찍으면 이어서 그립니다. 엔터로 종료.</dd>
-      <dt>PL / PLINE</dt><dd>폴리선. 점을 이어 찍어 하나의 객체로. C=닫기, U=마지막 점 취소, 엔터=종료.</dd>
-      <dt>C / CIRCLE</dt><dd>원. 중심점 → 반지름(숫자 또는 클릭).</dd>
-      <dt>E / ERASE</dt><dd>지우기. 객체 클릭 후 엔터. 미리 선택 후 Delete도 됩니다.</dd>
-      <dt>U, Ctrl+Z</dt><dd>되돌리기</dd>
-      <dt>REDO, Ctrl+Y</dt><dd>다시 실행</dd>
+      <dt>PL / PLINE</dt><dd>폴리선. C=닫기, U=마지막 점 취소, 엔터=종료.</dd>
+      <dt>C / CIRCLE</dt><dd>원. 중심점 → 반지름(D=지름). 3P / 2P 옵션.</dd>
+      <dt>A / ARC</dt><dd>호. 3점, 또는 C로 중심점을 지정(시작점·중심점·끝점). 반시계 방향.</dd>
+      <dt>REC / RECTANG</dt><dd>직사각형. 두 구석점 (예: 0,0 → @100,50).</dd>
+      <dt>EL / ELLIPSE</dt><dd>타원. 축의 양 끝점 → 다른 축 거리. C=중심부터.</dd>
+    </dl>
+    <h2>선택·수정</h2>
+    <dl>
+      <dt>빈 곳 클릭·드래그</dt><dd>왼쪽→오른쪽: 윈도우(완전히 들어간 것만), 오른쪽→왼쪽: 걸침(걸친 것도)</dd>
+      <dt>E / ERASE</dt><dd>지우기. 객체 선택 후 엔터. 미리 선택 후 Delete도 됩니다.</dd>
+      <dt>U, Ctrl+Z / REDO, Ctrl+Y</dt><dd>되돌리기 / 다시 실행</dd>
       <dt>Z → E</dt><dd>전체 보기</dd>
     </dl>
     <h2>점 입력</h2>
@@ -129,14 +149,14 @@ button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);
       <dt>x,y</dt><dd>절대 좌표 (예: 100,50)</dd>
       <dt>@dx,dy</dt><dd>마지막 점 기준 상대 좌표 (예: @100,0)</dd>
       <dt>@거리&lt;각도</dt><dd>극좌표 (예: @50&lt;45, 0°=오른쪽, 반시계)</dd>
-      <dt>숫자만</dt><dd>커서 방향으로 그 거리만큼 (선 그리는 중)</dd>
+      <dt>숫자만</dt><dd>커서 방향으로 그 거리만큼</dd>
     </dl>
     <h2>조작</h2>
     <dl>
       <dt>엔터 / 스페이스 / 오른쪽 클릭</dt><dd>확인, 명령 종료, 빈 상태면 직전 명령 반복</dd>
       <dt>Esc</dt><dd>취소</dd>
       <dt>휠 / 가운데 버튼·Shift+드래그</dt><dd>확대·축소 / 화면 이동</dd>
-      <dt>F3 / F8</dt><dd>객체 스냅(끝점·중점·중심) / 직교 모드</dd>
+      <dt>F3 / F8</dt><dd>객체 스냅(끝점·중간점·중심·사분점) / 직교 모드</dd>
     </dl>
   </section>
   <canvas id="cv" aria-label="도면 영역. 명령줄로 조작합니다." role="img"></canvas>
@@ -152,11 +172,13 @@ button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);
   <span id="coords">0.0000, 0.0000</span>
   <button id="btn-snap" type="button" aria-pressed="true">스냅 F3</button>
   <button id="btn-ortho" type="button" aria-pressed="false">직교 F8</button>
+  <button type="button" data-cmd="ZOOM_E" title="전체 보기 (Z → E)">전체 보기</button>
 </footer>
 <script>
 "use strict";
 const CAD = (() => {
 /* ===== 코어(순수 함수) ===== */
+const TAU = Math.PI * 2;
 const NUM = "[-+]?(?:\\d+\\.?\\d*|\\.\\d+)";
 const RE_ABS = new RegExp(`^(${NUM})\\s*,\\s*(${NUM})$`);
 const RE_REL = new RegExp(`^@(${NUM})\\s*,\\s*(${NUM})$`);
@@ -179,29 +201,117 @@ function parseRaw(str, last) {
   return null;
 }
 
-function snapCandidates(entities) {
-  const out = [];
-  for (const e of entities) {
-    if (e.type === "line") {
-      out.push({ x: e.x1, y: e.y1, kind: "end" }, { x: e.x2, y: e.y2, kind: "end" },
-               { x: (e.x1 + e.x2) / 2, y: (e.y1 + e.y2) / 2, kind: "mid" });
-    } else if (e.type === "circle") {
-      out.push({ x: e.cx, y: e.cy, kind: "center" });
-    } else if (e.type === "pline") {
-      for (const p of e.pts) out.push({ x: p.x, y: p.y, kind: "end" });
-      for (const [a, b] of segments(e)) out.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, kind: "mid" });
-    }
-  }
-  return out;
+const norm = a => ((a % TAU) + TAU) % TAU;
+const ang = (c, p) => Math.atan2(p.y - c.y, p.x - c.x);
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+// 각 a가 a0에서 반시계로 a1까지의 범위 안에 있는지
+const inSweep = (a, a0, a1) => norm(a - a0) <= (a1 - a0) + 1e-12;
+
+function circle3p(p1, p2, p3) {
+  const d = 2 * (p1.x * (p2.y - p3.y) + p2.x * (p3.y - p1.y) + p3.x * (p1.y - p2.y));
+  if (Math.abs(d) < 1e-12) return null;
+  const s1 = p1.x ** 2 + p1.y ** 2, s2 = p2.x ** 2 + p2.y ** 2, s3 = p3.x ** 2 + p3.y ** 2;
+  const cx = (s1 * (p2.y - p3.y) + s2 * (p3.y - p1.y) + s3 * (p1.y - p2.y)) / d;
+  const cy = (s1 * (p3.x - p2.x) + s2 * (p1.x - p3.x) + s3 * (p2.x - p1.x)) / d;
+  const r = Math.hypot(p1.x - cx, p1.y - cy);
+  return Number.isFinite(cx) && Number.isFinite(cy) && r > 0 ? { cx, cy, r } : null;
 }
+// 반시계 호 {a0, a1}: a0 ∈ [0, 2π), a1 = a0 + 각도(0 < 각도 ≤ 2π)
+function arcFrom(c, r, aStart, aEnd) {
+  const a0 = norm(aStart);
+  let sw = norm(aEnd - aStart);
+  if (sw < 1e-12) sw = TAU;
+  return { type: "arc", cx: c.x, cy: c.y, r, a0, a1: a0 + sw };
+}
+function arc3p(p1, p2, p3) {
+  const c = circle3p(p1, p2, p3);
+  if (!c) return null;
+  const C = { x: c.cx, y: c.cy };
+  const A1 = ang(C, p1), A2 = ang(C, p2), A3 = ang(C, p3);
+  // p1→p3 반시계 경로에 p2가 있으면 그대로, 아니면 p3→p1
+  return norm(A2 - A1) <= norm(A3 - A1) ? arcFrom(C, c.r, A1, A3) : arcFrom(C, c.r, A3, A1);
+}
+function ellipseAxes(e) {
+  const L = Math.hypot(e.mx, e.my);
+  return { L, n: { x: -e.my * e.ratio, y: e.mx * e.ratio } };
+}
+function ellipsePoint(e, t) {
+  const { n } = ellipseAxes(e);
+  return { x: e.cx + e.mx * Math.cos(t) + n.x * Math.sin(t), y: e.cy + e.my * Math.cos(t) + n.y * Math.sin(t) };
+}
+function sample(n, f, closed) { const pts = []; for (let i = 0; i <= (closed ? n - 1 : n); i++) pts.push(f(i / n)); return pts; }
+
+/* 객체 종류별 동작 */
+const TYPES = {
+  line: {
+    poly: e => ({ pts: [{ x: e.x1, y: e.y1 }, { x: e.x2, y: e.y2 }], closed: false }),
+    snaps: e => [{ x: e.x1, y: e.y1, kind: "end" }, { x: e.x2, y: e.y2, kind: "end" }, { x: (e.x1 + e.x2) / 2, y: (e.y1 + e.y2) / 2, kind: "mid" }],
+    box: e => [{ x: e.x1, y: e.y1 }, { x: e.x2, y: e.y2 }],
+    dxf: (e, f) => ["0", "LINE", "8", "0", "10", f(e.x1), "20", f(e.y1), "30", 0, "11", f(e.x2), "21", f(e.y2), "31", 0],
+    svg: (e, X, Y) => `<line x1="${X(e.x1)}" y1="${Y(e.y1)}" x2="${X(e.x2)}" y2="${Y(e.y2)}"/>`,
+    valid: e => [e.x1, e.y1, e.x2, e.y2].every(Number.isFinite),
+  },
+  pline: {
+    poly: e => ({ pts: e.pts, closed: !!e.closed }),
+    snaps: e => [...e.pts.map(p => ({ x: p.x, y: p.y, kind: "end" })),
+                 ...segments(e).map(([a, b]) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, kind: "mid" }))],
+    box: e => e.pts,
+    dxf: (e, f) => ["0", "POLYLINE", "8", "0", "66", 1, "10", 0, "20", 0, "30", 0, "70", e.closed ? 1 : 0,
+                    ...e.pts.flatMap(p => ["0", "VERTEX", "8", "0", "10", f(p.x), "20", f(p.y), "30", 0]), "0", "SEQEND", "8", "0"],
+    svg: (e, X, Y) => { const pts = e.pts.map(p => `${X(p.x)},${Y(p.y)}`).join(" "); return e.closed ? `<polygon points="${pts}"/>` : `<polyline points="${pts}"/>`; },
+    valid: e => Array.isArray(e.pts) && e.pts.length >= 2 && e.pts.every(p => p && Number.isFinite(p.x) && Number.isFinite(p.y)),
+  },
+  circle: {
+    poly: e => ({ pts: sample(64, t => ({ x: e.cx + e.r * Math.cos(t * TAU), y: e.cy + e.r * Math.sin(t * TAU) }), true), closed: true }),
+    snaps: e => [{ x: e.cx, y: e.cy, kind: "center" }, ...[0, 1, 2, 3].map(k => ({ x: e.cx + e.r * Math.cos(k * Math.PI / 2), y: e.cy + e.r * Math.sin(k * Math.PI / 2), kind: "quad" }))],
+    box: e => [{ x: e.cx - e.r, y: e.cy - e.r }, { x: e.cx + e.r, y: e.cy + e.r }],
+    dist: (e, p) => Math.abs(dist(p, { x: e.cx, y: e.cy }) - e.r),
+    dxf: (e, f) => ["0", "CIRCLE", "8", "0", "10", f(e.cx), "20", f(e.cy), "30", 0, "40", f(e.r)],
+    svg: (e, X, Y, S) => `<circle cx="${X(e.cx)}" cy="${Y(e.cy)}" r="${S(e.r)}"/>`,
+    valid: e => [e.cx, e.cy, e.r].every(Number.isFinite) && e.r > 0,
+  },
+  arc: {
+    poly: e => { const n = Math.max(8, Math.ceil((e.a1 - e.a0) / TAU * 64)); return { pts: sample(n, t => { const a = e.a0 + (e.a1 - e.a0) * t; return { x: e.cx + e.r * Math.cos(a), y: e.cy + e.r * Math.sin(a) }; }, false), closed: false }; },
+    snaps: e => { const P = a => ({ x: e.cx + e.r * Math.cos(a), y: e.cy + e.r * Math.sin(a) });
+      return [{ ...P(e.a0), kind: "end" }, { ...P(e.a1), kind: "end" }, { ...P((e.a0 + e.a1) / 2), kind: "mid" }, { x: e.cx, y: e.cy, kind: "center" }]; },
+    box: e => { const P = a => ({ x: e.cx + e.r * Math.cos(a), y: e.cy + e.r * Math.sin(a) });
+      const out = [P(e.a0), P(e.a1)];
+      for (let k = 0; k < 4; k++) if (inSweep(k * Math.PI / 2, e.a0, e.a1)) out.push(P(k * Math.PI / 2));
+      return out; },
+    dist: (e, p) => { const C = { x: e.cx, y: e.cy };
+      if (inSweep(ang(C, p), e.a0, e.a1)) return Math.abs(dist(p, C) - e.r);
+      const P = a => ({ x: e.cx + e.r * Math.cos(a), y: e.cy + e.r * Math.sin(a) });
+      return Math.min(dist(p, P(e.a0)), dist(p, P(e.a1))); },
+    dxf: (e, f) => ["0", "ARC", "8", "0", "10", f(e.cx), "20", f(e.cy), "30", 0, "40", f(e.r),
+                    "50", f(norm(e.a0) * 180 / Math.PI), "51", f(norm(e.a1) * 180 / Math.PI)],
+    svg: (e, X, Y, S) => { const P = a => ({ x: e.cx + e.r * Math.cos(a), y: e.cy + e.r * Math.sin(a) }), a = P(e.a0), b = P(e.a1), sw = e.a1 - e.a0;
+      if (sw >= TAU - 1e-9) return `<circle cx="${X(e.cx)}" cy="${Y(e.cy)}" r="${S(e.r)}"/>`;
+      return `<path d="M ${X(a.x)} ${Y(a.y)} A ${S(e.r)} ${S(e.r)} 0 ${sw > Math.PI ? 1 : 0} 0 ${X(b.x)} ${Y(b.y)}"/>`; },
+    valid: e => [e.cx, e.cy, e.r, e.a0, e.a1].every(Number.isFinite) && e.r > 0 && e.a1 > e.a0,
+  },
+  ellipse: {
+    poly: e => ({ pts: sample(72, t => ellipsePoint(e, t * TAU), true), closed: true }),
+    snaps: e => [{ x: e.cx, y: e.cy, kind: "center" }, ...[0, 1, 2, 3].map(k => ({ ...ellipsePoint(e, k * Math.PI / 2), kind: "quad" }))],
+    box: e => { const { n } = ellipseAxes(e), hx = Math.hypot(e.mx, n.x), hy = Math.hypot(e.my, n.y);
+      return [{ x: e.cx - hx, y: e.cy - hy }, { x: e.cx + hx, y: e.cy + hy }]; },
+    // R12 DXF에는 ELLIPSE가 없어 닫힌 폴리선으로 근사
+    dxf: (e, f) => TYPES.pline.dxf({ pts: TYPES.ellipse.poly(e).pts, closed: true }, f),
+    svg: (e, X, Y, S) => { const { L } = ellipseAxes(e), rot = -Math.atan2(e.my, e.mx) * 180 / Math.PI;
+      return `<ellipse cx="${X(e.cx)}" cy="${Y(e.cy)}" rx="${S(L)}" ry="${S(L * e.ratio)}" transform="rotate(${S(rot)} ${X(e.cx)} ${Y(e.cy)})"/>`; },
+    valid: e => [e.cx, e.cy, e.mx, e.my, e.ratio].every(Number.isFinite) && Math.hypot(e.mx, e.my) > 0 && e.ratio > 0 && e.ratio <= 1,
+  },
+};
 
 // 폴리선의 선분 목록 (닫힌 폴리선은 마지막→첫 점 포함)
 function segments(e) {
-  const out = [], p = e.pts;
+  const { pts: p, closed } = e.type && e.type !== "pline" ? TYPES[e.type].poly(e) : { pts: e.pts, closed: e.closed };
+  const out = [];
   for (let i = 1; i < p.length; i++) out.push([p[i - 1], p[i]]);
-  if (e.closed && p.length > 2) out.push([p[p.length - 1], p[0]]);
+  if (closed && p.length > 2) out.push([p[p.length - 1], p[0]]);
   return out;
 }
+
+function snapCandidates(entities) { return entities.flatMap(e => TYPES[e.type] ? TYPES[e.type].snaps(e) : []); }
 
 function nearestSnap(p, entities, tol) {
   let best = null, bd = tol;
@@ -219,26 +329,46 @@ function ortho(base, p) {
 function extents(entities) {
   if (!entities.length) return null;
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  const add = (x, y) => { minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x); maxY = Math.max(maxY, y); };
-  for (const e of entities) {
-    if (e.type === "line") { add(e.x1, e.y1); add(e.x2, e.y2); }
-    else if (e.type === "circle") { add(e.cx - e.r, e.cy - e.r); add(e.cx + e.r, e.cy + e.r); }
-    else if (e.type === "pline") e.pts.forEach(p => add(p.x, p.y));
+  for (const e of entities) for (const p of TYPES[e.type].box(e)) {
+    minX = Math.min(minX, p.x); minY = Math.min(minY, p.y); maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y);
   }
   return { minX, minY, maxX, maxY };
 }
 
+function segDist(p, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy;
+  const t = L2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L2)) : 0;
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+function distTo(e, p) {
+  const T = TYPES[e.type];
+  if (T.dist) return T.dist(e, p);
+  return Math.min(Infinity, ...segments(e).map(([a, b]) => segDist(p, a, b)));
+}
+
+function segsCross(a, b, c, d) {
+  const o = (p, q, r) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
+  const on = (p, q, r) => Math.min(p.x, q.x) - 1e-12 <= r.x && r.x <= Math.max(p.x, q.x) + 1e-12 && Math.min(p.y, q.y) - 1e-12 <= r.y && r.y <= Math.max(p.y, q.y) + 1e-12;
+  const o1 = o(a, b, c), o2 = o(a, b, d), o3 = o(c, d, a), o4 = o(c, d, b);
+  if (o1 !== o2 && o3 !== o4) return true;
+  return (o1 === 0 && on(a, b, c)) || (o2 === 0 && on(a, b, d)) || (o3 === 0 && on(c, d, a)) || (o4 === 0 && on(c, d, b));
+}
+// rect = {minX,minY,maxX,maxY}; mode "window"=완전히 안, "crossing"=걸치거나 안
+function inRect(e, r, mode) {
+  const ex = extents([e]);
+  if (ex.minX >= r.minX && ex.maxX <= r.maxX && ex.minY >= r.minY && ex.maxY <= r.maxY) return true;
+  if (mode === "window") return false;
+  const C = [{ x: r.minX, y: r.minY }, { x: r.maxX, y: r.minY }, { x: r.maxX, y: r.maxY }, { x: r.minX, y: r.maxY }];
+  const edges = [[C[0], C[1]], [C[1], C[2]], [C[2], C[3]], [C[3], C[0]]];
+  const inside = p => p.x >= r.minX && p.x <= r.maxX && p.y >= r.minY && p.y <= r.maxY;
+  return segments(e).some(([a, b]) => inside(a) || inside(b) || edges.some(([c, d]) => segsCross(a, b, c, d)));
+}
+
+const fnum = n => Math.abs(n) < 1e-10 ? 0 : +n.toFixed(10);
+
 function toDXF(entities) {
   const L = ["0", "SECTION", "2", "ENTITIES"];
-  for (const e of entities) {
-    if (e.type === "line") L.push("0", "LINE", "8", "0", "10", e.x1, "20", e.y1, "30", 0, "11", e.x2, "21", e.y2, "31", 0);
-    else if (e.type === "circle") L.push("0", "CIRCLE", "8", "0", "10", e.cx, "20", e.cy, "30", 0, "40", e.r);
-    else if (e.type === "pline") {
-      L.push("0", "POLYLINE", "8", "0", "66", 1, "10", 0, "20", 0, "30", 0, "70", e.closed ? 1 : 0);
-      for (const p of e.pts) L.push("0", "VERTEX", "8", "0", "10", p.x, "20", p.y, "30", 0);
-      L.push("0", "SEQEND", "8", "0");
-    }
-  }
+  for (const e of entities) if (TYPES[e.type]) L.push(...TYPES[e.type].dxf(e, fnum));
   L.push("0", "ENDSEC", "0", "EOF");
   return L.join("\n") + "\n";
 }
@@ -246,14 +376,9 @@ function toDXF(entities) {
 function toSVG(entities) {
   const ex = extents(entities) || { minX: 0, minY: 0, maxX: 100, maxY: 100 };
   const pad = 10, w = ex.maxX - ex.minX + pad * 2, h = ex.maxY - ex.minY + pad * 2;
-  const X = x => +(x - ex.minX + pad).toFixed(6), Y = y => +(ex.maxY - y + pad).toFixed(6);
-  const body = entities.map(e => {
-    if (e.type === "line") return `<line x1="${X(e.x1)}" y1="${Y(e.y1)}" x2="${X(e.x2)}" y2="${Y(e.y2)}"/>`;
-    if (e.type === "circle") return `<circle cx="${X(e.cx)}" cy="${Y(e.cy)}" r="${+e.r.toFixed(6)}"/>`;
-    const pts = e.pts.map(p => `${X(p.x)},${Y(p.y)}`).join(" ");
-    return e.closed ? `<polygon points="${pts}"/>` : `<polyline points="${pts}"/>`;
-  }).join("\n");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${+w.toFixed(6)} ${+h.toFixed(6)}" fill="none" stroke="black" stroke-width="${Math.max(w, h) / 1000}" vector-effect="non-scaling-stroke">\n${body}\n</svg>\n`;
+  const S = v => +(+v).toFixed(6), X = x => S(x - ex.minX + pad), Y = y => S(ex.maxY - y + pad);
+  const body = entities.filter(e => TYPES[e.type]).map(e => TYPES[e.type].svg(e, X, Y, S)).join("\n");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${S(w)} ${S(h)}" fill="none" stroke="black" stroke-width="${S(Math.max(w, h) / 1000)}">\n${body}\n</svg>\n`;
 }
 
 // 한글 입력 상태로 친 글자를 두벌식 자판의 영문 키로 바꿈 (예: "ㅣ" → "l", "챡칟" → "circle")
@@ -270,7 +395,8 @@ function hangulToKeys(str) {
   });
 }
 
-return { parsePoint, hangulToKeys, segments, snapCandidates, nearestSnap, ortho, extents, toDXF, toSVG };
+return { TYPES, TAU, norm, ang, dist, parsePoint, hangulToKeys, segments, snapCandidates, nearestSnap, ortho, extents,
+         segDist, distTo, inRect, circle3p, arc3p, arcFrom, ellipsePoint, toDXF, toSVG };
 })();
 
 /* ===== 앱 상태 ===== */
@@ -280,8 +406,9 @@ let entities = [], nextId = 1;
 const view = { ox: 60, oy: 0, scale: 1 };
 let W = 0, H = 0, dpr = 1, firstLayout = true;
 const mouse = { s: null, w: { x: 0, y: 0 }, snap: null, inside: false };
-let overlay = () => null; // 명령 미리보기/선택 강조 제공 (Task 3)
+let overlay = () => null;
 const selected = new Set();
+let selBox = null; // {a:{x,y}, b:{x,y}, down:boolean} 화면 좌표
 let colors = {};
 
 /* ===== 뷰 ===== */
@@ -309,7 +436,7 @@ function zoomExtents() {
 
 function readColors() {
   const cs = getComputedStyle(document.documentElement);
-  for (const k of ["bg", "grid", "grid2", "axisx", "axisy", "ent", "sel", "snap", "preview"]) colors[k] = cs.getPropertyValue("--" + k).trim();
+  for (const k of ["bg", "grid", "grid2", "axisx", "axisy", "ent", "sel", "snap", "preview", "win", "cross"]) colors[k] = cs.getPropertyValue("--" + k).trim();
 }
 
 function resize() {
@@ -338,6 +465,13 @@ function drawEntity(e) {
   } else if (e.type === "circle") {
     const c = w2s({ x: e.cx, y: e.cy });
     ctx.arc(c.x, c.y, e.r * view.scale, 0, Math.PI * 2);
+  } else if (e.type === "arc") {
+    // 화면은 y가 뒤집혀 있으므로 월드의 반시계 = 화면에서 각도 부호 반대
+    const c = w2s({ x: e.cx, y: e.cy });
+    ctx.arc(c.x, c.y, e.r * view.scale, -e.a0, -e.a1, true);
+  } else if (e.type === "ellipse") {
+    const c = w2s({ x: e.cx, y: e.cy }), L = Math.hypot(e.mx, e.my);
+    ctx.ellipse(c.x, c.y, L * view.scale, L * e.ratio * view.scale, -Math.atan2(e.my, e.mx), 0, Math.PI * 2);
   } else if (e.type === "pline") {
     e.pts.forEach((p, i) => { const q = w2s(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); });
     if (e.closed) ctx.closePath();
@@ -381,12 +515,22 @@ function render() {
   // 미리보기
   const ov = overlay();
   if (ov) { ctx.strokeStyle = colors.preview; ctx.setLineDash([4, 3]); ov.forEach(drawEntity); ctx.setLineDash([]); }
+  // 선택 상자: 왼→오 윈도우(실선, 파랑) / 오→왼 걸침(점선, 초록)
+  if (selBox) {
+    const { a, b } = selBox, win = b.x >= a.x, col = win ? colors.win : colors.cross;
+    ctx.globalAlpha = 0.15; ctx.fillStyle = col;
+    ctx.fillRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+    ctx.globalAlpha = 1; ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.setLineDash(win ? [] : [5, 4]);
+    ctx.strokeRect(Math.min(a.x, b.x) + 0.5, Math.min(a.y, b.y) + 0.5, Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+    ctx.setLineDash([]);
+  }
   // 스냅 마커
   if (mouse.snap && mouse.inside) {
-    const p = w2s(mouse.snap), r = 6;
+    const p = w2s(mouse.snap), r = 6, k = mouse.snap.kind;
     ctx.strokeStyle = colors.snap; ctx.lineWidth = 2; ctx.beginPath();
-    if (mouse.snap.kind === "end") ctx.rect(p.x - r, p.y - r, r * 2, r * 2);
-    else if (mouse.snap.kind === "mid") { ctx.moveTo(p.x, p.y - r); ctx.lineTo(p.x + r, p.y + r); ctx.lineTo(p.x - r, p.y + r); ctx.closePath(); }
+    if (k === "end") ctx.rect(p.x - r, p.y - r, r * 2, r * 2);
+    else if (k === "mid") { ctx.moveTo(p.x, p.y - r); ctx.lineTo(p.x + r, p.y + r); ctx.lineTo(p.x - r, p.y + r); ctx.closePath(); }
+    else if (k === "quad") { ctx.moveTo(p.x, p.y - r); ctx.lineTo(p.x + r, p.y); ctx.lineTo(p.x, p.y + r); ctx.lineTo(p.x - r, p.y); ctx.closePath(); }
     else ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
     ctx.stroke();
   }
@@ -426,8 +570,9 @@ const cmdInput = $("cmd"), promptEl = $("prompt"), histEl = $("hist");
 const logLines = [];
 let cmd = null, lastCmd = null, lastPt = null, snapOn = true, orthoOn = false;
 const undoStack = [], redoStack = [];
-let save = () => {}; // Task 4에서 교체
+let save = () => {};
 const IDLE = "명령:";
+const isNum = t => /^[-+]?(\d+\.?\d*|\.\d+)$/.test(t);
 
 function log(msg) {
   logLines.push(msg);
@@ -446,21 +591,13 @@ function change(fn) {
   fn();
   save(); render();
 }
-function addEntity(e) { e.id = nextId++; entities.push(e); }
+function addEntity(e) { e.id = nextId++; entities.push(e); return e; }
 
-function segDist(p, a, b) {
-  const dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy;
-  const t = L2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L2)) : 0;
-  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
-}
 function hitTest(raw) {
   const tol = 6 / view.scale;
   let best = null, bd = tol;
   for (const e of entities) {
-    let d;
-    if (e.type === "line") d = segDist(raw, { x: e.x1, y: e.y1 }, { x: e.x2, y: e.y2 });
-    else if (e.type === "pline") d = Math.min(Infinity, ...CAD.segments(e).map(([a, b]) => segDist(raw, a, b)));
-    else d = Math.abs(Math.hypot(raw.x - e.cx, raw.y - e.cy) - e.r);
+    const d = CAD.distTo(e, raw);
     if (d <= bd) { bd = d; best = e; }
   }
   return best;
@@ -477,12 +614,33 @@ function resolve(raw) {
 function pointFromText(t, base) {
   const p = CAD.parsePoint(t, lastPt);
   if (p) return p;
-  if (base && /^[-+]?(\d+\.?\d*|\.\d+)$/.test(t)) {
-    let dir = orthoOn ? CAD.ortho(base, mouse.w) : mouse.w;
+  if (base && isNum(t)) {
+    const dir = orthoOn ? CAD.ortho(base, mouse.w) : mouse.w;
     const dx = dir.x - base.x, dy = dir.y - base.y, L = Math.hypot(dx, dy);
     if (L > 0) return { x: base.x + dx / L * +t, y: base.y + dy / L * +t };
   }
   return null;
+}
+
+/* 단계형 명령 도우미: steps 배열의 각 단계는 {prompt, point(p) 또는 text(t), base, preview} */
+function stepper(steps, extra = {}) {
+  let i = 0;
+  const st = {
+    prompt: () => steps[i].prompt,
+    base: () => steps[i].base ? steps[i].base() : null,
+    point(p) { lastPt = p; const r = steps[i].point ? steps[i].point(p) : log("점이 아니라 값을 입력하세요."); if (r === true) i++; },
+    text(t) {
+      const s = steps[i], k = t.toUpperCase();
+      if (s.opts && s.opts[k]) { const r = s.opts[k](); if (r === true) i++; return; }
+      if (s.value && isNum(t)) { if (s.value(+t) === true) i++; return; }
+      if (s.point) { const p = pointFromText(t, st.base()); if (p) return st.point(p); }
+      log(s.bad || "잘못된 점 입력입니다.");
+    },
+    preview: () => steps[i].preview ? steps[i].preview() : null,
+    goto(k) { i = k; },
+    ...extra,
+  };
+  return st;
 }
 
 const COMMANDS = {
@@ -533,36 +691,113 @@ const COMMANDS = {
     };
     return st;
   },
-  CIRCLE() {
-    let c = null;
+  CIRCLE(opt) {
+    let c = null, diam = opt === "cd";
+    const p = [];
     const make = r => {
-      if (!(r > 0) || !isFinite(r)) return log("반지름은 0보다 커야 합니다.");
+      if (!(r > 0) || !isFinite(r)) { log("반지름은 0보다 커야 합니다."); return false; }
       const cc = c;
       change(() => addEntity({ type: "circle", cx: cc.x, cy: cc.y, r }));
-      finish();
+      finish(); return true;
     };
-    return {
-      prompt: () => c ? "반지름 지정:" : "원의 중심점 지정:",
-      base: () => c,
-      point(p) { lastPt = p; if (!c) c = p; else make(Math.hypot(p.x - c.x, p.y - c.y)); },
-      text(t) {
-        if (!c) { const p = CAD.parsePoint(t, lastPt); if (!p) return log("잘못된 점 입력입니다."); lastPt = p; c = p; return; }
-        if (/^[-+]?(\d+\.?\d*|\.\d+)$/.test(t)) return make(+t);
-        const p = CAD.parsePoint(t, lastPt);
-        if (!p) return log("잘못된 입력입니다. 반지름 값이나 점을 입력하세요.");
-        make(Math.hypot(p.x - c.x, p.y - c.y));
-      },
-      preview: () => c ? [{ type: "circle", cx: c.x, cy: c.y, r: Math.hypot(mouse.w.x - c.x, mouse.w.y - c.y) }] : null,
+    const fromCircle = o => { if (!o) { log("세 점이 한 직선 위에 있어 원을 만들 수 없습니다."); return false; } c = { x: o.cx, y: o.cy }; return make(o.r); };
+    let st;
+    const centerSteps = [
+      { prompt: "원의 중심점 지정 또는 [3점(3P)/2점(2P)]:", point: q => { c = q; return true; },
+        opts: { "3P": () => { st = three(); cmd = st; }, "2P": () => { st = two(); cmd = st; } } },
+      { get prompt() { return diam ? "원의 지름 지정:" : "원의 반지름 지정 또는 [지름(D)]:"; }, base: () => c,
+        point: q => make(CAD.dist(q, c) / (diam ? 2 : 1)), value: v => make(diam ? v / 2 : v),
+        opts: { D: () => { diam = true; } }, bad: "반지름 값이나 점을 입력하세요.",
+        preview: () => [{ type: "circle", cx: c.x, cy: c.y, r: CAD.dist(mouse.w, c) / (diam ? 2 : 1) }] },
+    ];
+    const two = () => stepper([
+      { prompt: "원 지름의 첫 번째 끝점 지정:", point: q => { p[0] = q; return true; } },
+      { prompt: "원 지름의 두 번째 끝점 지정:", base: () => p[0], point: q => { c = { x: (p[0].x + q.x) / 2, y: (p[0].y + q.y) / 2 }; return make(CAD.dist(p[0], q) / 2); },
+        preview: () => [{ type: "circle", cx: (p[0].x + mouse.w.x) / 2, cy: (p[0].y + mouse.w.y) / 2, r: CAD.dist(p[0], mouse.w) / 2 }] },
+    ]);
+    const three = () => stepper([
+      { prompt: "원 위의 첫 번째 점 지정:", point: q => { p[0] = q; return true; } },
+      { prompt: "원 위의 두 번째 점 지정:", base: () => p[0], point: q => { p[1] = q; return true; },
+        preview: () => [{ type: "line", x1: p[0].x, y1: p[0].y, x2: mouse.w.x, y2: mouse.w.y }] },
+      { prompt: "원 위의 세 번째 점 지정:", base: () => p[1], point: q => fromCircle(CAD.circle3p(p[0], p[1], q)),
+        preview: () => { const o = CAD.circle3p(p[0], p[1], mouse.w); return o ? [{ type: "circle", ...o }] : null; } },
+    ]);
+    st = opt === "2p" ? two() : opt === "3p" ? three() : stepper(centerSteps);
+    return st;
+  },
+  ARC(opt) {
+    let s = null, c = null, m = null;
+    const make = a => {
+      if (!a || !(a.r > 0)) { log("세 점이 한 직선 위에 있어 호를 만들 수 없습니다."); return false; }
+      change(() => addEntity(a)); finish(); return true;
     };
+    const byCenter = e => make(CAD.arcFrom(c, CAD.dist(s, c), CAD.ang(c, s), CAD.ang(c, e)));
+    const previewCenter = () => s && c ? [CAD.arcFrom(c, CAD.dist(s, c), CAD.ang(c, s), CAD.ang(c, mouse.w))] : null;
+    let st;
+    const sce = (haveStart) => stepper([
+      ...(haveStart ? [] : [{ prompt: "호의 시작점 지정:", point: q => { s = q; return true; } }]),
+      { prompt: "호의 중심점 지정:", base: () => s, point: q => { if (CAD.dist(q, s) === 0) { log("중심점은 시작점과 달라야 합니다."); return false; } c = q; return true; } },
+      { prompt: "호의 끝점 지정:", base: () => c, point: q => byCenter(q), preview: previewCenter },
+    ]);
+    const cse = () => stepper([
+      { prompt: "호의 중심점 지정:", point: q => { c = q; return true; } },
+      { prompt: "호의 시작점 지정:", base: () => c, point: q => { if (CAD.dist(q, c) === 0) { log("시작점은 중심점과 달라야 합니다."); return false; } s = q; return true; } },
+      { prompt: "호의 끝점 지정:", base: () => c, point: q => byCenter(q), preview: previewCenter },
+    ]);
+    const three = stepper([
+      { prompt: "호의 시작점 지정 또는 [중심(C)]:", point: q => { s = q; return true; }, opts: { C: () => { st = cse(); cmd = st; } } },
+      { prompt: "호의 두 번째 점 지정 또는 [중심(C)]:", base: () => s, point: q => { m = q; return true; },
+        opts: { C: () => { st = sce(true); cmd = st; } },
+        preview: () => [{ type: "line", x1: s.x, y1: s.y, x2: mouse.w.x, y2: mouse.w.y }] },
+      { prompt: "호의 끝점 지정:", base: () => m, point: q => make(CAD.arc3p(s, m, q)),
+        preview: () => { const a = CAD.arc3p(s, m, mouse.w); return a ? [a] : null; } },
+    ]);
+    st = opt === "sce" ? sce(false) : opt === "cse" ? cse() : three;
+    return st;
+  },
+  RECTANG() {
+    let a = null;
+    const rect = (p, q) => ({ type: "pline", closed: true, pts: [{ x: p.x, y: p.y }, { x: q.x, y: p.y }, { x: q.x, y: q.y }, { x: p.x, y: q.y }] });
+    return stepper([
+      { prompt: "첫 번째 구석점 지정:", point: q => { a = q; return true; } },
+      { prompt: "다른 구석점 지정:", base: () => a, preview: () => [rect(a, mouse.w)],
+        point: q => {
+          if (q.x === a.x || q.y === a.y) { log("너비와 높이가 0이 아니어야 합니다."); return false; }
+          change(() => addEntity(rect(a, q))); finish(); return true;
+        } },
+    ]);
+  },
+  ELLIPSE(opt) {
+    let c = null, p1 = null, mv = null;
+    const make = d => {
+      const L = Math.hypot(mv.x, mv.y);
+      if (!(d > 0) || !isFinite(d) || !(L > 0)) { log("축 거리는 0보다 커야 합니다."); return false; }
+      let e;
+      if (d <= L) e = { type: "ellipse", cx: c.x, cy: c.y, mx: mv.x, my: mv.y, ratio: d / L };
+      else e = { type: "ellipse", cx: c.x, cy: c.y, mx: -mv.y / L * d, my: mv.x / L * d, ratio: L / d }; // 긴 쪽이 주축
+      change(() => addEntity(e)); finish(); return true;
+    };
+    const prev = () => { const L = Math.hypot(mv.x, mv.y), d = CAD.dist(mouse.w, c); return L && d && d <= L ? [{ type: "ellipse", cx: c.x, cy: c.y, mx: mv.x, my: mv.y, ratio: d / L }] : null; };
+    const dStep = { prompt: "다른 축으로 거리를 지정:", base: () => c, point: q => make(CAD.dist(q, c)), value: v => make(v), preview: prev, bad: "거리 값이나 점을 입력하세요." };
+    let st;
+    const center = () => stepper([
+      { prompt: "타원의 중심 지정:", point: q => { c = q; return true; } },
+      { prompt: "축의 끝점 지정:", base: () => c, point: q => { if (CAD.dist(q, c) === 0) { log("끝점은 중심과 달라야 합니다."); return false; } mv = { x: q.x - c.x, y: q.y - c.y }; return true; },
+        preview: () => [{ type: "line", x1: c.x, y1: c.y, x2: mouse.w.x, y2: mouse.w.y }] },
+      dStep,
+    ]);
+    const axis = stepper([
+      { prompt: "타원의 축 끝점 지정 또는 [중심(C)]:", point: q => { p1 = q; return true; }, opts: { C: () => { st = center(); cmd = st; } } },
+      { prompt: "축의 다른 끝점 지정:", base: () => p1,
+        point: q => { if (CAD.dist(q, p1) === 0) { log("두 끝점이 달라야 합니다."); return false; } c = { x: (p1.x + q.x) / 2, y: (p1.y + q.y) / 2 }; mv = { x: q.x - c.x, y: q.y - c.y }; return true; },
+        preview: () => [{ type: "line", x1: p1.x, y1: p1.y, x2: mouse.w.x, y2: mouse.w.y }] },
+      dStep,
+    ]);
+    st = opt === "center" ? center() : axis;
+    return st;
   },
   ERASE() {
-    if (selected.size) { eraseSelected(); return null; }
-    return {
-      prompt: () => "객체 선택 [엔터=완료]:",
-      pick(raw) { toggleSelect(raw); },
-      text() { log("화면에서 객체를 클릭해 선택하세요."); },
-      enter() { eraseSelected(); finish(); },
-    };
+    return selectThen(() => eraseSelected());
   },
   UNDO() {
     if (!undoStack.length) return log("되돌릴 작업이 없습니다."), null;
@@ -583,12 +818,47 @@ const COMMANDS = {
     };
   },
 };
-const ALIASES = { L: "LINE", PL: "PLINE", C: "CIRCLE", E: "ERASE", U: "UNDO", Z: "ZOOM" };
+const ALIASES = { L: "LINE", PL: "PLINE", C: "CIRCLE", A: "ARC", REC: "RECTANG", EL: "ELLIPSE", E: "ERASE", U: "UNDO", Z: "ZOOM" };
+
+/* 아직 없는 명령: 이름, 단계 */
+const TODO = {
+  HATCH: ["해치", 4, "H"], MOVE: ["이동", 2, "M"], ROTATE: ["회전", 2, "RO"], TRIM: ["자르기", 2, "TR"], EXTEND: ["연장", 2, "EX"],
+  COPY: ["복사", 2, "CO"], MIRROR: ["대칭", 2, "MI"], FILLET: ["모깎기", 4, "F"], CHAMFER: ["모따기", 4, "CHA"],
+  EXPLODE: ["분해", 2, "X"], STRETCH: ["신축", 4, "S"], SCALE: ["축척", 2, "SC"], ARRAY: ["배열", 4, "AR"], OFFSET: ["간격띄우기", 2, "O"],
+  TEXT: ["문자", 5, "DT"], MTEXT: ["여러 줄 문자", 5, "T"], DIM: ["치수", 5, "DIM"], DIMLINEAR: ["선형 치수", 5, "DLI"], MLEADER: ["지시선", 5, "MLD"], TABLE: ["테이블", 5, "TB"],
+  LAYER: ["도면층 특성", 3, "LA"], LAYMCUR: ["현재로 설정", 3, ""], LAYMCH: ["도면층 일치", 3, ""],
+  INSERT: ["삽입", 6, "I"], DETECT: ["탐지", 6, ""], BLOCK: ["블록 작성", 6, "B"], BEDIT: ["블록 편집", 6, "BE"], EATTEDIT: ["속성 편집", 6, ""],
+};
+for (const [k, [, , a]] of Object.entries(TODO)) if (a && !ALIASES[a]) ALIASES[a] = k;
+// 받침 유무로 은/는
+const topic = w => { const c = w.charCodeAt(w.length - 1); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? "은" : "는"; };
+function todoNotice(name) { const [label, stage] = TODO[name]; log(`${label}(${name})${topic(label)} ${stage}단계에서 추가 예정입니다.`); }
+
+/* 객체 선택 단계: 미리 선택돼 있으면 바로 실행 */
+function selectThen(action, promptText = "객체 선택 [엔터=완료]:") {
+  if (selected.size) { action(); return null; }
+  return {
+    prompt: () => promptText,
+    pick(raw) { toggleSelect(raw); },
+    text() { log("화면에서 객체를 클릭하거나 드래그해 선택하세요."); },
+    enter() { if (selected.size) action(); finish(); },
+  };
+}
 
 function toggleSelect(raw) {
   const e = hitTest(raw);
-  if (!e) return;
+  if (!e) return false;
   selected.has(e.id) ? selected.delete(e.id) : selected.add(e.id);
+  render();
+  return true;
+}
+function boxSelectScreen(a, b) {
+  const wa = s2w(a), wb = s2w(b), mode = b.x >= a.x ? "window" : "crossing";
+  const r = { minX: Math.min(wa.x, wb.x), minY: Math.min(wa.y, wb.y), maxX: Math.max(wa.x, wb.x), maxY: Math.max(wa.y, wb.y) };
+  let n = 0;
+  for (const e of entities) if (CAD.inRect(e, r, mode)) { if (!selected.has(e.id)) n++; selected.add(e.id); }
+  selBox = null;
+  if (cmd && cmd.pick) log(`${n}개를 찾음`);
   render();
 }
 function eraseSelected() {
@@ -603,15 +873,14 @@ function finish() { cmd = null; setPrompt(IDLE); syncRibbon(); render(); }
 let activeName = null;
 function syncRibbon() {
   if (!cmd) activeName = null;
-  document.querySelectorAll("#ribbon [data-cmd]").forEach(b => {
-    if (b.hasAttribute("aria-pressed")) b.setAttribute("aria-pressed", String(b.dataset.cmd === activeName));
-  });
+  document.querySelectorAll("[data-cmd][aria-pressed]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.cmd === activeName)));
 }
 function refreshPrompt() { setPrompt(cmd ? cmd.prompt() : IDLE); }
 
-function start(name) {
+function start(name, opt) {
+  if (TODO[name]) { todoNotice(name); return; }
   lastCmd = name;
-  const st = COMMANDS[name]();
+  const st = COMMANDS[name](opt);
   cmd = st || null;
   activeName = cmd ? name : null;
   refreshPrompt(); syncRibbon(); render();
@@ -621,7 +890,7 @@ function run(text) {
   const t = CAD.hangulToKeys(String(text).trim());
   if (!cmd) {
     if (!t) { if (lastCmd) { log(`${IDLE} ${lastCmd}`); start(lastCmd); } return; }
-    const up = t.toUpperCase(), name = ALIASES[up] || (COMMANDS[up] ? up : null);
+    const up = t.toUpperCase(), name = ALIASES[up] || (COMMANDS[up] || TODO[up] ? up : null);
     log(`${IDLE} ${t}`);
     if (!name) return log(`알 수 없는 명령입니다: "${t}"`);
     start(name);
@@ -642,6 +911,7 @@ function click(raw) {
 
 function esc() {
   if (cmd) { cmd = null; log("*취소*"); }
+  selBox = null; closeMenus();
   selected.clear(); setPrompt(IDLE); syncRibbon(); render();
 }
 
@@ -652,17 +922,34 @@ function updateMouse(ev) {
   mouse.s = { x: ev.offsetX, y: ev.offsetY };
   mouse.inside = true;
   const raw = s2w(mouse.s);
-  mouse.snap = snapOn ? CAD.nearestSnap(raw, entities, 10 / view.scale) : null;
+  mouse.snap = snapOn && !selBox ? CAD.nearestSnap(raw, entities, 10 / view.scale) : null;
   mouse.w = resolve(raw);
   $("coords").textContent = `${mouse.w.x.toFixed(4)}, ${mouse.w.y.toFixed(4)}`;
   return raw;
 }
-cv.addEventListener("pointermove", ev => { updateMouse(ev); render(); });
+cv.addEventListener("pointermove", ev => {
+  updateMouse(ev);
+  if (selBox) selBox.b = { ...mouse.s };
+  render();
+});
 cv.addEventListener("pointerdown", ev => {
   if (ev.button !== 0 || ev.shiftKey) return;
   ev.preventDefault();
-  click(updateMouse(ev));
+  closeMenus();
+  const raw = updateMouse(ev);
   cmdInput.focus();
+  const selecting = !cmd || cmd.pick;
+  if (!selecting) { click(raw); return; }
+  if (selBox) { selBox.b = { ...mouse.s }; boxSelectScreen(selBox.a, selBox.b); return; } // 두 번째 클릭
+  if (toggleSelect(raw)) return; // 객체 위 클릭 = 선택/해제
+  selBox = { a: { ...mouse.s }, b: { ...mouse.s }, down: true };
+  cv.setPointerCapture(ev.pointerId);
+  render();
+});
+cv.addEventListener("pointerup", ev => {
+  if (ev.button !== 0 || !selBox || !selBox.down) return;
+  selBox.down = false;
+  if (Math.hypot(selBox.b.x - selBox.a.x, selBox.b.y - selBox.a.y) > 5) boxSelectScreen(selBox.a, selBox.b); // 드래그
 });
 cv.addEventListener("contextmenu", ev => { ev.preventDefault(); run(""); cmdInput.focus(); });
 
@@ -684,7 +971,11 @@ cmdInput.addEventListener("compositionend", () => {
   if (submitAfterIME) { submitAfterIME = false; setTimeout(submit, 0); }
 });
 document.addEventListener("keydown", ev => {
-  if (ev.key === "Escape") { ev.preventDefault(); cmdInput.value = ""; esc(); return; }
+  if (ev.key === "Escape") {
+    ev.preventDefault();
+    const m = openMenu(); if (m) { closeMenus(); m.btn.focus(); return; }
+    cmdInput.value = ""; esc(); cmdInput.focus(); return;
+  }
   if (ev.key === "F3") { ev.preventDefault(); setSnap(!snapOn); return; }
   if (ev.key === "F8") { ev.preventDefault(); setOrtho(!orthoOn); return; }
   const inField = ev.target === cmdInput && cmdInput.value !== "";
@@ -697,10 +988,165 @@ document.addEventListener("keydown", ev => {
     ev.preventDefault(); eraseSelected(); return;
   }
   // 버튼 등 다른 곳에 포커스가 있어도 글자를 치면 명령줄로
-  if (ev.target !== cmdInput && ev.key.length === 1 && ev.key !== " " && !ev.ctrlKey && !ev.metaKey && !ev.altKey && ev.target.tagName !== "INPUT") {
+  if (ev.target !== cmdInput && ev.key.length === 1 && ev.key !== " " && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !/INPUT|SELECT/.test(ev.target.tagName)) {
     cmdInput.focus();
   }
 });
+
+/* ===== 리본 (데이터로 정의) ===== */
+const ICON = {
+  line: '<path d="M4 20 20 4"/><circle cx="4" cy="20" r="1.6"/><circle cx="20" cy="4" r="1.6"/>',
+  pline: '<path d="M3 17c3-1 4-9 8-9h4a4 4 0 0 1 0 8h-4"/><circle cx="3" cy="17" r="1.4"/>',
+  circle: '<circle cx="12" cy="12" r="8"/><path d="M12 12l5.6-5.6"/><circle cx="12" cy="12" r="1"/>',
+  arc: '<path d="M4 19C5 10 10 5 20 4"/><circle cx="4" cy="19" r="1.5"/><circle cx="20" cy="4" r="1.5"/><circle cx="8.5" cy="9" r="1.2"/>',
+  rect: '<rect x="4" y="6" width="16" height="12"/>',
+  ellipse: '<ellipse cx="12" cy="12" rx="9" ry="5.5" stroke-dasharray="2.5 2"/>',
+  hatch: '<rect x="4" y="4" width="16" height="16"/><path d="M4 12 12 4M4 20 20 4M12 20l8-8"/>',
+  move: '<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>',
+  rotate: '<path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M17 2v4h4"/>',
+  trim: '<path d="M6 4v16M4 12h14"/><path d="M14 9l5 6M19 9l-5 6"/>',
+  erase: '<path d="m4 15 9-9 7 7-6 6H8z"/><path d="M9 10l7 7M8 19h12"/>',
+  copy: '<circle cx="8" cy="8" r="4"/><circle cx="16" cy="16" r="4"/><path d="M11 11l2 2"/>',
+  mirror: '<path d="M12 3v18" stroke-dasharray="2 2"/><path d="M9 6 4 18h5zM15 6l5 12h-5z"/>',
+  fillet: '<path d="M5 20V12a7 7 0 0 1 7-7h8"/>',
+  explode: '<rect x="8" y="8" width="8" height="8"/><path d="M4 4l3 3M20 4l-3 3M4 20l3-3M20 20l-3-3"/>',
+  stretch: '<path d="M3 7h10v10H3z"/><path d="M13 7l7 0M13 17h7M20 7v10" stroke-dasharray="2 2"/>',
+  scale: '<rect x="3" y="11" width="10" height="10"/><path d="M8 4h12v12M14 10l6-6"/>',
+  array: '<rect x="3" y="3" width="6" height="6"/><rect x="15" y="3" width="6" height="6"/><rect x="3" y="15" width="6" height="6"/><rect x="15" y="15" width="6" height="6"/>',
+  offset: '<path d="M4 18c4-10 12-10 16 0"/><path d="M8 18c2.5-5 5.5-5 8 0"/>',
+  text: '<path d="M5 20 12 4l7 16M8 14h8"/>',
+  dim: '<path d="M4 6v12M20 6v12M4 12h16M4 12l3-2M4 12l3 2M20 12l-3-2M20 12l-3 2"/>',
+  dimlinear: '<path d="M4 8v8M20 8v8M4 12h16"/>',
+  leader: '<path d="M4 20 12 10h8"/><path d="M4 20l1-4 3 3z"/>',
+  table: '<rect x="3" y="5" width="18" height="14"/><path d="M3 10h18M3 14.5h18M9 5v14M15 5v14"/>',
+  layer: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>',
+  laycur: '<path d="m12 5 8 4-8 4-8-4z"/><path d="M5 17l3 3 6-6"/>',
+  laymch: '<path d="m12 5 8 4-8 4-8-4z"/><path d="M4 18h16"/>',
+  insert: '<rect x="3" y="3" width="10" height="10"/><path d="M14 18h7M17.5 14.5V21"/>',
+  detect: '<rect x="3" y="3" width="13" height="13"/><circle cx="16" cy="16" r="4"/><path d="m19 19 3 3"/>',
+  block: '<rect x="4" y="4" width="16" height="16"/><path d="M4 12h16M12 4v16"/>',
+  bedit: '<rect x="4" y="4" width="12" height="12"/><path d="m14 20 6-6-2-2-6 6v2z"/>',
+  attedit: '<path d="M4 6h10M4 11h7M4 16h5"/><path d="m14 20 6-6-2-2-6 6v2z"/>',
+};
+const RIBBON = [
+  { title: "그리기", large: [
+      { cmd: "LINE", label: "선", icon: "line", key: "L" },
+      { cmd: "PLINE", label: "폴리선", icon: "pline", key: "PL" },
+      { cmd: "CIRCLE", label: "원", icon: "circle", key: "C", menu: [["cr", "중심점, 반지름"], ["cd", "중심점, 지름"], ["2p", "2점"], ["3p", "3점"]] },
+      { cmd: "ARC", label: "호", icon: "arc", key: "A", menu: [["3p", "3점"], ["sce", "시작점, 중심점, 끝점"], ["cse", "중심점, 시작점, 끝점"]] }],
+    small: [
+      { cmd: "RECTANG", label: "직사각형", icon: "rect", key: "REC" },
+      { cmd: "ELLIPSE", label: "타원", icon: "ellipse", key: "EL", menu: [["center", "중심"], ["axis", "축, 끝점"]] },
+      { cmd: "HATCH", label: "해치", icon: "hatch", key: "H" }] },
+  { title: "수정", small: [
+      { cmd: "MOVE", label: "이동", icon: "move", key: "M" }, { cmd: "COPY", label: "복사", icon: "copy", key: "CO" }, { cmd: "STRETCH", label: "신축", icon: "stretch", key: "S" },
+      { cmd: "ROTATE", label: "회전", icon: "rotate", key: "RO" }, { cmd: "MIRROR", label: "대칭", icon: "mirror", key: "MI" }, { cmd: "SCALE", label: "축척", icon: "scale", key: "SC" },
+      { cmd: "TRIM", label: "자르기", icon: "trim", key: "TR", menu: [["TRIM", "자르기"], ["EXTEND", "연장"]] },
+      { cmd: "FILLET", label: "모깎기", icon: "fillet", key: "F", menu: [["FILLET", "모깎기"], ["CHAMFER", "모따기"]] },
+      { cmd: "ARRAY", label: "배열", icon: "array", key: "AR" },
+      { cmd: "ERASE", label: "지우기", icon: "erase", key: "E" }, { cmd: "EXPLODE", label: "분해", icon: "explode", key: "X" }, { cmd: "OFFSET", label: "간격띄우기", icon: "offset", key: "O" }] },
+  { title: "주석", large: [
+      { cmd: "TEXT", label: "문자", icon: "text", key: "DT", menu: [["TEXT", "단일 행 문자"], ["MTEXT", "여러 줄 문자"]] },
+      { cmd: "DIM", label: "치수", icon: "dim", key: "DIM" }],
+    small: [{ cmd: "DIMLINEAR", label: "선형", icon: "dimlinear", key: "DLI" }, { cmd: "MLEADER", label: "지시선", icon: "leader", key: "MLD" }, { cmd: "TABLE", label: "테이블", icon: "table", key: "TB" }] },
+  { title: "도면층", large: [{ cmd: "LAYER", label: "도면층 특성", icon: "layer", key: "LA" }], layerBox: true,
+    small: [{ cmd: "LAYMCUR", label: "현재로 설정", icon: "laycur" }, { cmd: "LAYMCH", label: "도면층 일치", icon: "laymch" }] },
+  { title: "블록", large: [{ cmd: "INSERT", label: "삽입", icon: "insert", key: "I" }, { cmd: "DETECT", label: "탐지", icon: "detect" }],
+    small: [{ cmd: "BLOCK", label: "작성", icon: "block", key: "B" }, { cmd: "BEDIT", label: "편집", icon: "bedit", key: "BE" }, { cmd: "EATTEDIT", label: "속성 편집", icon: "attedit" }] },
+];
+
+function el(tag, attrs = {}, kids = []) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) if (k === "text") n.textContent = v; else n.setAttribute(k, v);
+  for (const k of kids) n.appendChild(k);
+  return n;
+}
+function iconEl(name) {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  s.setAttribute("class", "i"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true");
+  s.innerHTML = ICON[name]; // 고정된 내장 아이콘만 사용
+  return s;
+}
+function buildButton(it, size) {
+  const wrap = el("div", { class: size === "L" ? "big" : "sm" });
+  const attrs = { type: "button", class: "main" + (TODO[it.cmd] ? " todo" : ""), "data-cmd": it.cmd, title: it.label + (it.key ? ` (${it.key})` : "") };
+  if (!TODO[it.cmd]) attrs["aria-pressed"] = "false";
+  const b = el("button", attrs, [iconEl(it.icon), el("span", { text: it.label })]);
+  wrap.appendChild(b);
+  if (it.menu) {
+    const id = "menu-" + it.cmd;
+    const drop = el("button", { type: "button", class: "drop", "data-menu-for": it.cmd, "aria-haspopup": "menu", "aria-expanded": "false", "aria-controls": id, "aria-label": it.label + " 옵션", text: "▾" });
+    const menu = el("div", { class: "menu", id, role: "menu", hidden: "" });
+    for (const [opt, label] of it.menu) {
+      const isCmd = opt === opt.toUpperCase() && (COMMANDS[opt] || TODO[opt]);
+      menu.appendChild(el("button", { type: "button", role: "menuitem", "data-mcmd": isCmd ? opt : it.cmd, "data-opt": isCmd ? "" : opt, text: label }));
+    }
+    wrap.appendChild(drop);
+    document.body.appendChild(menu);
+  }
+  return wrap;
+}
+function buildRibbon() {
+  const rb = $("ribbon");
+  for (const p of RIBBON) {
+    const body = el("div", { class: "pbody" });
+    for (const it of p.large || []) body.appendChild(buildButton(it, "L"));
+    const smalls = el("div", { class: "smalls" });
+    if (p.layerBox) {
+      const sel = el("select", { id: "layer-select", "aria-label": "현재 도면층", disabled: "", title: "도면층은 3단계에서 추가 예정입니다." }, [el("option", { text: "0" })]);
+      smalls.appendChild(el("div", { class: "layer" }, [sel]));
+    }
+    for (const it of p.small || []) smalls.appendChild(buildButton(it, "S"));
+    body.appendChild(smalls);
+    rb.appendChild(el("section", { class: "panel", "aria-label": p.title }, [body, el("div", { class: "ptitle", text: p.title })]));
+  }
+}
+function openMenu() {
+  const m = document.querySelector(".menu:not([hidden])");
+  return m ? { m, btn: document.querySelector(`[aria-controls="${m.id}"]`) } : null;
+}
+function closeMenus() {
+  document.querySelectorAll(".menu").forEach(m => { m.hidden = true; });
+  document.querySelectorAll("[data-menu-for]").forEach(b => b.setAttribute("aria-expanded", "false"));
+}
+function runFromUI(name, opt) {
+  closeMenus();
+  if (TODO[name]) { todoNotice(name); cmdInput.focus(); return; }
+  if (cmd) esc();
+  if (name === "ZOOM_E") { log(`${IDLE} ZOOM 전체`); zoomExtents(); }
+  else { log(`${IDLE} ${name}`); start(name, opt || undefined); }
+  cmdInput.focus();
+}
+document.addEventListener("click", ev => {
+  const drop = ev.target.closest("[data-menu-for]");
+  if (drop) {
+    const m = $(drop.getAttribute("aria-controls")), wasOpen = !m.hidden;
+    closeMenus();
+    if (!wasOpen) {
+      const r = drop.closest(".big, .sm").getBoundingClientRect();
+      m.style.left = Math.max(4, Math.min(r.left, innerWidth - 200)) + "px"; m.style.top = r.bottom + 2 + "px";
+      m.hidden = false; drop.setAttribute("aria-expanded", "true");
+      m.querySelector("button").focus();
+    }
+    return;
+  }
+  const mi = ev.target.closest("[data-mcmd]");
+  if (mi) { runFromUI(mi.dataset.mcmd, mi.dataset.opt); return; }
+  const b = ev.target.closest("[data-cmd]");
+  if (b) { runFromUI(b.dataset.cmd); return; }
+  if (!ev.target.closest(".menu")) closeMenus();
+});
+// 메뉴 안에서 위/아래 화살표
+document.addEventListener("keydown", ev => {
+  const m = ev.target.closest && ev.target.closest(".menu");
+  if (!m || !/ArrowDown|ArrowUp/.test(ev.key)) return;
+  ev.preventDefault();
+  const items = [...m.querySelectorAll("button")], i = items.indexOf(ev.target);
+  items[(i + (ev.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus();
+});
+document.querySelectorAll(".tab[data-tab]").forEach(t => t.addEventListener("click", () => {
+  log(`${t.dataset.tab} 탭은 아직 준비 중입니다. 지금은 홈 탭을 사용하세요.`); cmdInput.focus();
+}));
 
 /* ===== 저장 / 내보내기 ===== */
 const KEY = "minicad.v1";
@@ -708,10 +1154,7 @@ save = () => { try { localStorage.setItem(KEY, JSON.stringify({ entities })); } 
 function load() {
   let data = null;
   try { data = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { data = null; }
-  const valid = e => e && typeof e.id === "number" && (
-    (e.type === "line" && [e.x1, e.y1, e.x2, e.y2].every(Number.isFinite)) ||
-    (e.type === "circle" && [e.cx, e.cy, e.r].every(Number.isFinite) && e.r > 0) ||
-    (e.type === "pline" && Array.isArray(e.pts) && e.pts.length >= 2 && e.pts.every(p => p && Number.isFinite(p.x) && Number.isFinite(p.y))));
+  const valid = e => e && typeof e.id === "number" && CAD.TYPES[e.type] && CAD.TYPES[e.type].valid(e);
   entities = data && Array.isArray(data.entities) ? data.entities.filter(valid) : [];
   nextId = entities.reduce((m, e) => Math.max(m, e.id + 1), 1);
 }
@@ -748,21 +1191,13 @@ $("tab-home").addEventListener("click", () => {
   r.hidden = !open; $("tab-home").setAttribute("aria-expanded", open);
   cmdInput.focus();
 });
-$("ribbon").addEventListener("click", ev => {
-  const b = ev.target.closest("[data-cmd]");
-  if (!b) return;
-  const name = b.dataset.cmd;
-  if (cmd) esc();
-  if (name === "ZOOM_E") { log(`${IDLE} ZOOM 전체`); zoomExtents(); }
-  else { log(`${IDLE} ${name}`); start(name); }
-  cmdInput.focus();
-});
 $("btn-help").addEventListener("click", () => {
   const h = $("help"), open = h.hidden;
   h.hidden = !open; $("btn-help").setAttribute("aria-expanded", open);
   cmdInput.focus();
 });
 
+buildRibbon();
 load();
 readColors();
 matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => { readColors(); render(); });
@@ -770,12 +1205,14 @@ new MutationObserver(() => { readColors(); render(); }).observe(document.documen
 new ResizeObserver(resize).observe(cv);
 resize();
 if (entities.length) zoomExtents();
-log("위쪽 홈 리본 버튼을 누르거나 명령을 입력하세요. 예: L(선), PL(폴리선), C(원), E(지우기). 도움말 버튼에서 전체 목록을 볼 수 있습니다.");
+log("위쪽 홈 리본 버튼을 누르거나 명령을 입력하세요. 예: L(선), PL(폴리선), C(원), A(호), REC(직사각형), EL(타원). 빈 곳을 드래그하면 선택됩니다.");
 
 Object.assign(CAD, {
   view, w2s, s2w, zoomAt, zoomExtents, render, run, click, esc,
   log: () => logLines.slice(), prompt: () => promptEl.textContent,
   entities: () => JSON.parse(JSON.stringify(entities)),
+  selected: () => [...selected].sort((a, b) => a - b),
+  boxSelect: (wa, wb) => boxSelectScreen(w2s(wa), w2s(wb)),
   _setEntities(list) { selected.clear(); entities = JSON.parse(JSON.stringify(list)); nextId = entities.reduce((m, e) => Math.max(m, e.id + 1), 1); save(); render(); },
 });
 window.CAD = CAD;
