@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>미니 CAD</title>
+<style>
+:root{
+  --bg:#1e2229;--panel:#14171c;--line:#2b313b;--text:#d8dee9;--muted:#8a93a3;
+  --grid:#272c35;--grid2:#323946;--axisx:#a04848;--axisy:#4a8f4a;
+  --ent:#e8e8e8;--sel:#4da3ff;--snap:#f2c94c;--preview:#7fb3ff;--accent:#4da3ff;
+}
+@media (prefers-color-scheme: light){
+  :root{
+    --bg:#ffffff;--panel:#eef1f5;--line:#cfd6df;--text:#1d2430;--muted:#5b6575;
+    --grid:#eef1f4;--grid2:#dde2e8;--axisx:#c76060;--axisy:#4f9a4f;
+    --ent:#1a1a1a;--sel:#0a66d8;--snap:#c27c00;--preview:#2f6fd6;--accent:#0a66d8;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{display:grid;grid-template-rows:auto 1fr auto auto;height:100vh;background:var(--panel);color:var(--text);
+  font:14px/1.4 system-ui,-apple-system,"Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+header{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.4rem .6rem;border-bottom:1px solid var(--line)}
+header h1{font-size:1rem;margin:0 .5rem 0 0}
+button{font:inherit;color:var(--text);background:transparent;border:1px solid var(--line);border-radius:4px;padding:.25rem .6rem;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#wrap{position:relative;min-height:0;background:var(--bg)}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:none;touch-action:none}
+#console{border-top:1px solid var(--line);padding:.3rem .6rem;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+#hist{margin:0;padding:0;list-style:none;height:4.2em;overflow-y:auto;color:var(--muted)}
+#cmdrow{display:flex;gap:.5rem;align-items:center}
+#prompt{white-space:nowrap}
+#cmd{flex:1;min-width:0;font:inherit;color:var(--text);background:transparent;border:none;border-bottom:1px solid var(--line);padding:.2rem 0}
+#cmd:focus{outline:none;border-bottom-color:var(--accent)}
+#status{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;padding:.25rem .6rem;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+#coords{font-family:ui-monospace,Consolas,monospace;min-width:16ch}
+#status button{padding:.1rem .5rem;font-size:12px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (max-width:600px){header h1{width:100%}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>미니 CAD</h1>
+  <button id="btn-new" type="button">새 도면</button>
+  <button id="btn-svg" type="button">SVG 내보내기</button>
+  <button id="btn-dxf" type="button">DXF 내보내기</button>
+  <button id="btn-help" type="button" aria-expanded="false" aria-controls="help">도움말</button>
+</header>
+<div id="wrap">
+  <canvas id="cv" aria-label="도면 영역. 명령줄로 조작합니다." role="img"></canvas>
+</div>
+<section id="console" aria-label="명령줄">
+  <ul id="hist" aria-live="polite"></ul>
+  <div id="cmdrow">
+    <label for="cmd" id="prompt">명령:</label>
+    <input id="cmd" autocomplete="off" spellcheck="false" autofocus>
+  </div>
+</section>
+<footer id="status">
+  <span id="coords">0.0000, 0.0000</span>
+  <button id="btn-snap" type="button" aria-pressed="true">스냅 F3</button>
+  <button id="btn-ortho" type="button" aria-pressed="false">직교 F8</button>
+</footer>
+<script>
+"use strict";
+const CAD = (() => {
+/* ===== 코어(순수 함수) ===== */
+const NUM = "[-+]?(?:\\d+\\.?\\d*|\\.\\d+)";
+const RE_ABS = new RegExp(`^(${NUM})\\s*,\\s*(${NUM})$`);
+const RE_REL = new RegExp(`^@(${NUM})\\s*,\\s*(${NUM})$`);
+const RE_POL = new RegExp(`^@(${NUM})\\s*<\\s*(${NUM})$`);
+
+function parsePoint(str, last) {
+  const s = String(str).trim();
+  let m;
+  if ((m = s.match(RE_ABS))) return { x: +m[1], y: +m[2] };
+  if (!last) return null;
+  if ((m = s.match(RE_REL))) return { x: last.x + +m[1], y: last.y + +m[2] };
+  if ((m = s.match(RE_POL))) {
+    const d = +m[1], a = +m[2] * Math.PI / 180;
+    return { x: last.x + d * Math.cos(a), y: last.y + d * Math.sin(a) };
+  }
+  return null;
+}
+
+function snapCandidates(entities) {
+  const out = [];
+  for (const e of entities) {
+    if (e.type === "line") {
+      out.push({ x: e.x1, y: e.y1, kind: "end" }, { x: e.x2, y: e.y2, kind: "end" },
+               { x: (e.x1 + e.x2) / 2, y: (e.y1 + e.y2) / 2, kind: "mid" });
+    } else if (e.type === "circle") {
+      out.push({ x: e.cx, y: e.cy, kind: "center" });
+    }
+  }
+  return out;
+}
+
+function nearestSnap(p, entities, tol) {
+  let best = null, bd = tol;
+  for (const c of snapCandidates(entities)) {
+    const d = Math.hypot(c.x - p.x, c.y - p.y);
+    if (d <= bd) { bd = d; best = c; }
+  }
+  return best;
+}
+
+function ortho(base, p) {
+  return Math.abs(p.x - base.x) >= Math.abs(p.y - base.y) ? { x: p.x, y: base.y } : { x: base.x, y: p.y };
+}
+
+function extents(entities) {
+  if (!entities.length) return null;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  const add = (x, y) => { minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x); maxY = Math.max(maxY, y); };
+  for (const e of entities) {
+    if (e.type === "line") { add(e.x1, e.y1); add(e.x2, e.y2); }
+    else if (e.type === "circle") { add(e.cx - e.r, e.cy - e.r); add(e.cx + e.r, e.cy + e.r); }
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+function toDXF(entities) {
+  const L = ["0", "SECTION", "2", "ENTITIES"];
+  for (const e of entities) {
+    if (e.type === "line") L.push("0", "LINE", "8", "0", "10", e.x1, "20", e.y1, "30", 0, "11", e.x2, "21", e.y2, "31", 0);
+    else if (e.type === "circle") L.push("0", "CIRCLE", "8", "0", "10", e.cx, "20", e.cy, "30", 0, "40", e.r);
+  }
+  L.push("0", "ENDSEC", "0", "EOF");
+  return L.join("\n") + "\n";
+}
+
+function toSVG(entities) {
+  const ex = extents(entities) || { minX: 0, minY: 0, maxX: 100, maxY: 100 };
+  const pad = 10, w = ex.maxX - ex.minX + pad * 2, h = ex.maxY - ex.minY + pad * 2;
+  const X = x => +(x - ex.minX + pad).toFixed(6), Y = y => +(ex.maxY - y + pad).toFixed(6);
+  const body = entities.map(e => e.type === "line"
+    ? `<line x1="${X(e.x1)}" y1="${Y(e.y1)}" x2="${X(e.x2)}" y2="${Y(e.y2)}"/>`
+    : `<circle cx="${X(e.cx)}" cy="${Y(e.cy)}" r="${+e.r.toFixed(6)}"/>`).join("\n");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${+w.toFixed(6)} ${+h.toFixed(6)}" fill="none" stroke="black" stroke-width="${Math.max(w, h) / 1000}" vector-effect="non-scaling-stroke">\n${body}\n</svg>\n`;
+}
+
+return { parsePoint, snapCandidates, nearestSnap, ortho, extents, toDXF, toSVG };
+})();
+</script>
+</body>
+</html>

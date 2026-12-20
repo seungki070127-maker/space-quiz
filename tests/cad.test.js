@@ -1,0 +1,142 @@
+// 실행: node tests/cad.test.js
+const { chromium } = require('playwright');
+const path = require('path');
+const URL = 'file://' + path.resolve(__dirname, '..', 'cad.html');
+
+let fails = 0;
+const ok = (cond, name) => { if (cond) console.log('  ok  ' + name); else { fails++; console.log('  FAIL ' + name); } };
+const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
+
+(async () => {
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 1000, height: 700 } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto(URL);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  const ev = (fn, ...a) => page.evaluate(fn, ...a);
+
+  console.log('Task 1: core');
+  ok(JSON.stringify(await ev(() => CAD.parsePoint('10,20', null))) === '{"x":10,"y":20}', 'parsePoint absolute');
+  ok(JSON.stringify(await ev(() => CAD.parsePoint('@5,-5', { x: 10, y: 20 }))) === '{"x":15,"y":15}', 'parsePoint relative');
+  const pol = await ev(() => CAD.parsePoint('@10<90', { x: 0, y: 0 }));
+  ok(pol && near(pol.x, 0) && near(pol.y, 10), 'parsePoint polar');
+  ok(await ev(() => CAD.parsePoint('abc', null)) === null, 'parsePoint garbage → null');
+  ok(await ev(() => CAD.parsePoint('@10', { x: 0, y: 0 })) === null, 'parsePoint @10 → null');
+  ok(await ev(() => CAD.parsePoint('@5<', { x: 0, y: 0 })) === null, 'parsePoint @5< → null');
+  ok(await ev(() => CAD.parsePoint('@5,5', null)) === null, 'parsePoint relative without last → null');
+  const cands = await ev(() => CAD.snapCandidates([
+    { id: 1, type: 'line', x1: 0, y1: 0, x2: 10, y2: 0 },
+    { id: 2, type: 'circle', cx: 50, cy: 50, r: 5 }]));
+  ok(cands.some(c => c.x === 5 && c.y === 0 && c.kind === 'mid'), 'snap mid');
+  ok(cands.some(c => c.x === 10 && c.y === 0 && c.kind === 'end'), 'snap end');
+  ok(cands.some(c => c.x === 50 && c.y === 50 && c.kind === 'center'), 'snap center');
+  const ns = await ev(() => CAD.nearestSnap({ x: 9.6, y: 0.2 }, [{ id: 1, type: 'line', x1: 0, y1: 0, x2: 10, y2: 0 }], 1));
+  ok(ns && ns.x === 10 && ns.kind === 'end', 'nearestSnap within tol');
+  ok(await ev(() => CAD.nearestSnap({ x: 30, y: 30 }, [{ id: 1, type: 'line', x1: 0, y1: 0, x2: 10, y2: 0 }], 1)) === null, 'nearestSnap out of tol');
+  ok(JSON.stringify(await ev(() => CAD.ortho({ x: 0, y: 0 }, { x: 10, y: 3 }))) === '{"x":10,"y":0}', 'ortho horizontal');
+  ok(JSON.stringify(await ev(() => CAD.ortho({ x: 0, y: 0 }, { x: 2, y: 7 }))) === '{"x":0,"y":7}', 'ortho vertical');
+  const dxf = await ev(() => CAD.toDXF([{ id: 1, type: 'line', x1: 0, y1: 0, x2: 10, y2: 0 }, { id: 2, type: 'circle', cx: 0, cy: 0, r: 3 }]));
+  ok(dxf.includes('\nLINE\n') && dxf.includes('\nCIRCLE\n') && dxf.trim().endsWith('EOF'), 'toDXF');
+  const svg = await ev(() => CAD.toSVG([{ id: 1, type: 'line', x1: 0, y1: 0, x2: 10, y2: 0 }]));
+  ok(svg.startsWith('<svg') && svg.includes('<line'), 'toSVG');
+  ok(JSON.stringify(await ev(() => CAD.extents([{ id: 2, type: 'circle', cx: 0, cy: 0, r: 3 }]))) === '{"minX":-3,"minY":-3,"maxX":3,"maxY":3}', 'extents');
+  ok(await ev(() => CAD.extents([])) === null, 'extents empty');
+
+  if (process.env.UPTO === '1') return finish();
+
+  console.log('Task 2: view');
+  const rt = await ev(() => CAD.s2w(CAD.w2s({ x: 3, y: 4 })));
+  ok(near(rt.x, 3, 1e-6) && near(rt.y, 4, 1e-6), 'w2s/s2w round trip');
+  const zr = await ev(() => { const s = { x: 300, y: 200 }; const a = CAD.s2w(s); CAD.zoomAt(s, 1.2); const b = CAD.s2w(s); return [a, b]; });
+  ok(near(zr[0].x, zr[1].x, 1e-6) && near(zr[0].y, zr[1].y, 1e-6), 'zoomAt keeps point under cursor');
+  const ze = await ev(() => {
+    CAD._setEntities([{ id: 1, type: 'line', x1: 1000, y1: 1000, x2: 5000, y2: 3000 }]);
+    CAD.zoomExtents();
+    const c = document.getElementById('cv'); const r = c.getBoundingClientRect();
+    return [CAD.w2s({ x: 1000, y: 1000 }), CAD.w2s({ x: 5000, y: 3000 }), r.width, r.height];
+  });
+  const inside = p => p.x >= 0 && p.y >= 0 && p.x <= ze[2] && p.y <= ze[3];
+  ok(inside(ze[0]) && inside(ze[1]), 'zoomExtents fits entities');
+  await ev(() => CAD._setEntities([]));
+
+  if (process.env.UPTO === '2') return finish();
+
+  console.log('Task 3: commands');
+  const runAll = cmds => ev(c => { c.forEach(x => CAD.run(x)); return CAD.entities(); }, cmds);
+  let ents = await runAll(['L', '0,0', '@100,0', '@0,50', '']);
+  ok(ents.length === 2 && ents[1].x1 === 100 && ents[1].y2 === 50, 'LINE chain → 2 lines');
+  ents = await runAll(['C', '0,0', '25']);
+  ok(ents.length === 3 && ents[2].type === 'circle' && ents[2].r === 25, 'CIRCLE r=25');
+  ents = await runAll(['C', '0,0', '0']);
+  let log = await ev(() => CAD.log());
+  ok(ents.length === 3 && /반지름/.test(log[log.length - 1]), 'CIRCLE r=0 rejected');
+  await ev(() => CAD.esc());
+  ents = await runAll(['L', 'abc']);
+  log = await ev(() => CAD.log());
+  ok(log.includes('잘못된 점 입력입니다.') && (await ev(() => CAD.prompt())) === '첫 번째 점 지정:', 'bad point keeps step');
+  ents = await runAll(['5,5', '5,5']);
+  ok(ents.length === 3, 'zero-length line ignored');
+  await ev(() => CAD.esc());
+  log = await ev(() => CAD.log());
+  ok(log[log.length - 1] === '*취소*', 'esc logs cancel');
+  ents = await runAll(['L', '1,1', '2,2', '']);
+  ok(ents.length === 4, 'line added');
+  ents = await runAll(['U']);
+  ok(ents.length === 3, 'UNDO');
+  ents = await runAll(['REDO']);
+  ok(ents.length === 4, 'REDO');
+  ents = await runAll(['', '10,10', '20,10', '']);
+  ok(ents.length === 5, 'empty enter repeats last command (LINE)');
+  // ERASE by click
+  ents = await ev(() => { CAD.run('E'); CAD.click({ x: 15, y: 10 }); CAD.run(''); return CAD.entities(); });
+  ok(ents.length === 4 && !ents.some(e => e.type === 'line' && e.y1 === 10 && e.y2 === 10), 'ERASE click+enter');
+  // esc mid-command leaves entities alone
+  ents = await ev(() => { CAD.run('L'); CAD.click({ x: 0, y: 0 }); CAD.esc(); return CAD.entities(); });
+  ok(ents.length === 4, 'esc mid-LINE no change');
+  // circle by click radius
+  ents = await ev(() => { CAD.run('C'); CAD.click({ x: 200, y: 200 }); CAD.click({ x: 203, y: 204 }); return CAD.entities(); });
+  ok(ents[ents.length - 1].r === 5, 'CIRCLE radius by click');
+  // keyboard via real input
+  await page.fill('#cmd', 'L');
+  await page.press('#cmd', 'Enter');
+  ok((await ev(() => CAD.prompt())) === '첫 번째 점 지정:', 'command line Enter');
+  await page.keyboard.press('Escape');
+  ok((await ev(() => CAD.prompt())) === '명령:', 'Escape key cancels');
+  // real mouse click draws a line
+  const n0 = (await ev(() => CAD.entities())).length;
+  await page.fill('#cmd', 'L'); await page.press('#cmd', 'Enter');
+  await page.mouse.click(300, 300); await page.mouse.click(420, 360);
+  await page.keyboard.press('Enter');
+  ok((await ev(() => CAD.entities())).length === n0 + 1, 'mouse LINE');
+
+  if (process.env.UPTO === '3') return finish();
+
+  console.log('Task 4: storage/export');
+  await ev(() => { CAD._setEntities([]); CAD.run('L'); CAD.run('0,0'); CAD.run('10,0'); CAD.run(''); });
+  await page.reload();
+  ok((await ev(() => CAD.entities())).length === 1, 'persist across reload');
+  await ev(() => localStorage.setItem('minicad.v1', '{bad'));
+  await page.reload();
+  ok((await ev(() => CAD.entities())).length === 0, 'corrupt storage → empty');
+  await ev(() => { CAD.run('C'); CAD.run('0,0'); CAD.run('5'); });
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#btn-dxf')]);
+  ok(dl.suggestedFilename() === 'drawing.dxf', 'DXF download');
+  const [dl2] = await Promise.all([page.waitForEvent('download'), page.click('#btn-svg')]);
+  ok(dl2.suggestedFilename() === 'drawing.svg', 'SVG download');
+  page.once('dialog', d => d.accept());
+  await page.click('#btn-new');
+  ok((await ev(() => CAD.entities())).length === 0, 'new drawing');
+  ok((await ev(() => { CAD.run('U'); return CAD.entities(); })).length === 1, 'new drawing undoable');
+
+  finish();
+  function finish() {
+    ok(errors.length === 0, 'no page errors ' + errors.join(' | '));
+    browser.close();
+    console.log(fails ? fails + ' FAILED' : 'ALL PASS');
+    process.exit(fails ? 1 : 0);
+  }
+})().catch(e => { console.error(e); process.exit(1); });
