@@ -512,6 +512,62 @@ const near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
   await page.waitForFunction(() => (CAD.currentDoc() || '').includes('복구'));
   ok((await ev(() => CAD.entities())).length === 2 && (await lastLog()).includes('복구 완료'), 'RECOVER truncated file');
 
+  console.log('9. Automation');
+  await set([]);
+  await go(['(setq a 5) (command "CIRCLE" (list 0 0) a)']);
+  ents = await ev(() => CAD.entities());
+  ok(ents.length === 1 && ents[0].type === 'circle' && ents[0].r === 5, 'AutoLISP expression with command');
+  await go(['(defun c:SQ (/ p) (setq p (list 0 0)) (command "RECTANG" p (polar p (/ pi 4) 14.142135623730951)) (princ "완료"))', 'SQ']);
+  ents = await ev(() => CAD.entities());
+  ok(ents.length === 2 && ents[1].type === 'pline' && near(ents[1].pts[2].x, 10), 'defun c: defines a new command');
+  await go(['(foreach e (ssget "X") (if (= (cdr (assoc 0 (entget e))) "CIRCLE") (entmod (subst (cons 40 9) (assoc 40 (entget e)) (entget e)))))']);
+  ok((await ev(() => CAD.entities()))[0].r === 9, 'LISP entget/entmod loop');
+  await go(['(+ 1 2 (* 3 4))']);
+  ok((await lastLog()) === '15', 'LISP arithmetic');
+  await go(['(strcat "가" (itoa 3))']);
+  ok((await lastLog()) === '"가3"', 'LISP strings');
+  // 동작 기록
+  await set([]);
+  await go(['ACTRECORD', 'L', '0,0', '5,0', '', 'ACTSTOP', '선그리기']);
+  await go(['ACTPLAY', '선그리기']);
+  ok((await ev(() => CAD.entities())).length === 2, 'ACTRECORD + ACTPLAY');
+  // 스크립트
+  await set([]);
+  await ev(() => CAD.run('SCRIPT'));
+  await page.setInputFiles('#script-file', { name: 'a.scr', mimeType: 'text/plain', buffer: Buffer.from('LINE 0,0 10,0 10,10\n\nCIRCLE 5,5 2\n') });
+  await page.waitForFunction(() => CAD.entities().length === 3);
+  ok(true, 'SCRIPT runs a .scr file');
+  // 데이터 추출 · 개수 · 필드
+  ents = await go(['DX', 'T', '0,-10']);
+  ok(ents.some(e => e.type === 'table' && e.cells.some(r => r[0] === 'line' && r[2] === '2')), 'DATAEXTRACTION table');
+  await go(['FIELD', 'F', '0,30']);
+  ok((await ev(() => CAD.GEOM.text(CAD.entities().slice(-1)[0]).texts[0].value)) === (await ev(() => CAD.currentDoc())), 'FIELD file name');
+  // 구속조건
+  await set([{ id: 1, type: 'line', x1: 0, y1: 0, x2: 10, y2: 1 }, { id: 2, type: 'line', x1: 0, y1: 5, x2: 6, y2: 9 }]);
+  ents = await go(['GCH', { x: 5, y: 0.5 }]);
+  ok(near(ents[0].y1, ents[0].y2), 'GCHORIZONTAL');
+  ents = await go(['GCPA', { x: 5, y: ents[0].y1 }, { x: 3, y: 7 }]);
+  ok(near(ents[1].y1, ents[1].y2), 'GCPARALLEL');
+  ents = await go(['DCL', { x: 5, y: ents[0].y1 }, '20']);
+  ok(near(Math.hypot(ents[0].x2 - ents[0].x1, ents[0].y2 - ents[0].y1), 20), 'DCLINEAR');
+  ents = await go(['RO', { pick: { x: 5, y: ents[0].y1 } }, '', '0,0', '30']);
+  ok(near(ents[0].y1, ents[0].y2, 1e-6) && near(ents[1].y1, ents[1].y2, 1e-6), 'constraints persist after ROTATE');
+  ents = await go(['DELCON', { pick: { x: 5, y: ents[0].y1 } }, '', 'RO', { pick: { x: 5, y: ents[0].y1 } }, '', '0,0', '30']);
+  ok(!near(ents[0].y1, ents[0].y2, 1e-3), 'DELCONSTRAINT frees geometry');
+  // 팔레트
+  await go(['TP']);
+  ok(await page.isVisible('#toolpal') && (await page.textContent('#tp-body')).includes('건축-문'), 'TOOLPALETTES with symbol library');
+  await page.click('#tp-body button:has-text("전기-저항")');
+  ents = await go(['0,40']);
+  ok(ents.slice(-1)[0].type === 'insert' && ents.slice(-1)[0].name === '전기-저항', 'insert symbol from palette');
+  await page.click('#doc-add');
+  await go(['ADC']);
+  ok((await page.textContent('#dc-body')).includes('전기-저항'), 'DESIGNCENTER lists other drawing blocks');
+  await page.click('#dc-close');
+  await go(['SSM']);
+  ok((await page.$$('#ss-body tr')).length >= 2, 'SHEETSET lists drawings');
+  await page.click('#ss-close');
+
   finish();
   function finish() {
     ok(errors.length === 0, 'no page errors ' + errors.join(' | '));
