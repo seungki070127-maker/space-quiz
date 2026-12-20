@@ -895,8 +895,8 @@ function toDXF(entities, layers = [{ name: "0", color: 7, on: true, frozen: fals
   L.push("0", "ENDSEC", "0", "SECTION", "2", "ENTITIES");
   for (const e of entities) if (TYPES[e.type]) {
     const part = TYPES[e.type].dxf(e, fnum), lay = e.layer || "0";
-    // 각 엔티티의 도면층 코드(8) 값을 실제 도면층으로
-    for (let i = 0; i < part.length - 1; i += 2) if (part[i] === "8") part[i + 1] = lay;
+    // 각 엔티티의 도면층 코드(8) 값을 실제 도면층으로, 객체 색(62)은 도면층 뒤에
+    for (let i = 0; i < part.length - 1; i += 2) if (part[i] === "8") { part[i + 1] = lay; if (e.color) { part.splice(i + 2, 0, "62", e.color); i += 2; } }
     L.push(...part);
   }
   L.push("0", "ENDSEC", "0", "EOF");
@@ -907,7 +907,7 @@ function toSVG(entities, layers = []) {
   const ex = extents(entities) || { minX: 0, minY: 0, maxX: 100, maxY: 100 };
   const pad = 10, w = ex.maxX - ex.minX + pad * 2, h = ex.maxY - ex.minY + pad * 2;
   const S = v => +(+v).toFixed(6), X = x => S(x - ex.minX + pad), Y = y => S(ex.maxY - y + pad);
-  const col = e => { const l = layers.find(x => x.name === (e.layer || "0")); return l && ACI[l.color] ? ACI[l.color] : null; };
+  const col = e => { if (e.color && ACI[e.color]) return ACI[e.color]; const l = layers.find(x => x.name === (e.layer || "0")); return l && ACI[l.color] ? ACI[l.color] : null; };
   const body = entities.filter(e => TYPES[e.type]).map(e => { const t = TYPES[e.type].svg(e, X, Y, S), c = col(e); return c ? t.replace(/^<(\w+)/, `<$1 color="${c}"`) : t; }).join("\n");
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${S(w)} ${S(h)}" fill="none" color="black" stroke="currentColor" stroke-width="${S(Math.max(w, h) / 1000)}" font-family="sans-serif">\n${body}\n</svg>\n`;
 }
@@ -1577,7 +1577,8 @@ function drawEntities() {
     for (const e of e0.type === "insert" ? CAD.expand(e0) : [e0]) {
     if (!isVisible(e)) continue;
     const sel = sel0, l = layerOf(e);
-    ctx.strokeStyle = sel ? colors.sel : (CAD.ACI[l.color] || colors.ent);
+    const ci = e.color || e0.color || l.color; // 객체 색 > 블록 색 > 도면층 색
+    ctx.strokeStyle = sel ? colors.sel : (CAD.ACI[ci] || colors.ent);
     ctx.globalAlpha = l.locked || layerOf(e0).locked ? 0.45 : 1; // 잠긴 도면층은 흐리게
     ctx.setLineDash(sel ? [6, 4] : []);
     drawEntity(e);
@@ -1644,7 +1645,7 @@ let cmd = null, lastCmd = null, lastPt = null, snapOn = true, orthoOn = false, o
 let filletR = 0, chamD = [0, 0], lastWindow = null, textH = 2.5, lastBlock = null, isoPrev = null;
 let polySides = 4, donutD = [0.5, 1], cloudArc = 0;
 const lenVal = { DE: 0, T: 1 };
-let dimH = 2.5;
+let dimH = 2.5, curColor = 0;
 const TAU0 = Math.PI * 2;
 const hatchDef = { pattern: "ANSI31", scale: null, angle: 0 };
 const undoStack = [], redoStack = [];
@@ -1672,7 +1673,15 @@ function change(fn, label) {
   fn();
   save(); render();
 }
-function addEntity(e) { e.id = nextId++; if (!e.layer) e.layer = curLayer; entities.push(e); return e; }
+function addEntity(e) { e.id = nextId++; if (!e.layer) e.layer = curLayer; if (curColor && e.color === undefined && !e._keepColor) e.color = curColor; delete e._keepColor; entities.push(e); return e; }
+// 복사한 객체들에 새 그룹 번호 (원본 그룹과 섞이지 않게)
+function regroup(list) {
+  const map = new Map();
+  return list.map(e => { if (!e.group) return e; if (!map.has(e.group)) map.set(e.group, nextGroup()); return { ...e, group: map.get(e.group) }; });
+}
+const nextGroup = () => 1 + Math.max(0, ...entities.map(e => e.group || 0), ...(bedit ? bedit.main.map(e => e.group || 0) : []));
+// 복사본 추가: 색·그룹을 원본대로 유지
+function addCopies(list) { regroup(list).forEach(e => addEntity({ ...e, _keepColor: true, color: e.color })); }
 
 function hitTest(raw, opt) {
   const tol = 6 / view.scale;
@@ -2421,6 +2430,114 @@ const COMMANDS = {
   },
   DIMLINEAR() { return dimCmd(false); },
   DIM() { return dimCmd(true); },
+  MATCHPROP() {
+    let src = null;
+    return { prompt: () => src ? "대상 객체 선택 [엔터=종료]:" : "원본 객체 선택:",
+      pickOne(raw) {
+        const e = hitTest(raw); if (!e) return log("객체를 찾지 못했습니다.");
+        if (!src) { src = e; log(`현재 활성 설정: 도면층 ${src.layer || "0"}, 색상 ${src.color ? COLOR_NAMES[src.color] : "ByLayer"}`); return; }
+        if (e.id === src.id) return;
+        const s0 = src;
+        change(() => { entities = entities.map(x => x.id === e.id ? { ...x, layer: s0.layer, color: s0.color, ...(CAD.ANNOT.has(x.type) && CAD.ANNOT.has(s0.type) && s0.h ? { h: s0.h } : {}) } : x); });
+      },
+      text() { log("화면에서 객체를 클릭하세요."); }, enter() { finish(); } };
+  },
+  GROUP() {
+    return selectThen(() => {
+      if (selected.size < 2) { log("그룹으로 묶으려면 객체를 2개 이상 고르세요."); selected.clear(); return null; }
+      const ids = new Set(selected), g = nextGroup();
+      change(() => { entities = entities.map(e => ids.has(e.id) ? { ...e, group: g } : e); });
+      log(`객체 ${ids.size}개를 그룹으로 묶었습니다.`); selected.clear(); render(); return null;
+    }, "그룹으로 묶을 객체 선택 [엔터=완료]:");
+  },
+  UNGROUP() {
+    return selectThen(() => {
+      const gs = new Set(selEnts().map(e => e.group).filter(Boolean));
+      if (!gs.size) { log("선택한 객체에 그룹이 없습니다."); selected.clear(); return null; }
+      change(() => { entities = entities.map(e => gs.has(e.group) ? (({ group, ...rest }) => rest)(e) : e); });
+      log(`그룹 ${gs.size}개를 해제했습니다.`); selected.clear(); render(); return null;
+    }, "그룹 해제할 객체 선택 [엔터=완료]:");
+  },
+  DIST() {
+    let a = null;
+    const st = { prompt: () => a ? "두 번째 점 지정:" : "첫 번째 점 지정:", base: () => a,
+      point(p) { lastPt = p; if (!a) { a = p; return; }
+        const dx = p.x - a.x, dy = p.y - a.y, f = v => String(+v.toFixed(4));
+        log(`거리 = ${f(Math.hypot(dx, dy))}, XY 평면에서의 각도 = ${f(CAD.norm(Math.atan2(dy, dx)) * 180 / Math.PI)}°, X증분 = ${f(dx)}, Y증분 = ${f(dy)}`); finish(); },
+      text(t) { const p = pointFromText(t, a); if (p) st.point(p); else log("잘못된 점 입력입니다."); },
+      enter() { finish(); },
+      preview: () => a ? [{ type: "line", x1: a.x, y1: a.y, x2: mouse.w.x, y2: mouse.w.y }] : null };
+    return st;
+  },
+  AREA() {
+    const pts = []; let objMode = false;
+    const f = v => String(+v.toFixed(4));
+    const report = (area, per) => { log(`면적 = ${f(area)}, 둘레 = ${f(per)}`); finish(); };
+    const st = {
+      prompt: () => objMode ? "객체 선택:" : pts.length ? "다음 점 지정 [엔터=합계]:" : "첫 번째 구석점 지정 또는 [객체(O)]:",
+      base: () => pts[pts.length - 1] || null,
+      pickOne(raw) {
+        if (!objMode) return st.point(resolve(raw));
+        const e = hitTest(raw); if (!e) return log("객체를 찾지 못했습니다.");
+        if (e.type === "circle") return report(Math.PI * e.r * e.r, TAU0 * e.r);
+        const L = e.type === "ellipse" || e.type === "pline" || e.type === "spline" ? CAD.segments(e).map(sg => sg[0]) : null;
+        if (!L || !CAD.isClosedEnt(e)) return log("닫힌 객체(원, 닫힌 폴리선, 타원)를 고르세요.");
+        let A = 0; L.forEach((p, i) => { const q = L[(i + 1) % L.length]; A += p.x * q.y - q.x * p.y; });
+        report(Math.abs(A) / 2, CAD.lengthOf(e));
+      },
+      point(p) { lastPt = p; pts.push(p); },
+      text(t) { if (!pts.length && t.toUpperCase() === "O") { objMode = true; return; } const p = pointFromText(t, st.base()); if (p) st.point(p); else log("잘못된 점 입력입니다."); },
+      enter() {
+        if (objMode || pts.length < 3) { if (pts.length && pts.length < 3) log("점을 3개 이상 지정하세요."); return finish(); }
+        let A = 0, per = 0; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; A += p.x * q.y - q.x * p.y; per += CAD.dist(p, q); });
+        report(Math.abs(A) / 2, per);
+      },
+      preview: () => pts.length ? [{ type: "pline", closed: true, pts: [...pts, mouse.w] }] : null,
+    };
+    return st;
+  },
+  MEASURERAD() {
+    return { prompt: () => "원 또는 호 선택:", pickOne(raw) { const e = hitTest(raw); if (!e || (e.type !== "circle" && e.type !== "arc")) return log("원이나 호를 고르세요.");
+      log(`반지름 = ${+e.r.toFixed(4)}, 지름 = ${+(e.r * 2).toFixed(4)}`); finish(); }, text() { log("화면에서 원이나 호를 클릭하세요."); }, enter() { finish(); } };
+  },
+  MEASUREANG() {
+    let l1 = null, p1 = null;
+    return { prompt: () => l1 ? "두 번째 선 선택:" : "호 또는 선 선택:",
+      pickOne(raw) { const e = hitTest(raw); if (!e) return log("객체를 찾지 못했습니다.");
+        if (!l1 && e.type === "arc") { log(`각도 = ${+((e.a1 - e.a0) * 180 / Math.PI).toFixed(4)}°`); return finish(); }
+        if (e.type !== "line") return log("선이나 호를 고르세요.");
+        if (!l1) { l1 = e; p1 = raw; return; }
+        const k = angCorner(l1, p1, e, raw); if (!k) return log("평행한 선입니다. 각도 = 0°");
+        log(`각도 = ${+((k.a1 - k.a0) * 180 / Math.PI).toFixed(4)}°`); finish(); },
+      text() { log("화면에서 객체를 클릭하세요."); }, enter() { finish(); } };
+  },
+  ID() {
+    const st = { prompt: () => "점 지정:", point(p) { lastPt = p; log(`X = ${+p.x.toFixed(4)}  Y = ${+p.y.toFixed(4)}`); finish(); },
+      text(t) { const p = CAD.parsePoint(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다."); }, enter() { finish(); } };
+    return st;
+  },
+  SELECTALL() { selected.clear(); for (const e of entities) if (isPickable(e)) selected.add(e.id); log(`${selected.size}개를 선택했습니다.`); render(); return null; },
+  COPYCLIP() { return selectThen(() => { toClip(false); return null; }, "복사할 객체 선택 [엔터=완료]:"); },
+  CUTCLIP() { return selectThen(() => { toClip(true); return null; }, "잘라낼 객체 선택 [엔터=완료]:"); },
+  PASTECLIP() {
+    if (!clip) { log("클립보드가 비어 있습니다."); return null; }
+    const placed = p => clip.ents.map(e => CAD.transform(e, CAD.XF.move(p.x, p.y)));
+    const st = { prompt: () => "삽입점 지정:",
+      point(p) {
+        lastPt = p;
+        change(() => {
+          const need = Object.entries(clip.blocks).filter(([n]) => !CAD.hasBlock(n));
+          if (need.length) setBlocks({ ...blocks, ...Object.fromEntries(need) });
+          for (const e of placed(p)) if (!layers.some(l => l.name === e.layer)) layers = [...layers, { name: e.layer, color: 7, on: true, frozen: false, locked: false }];
+          addCopies(placed(p));
+        }, "붙여넣기");
+        refreshLayerUI(); refreshInsertMenu(); log(`${clip.ents.length}개를 붙여넣었습니다.`); finish();
+      },
+      text(t) { const p = CAD.parsePoint(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다."); },
+      enter() { finish(); },
+      preview: () => placed(mouse.w) };
+    return st;
+  },
   DIMALIGNED() { return dimCmd(false, "a"); },
   DIMRADIUS() { return circDim("r"); },
   DIMDIAMETER() { return circDim("d"); },
@@ -2661,7 +2778,7 @@ const COMMANDS = {
     };
   },
 };
-const ALIASES = { DAL: "DIMALIGNED", DAN: "DIMANGULAR", DRA: "DIMRADIUS", DDI: "DIMDIAMETER", BR: "BREAK", J: "JOIN", LEN: "LENGTHEN", DR: "DRAWORDER", POL: "POLYGON", SPL: "SPLINE", XL: "XLINE", PO: "POINT", DO: "DONUT", DIV: "DIVIDE", ME: "MEASURE", RC: "REVCLOUD", NEW: "QNEW", SAVE: "QSAVE", PRINT: "PLOT", EXPORT: "SAVEAS", B: "BLOCK", I: "INSERT", BE: "BEDIT", ATT: "ATTDEF", DETECT: "DETECT", DT: "TEXT", T: "MTEXT", MT: "MTEXT", DLI: "DIMLINEAR", MLD: "MLEADER", LE: "MLEADER", TB: "TABLE", ED: "TEXTEDIT", DDEDIT: "TEXTEDIT", LA: "LAYER", L: "LINE", PL: "PLINE", C: "CIRCLE", A: "ARC", REC: "RECTANG", EL: "ELLIPSE", E: "ERASE", U: "UNDO", Z: "ZOOM",
+const ALIASES = { MA: "MATCHPROP", G: "GROUP", DI: "DIST", AA: "AREA", DAL: "DIMALIGNED", DAN: "DIMANGULAR", DRA: "DIMRADIUS", DDI: "DIMDIAMETER", BR: "BREAK", J: "JOIN", LEN: "LENGTHEN", DR: "DRAWORDER", POL: "POLYGON", SPL: "SPLINE", XL: "XLINE", PO: "POINT", DO: "DONUT", DIV: "DIVIDE", ME: "MEASURE", RC: "REVCLOUD", NEW: "QNEW", SAVE: "QSAVE", PRINT: "PLOT", EXPORT: "SAVEAS", B: "BLOCK", I: "INSERT", BE: "BEDIT", ATT: "ATTDEF", DETECT: "DETECT", DT: "TEXT", T: "MTEXT", MT: "MTEXT", DLI: "DIMLINEAR", MLD: "MLEADER", LE: "MLEADER", TB: "TABLE", ED: "TEXTEDIT", DDEDIT: "TEXTEDIT", LA: "LAYER", L: "LINE", PL: "PLINE", C: "CIRCLE", A: "ARC", REC: "RECTANG", EL: "ELLIPSE", E: "ERASE", U: "UNDO", Z: "ZOOM",
   H: "HATCH", BH: "HATCH", F: "FILLET", CHA: "CHAMFER", S: "STRETCH", AR: "ARRAY",
   M: "MOVE", CO: "COPY", CP: "COPY", RO: "ROTATE", SC: "SCALE", MI: "MIRROR", O: "OFFSET", TR: "TRIM", EX: "EXTEND", X: "EXPLODE" };
 
@@ -2691,7 +2808,7 @@ function modifySteps(kind) {
   const apply = (f, keep) => {
     const src = selEnts();
     change(() => {
-      if (keep) src.forEach(e => addEntity(CAD.transform(e, f)));
+      if (keep) addCopies(src.map(e => CAD.transform(e, f)));
       else entities = entities.map(e => selected.has(e.id) ? CAD.transform(e, f) : e);
     });
   };
@@ -2855,6 +2972,19 @@ function circDim(kind) {
   return st;
 }
 
+// 클립보드 (도면 탭 사이에서도 씀). 기준점 = 선택 범위의 왼쪽 아래
+let clip = null;
+function toClip(cut) {
+  const src = selEnts(), ex = CAD.extents(src);
+  if (!src.length) return;
+  const ents = src.map(e => { const q = CAD.transform(e, CAD.XF.move(-ex.minX, -ex.minY)); delete q.id; return q; });
+  const names = new Set(); const walk = list => list.forEach(e => { if (e.type === "insert" && !names.has(e.name) && CAD.hasBlock(e.name)) { names.add(e.name); walk(blocks[e.name].ents); } });
+  walk(ents);
+  clip = { ents, blocks: Object.fromEntries([...names].map(n => [n, JSON.parse(JSON.stringify(blocks[n]))])) };
+  if (cut) { const ids = new Set(selected); change(() => { entities = entities.filter(e => !ids.has(e.id)); }, "잘라내기"); }
+  log(`${src.length}개를 클립보드에 ${cut ? "잘라" : "복사해"} 두었습니다.`); selected.clear(); render();
+}
+
 /* 모깎기 / 모따기 */
 function cornerCmd(kind) {
   const isF = kind === "fillet";
@@ -2930,7 +3060,7 @@ function arrayRect() {
   const v = { rows: 3, cols: 4, dy: +(h * 1.5).toPrecision(4), dx: +(w * 1.5).toPrecision(4) };
   const make = () => {
     if (v.rows * v.cols > 10000) { log("항목이 너무 많습니다 (최대 10000)."); return false; }
-    change(() => { for (let r = 0; r < v.rows; r++) for (let c = 0; c < v.cols; c++) if (r || c) src.forEach(e => addEntity(CAD.transform(e, CAD.XF.move(c * v.dx, r * v.dy)))); });
+    change(() => { for (let r = 0; r < v.rows; r++) for (let c = 0; c < v.cols; c++) if (r || c) addCopies(src.map(e => CAD.transform(e, CAD.XF.move(c * v.dx, r * v.dy)))); });
     log(`${v.rows}행 × ${v.cols}열 배열을 만들었습니다.`); selected.clear(); finish(); return true;
   };
   const int = (k, next) => ({ get prompt() { return `${k === "rows" ? "행" : "열"} 수 입력 <${v[k]}>:`; },
@@ -2948,7 +3078,7 @@ function arrayPolar() {
   const make = () => {
     if (n < 2 || n > 10000) { log("항목 수는 2~10000이어야 합니다."); return false; }
     const step = (Math.abs(fill) >= 360 ? fill / n : fill / (n - 1)) * Math.PI / 180;
-    change(() => { for (let i = 1; i < n; i++) src.forEach(e => addEntity(CAD.transform(e, CAD.XF.rotate(c, step * i)))); });
+    change(() => { for (let i = 1; i < n; i++) addCopies(src.map(e => CAD.transform(e, CAD.XF.rotate(c, step * i)))); });
     log(`원형 배열 ${n}개를 만들었습니다.`); selected.clear(); finish(); return true;
   };
   const st = stepper([
@@ -2986,10 +3116,12 @@ function pickEach(promptText, fn) {
   };
 }
 
+const groupOf = e => e.group ? entities.filter(x => x.group === e.group && isPickable(x)) : [e];
 function toggleSelect(raw) {
   const e = hitTest(raw);
   if (!e) return false;
-  selected.has(e.id) ? selected.delete(e.id) : selected.add(e.id);
+  const on = !selected.has(e.id);
+  for (const m of groupOf(e)) on ? selected.add(m.id) : selected.delete(m.id); // 그룹은 한꺼번에
   render();
   return true;
 }
@@ -2998,7 +3130,7 @@ function boxSelectScreen(a, b) {
   const r = { minX: Math.min(wa.x, wb.x), minY: Math.min(wa.y, wb.y), maxX: Math.max(wa.x, wb.x), maxY: Math.max(wa.y, wb.y) };
   let n = 0;
   lastWindow = { r, mode };
-  for (const e of entities) if (isPickable(e) && CAD.inRect(e, r, mode)) { if (!selected.has(e.id)) n++; selected.add(e.id); }
+  for (const e of entities) if (isPickable(e) && CAD.inRect(e, r, mode)) for (const m of groupOf(e)) { if (!selected.has(m.id)) n++; selected.add(m.id); }
   selBox = null;
   if (cmd && cmd.pick) log(`${n}개를 찾음`);
   render();
@@ -3140,6 +3272,10 @@ document.addEventListener("keydown", ev => {
   if ((ev.ctrlKey || ev.metaKey) && !inField) {
     const k = ev.key.toLowerCase();
     if (k === "s") { ev.preventDefault(); saveDoc(); return; }
+    if (k === "a") { ev.preventDefault(); if (cmd) esc(); run("SELECTALL"); return; }
+    if (k === "c" && selected.size && !cmd) { ev.preventDefault(); toClip(false); return; }
+    if (k === "x" && selected.size && !cmd) { ev.preventDefault(); toClip(true); return; }
+    if (k === "v") { ev.preventDefault(); if (cmd) esc(); run("PASTECLIP"); return; }
     if (k === "o") { ev.preventDefault(); $("open-file").click(); return; }
     if (k === "z" && !ev.shiftKey) { ev.preventDefault(); if (cmd) esc(); run("U"); return; }
     if (k === "y" || (k === "z" && ev.shiftKey)) { ev.preventDefault(); if (cmd) esc(); run("REDO"); return; }
@@ -3223,6 +3359,15 @@ const ICON = {
   dimang: '<path d="M4 20 20 20M4 20 16 6"/><path d="M12 20a8 8 0 0 0-2.5-5.8"/>',
   dimrad: '<circle cx="12" cy="12" r="8"/><path d="M12 12l6-5"/><path d="m18 7-3 0 1 2.5z" fill="currentColor"/>',
   dimdia: '<circle cx="12" cy="12" r="8"/><path d="M6 18 18 6"/>',
+  matchprop: '<path d="M4 20l7-7"/><path d="m11 13 3-7 4 4-7 3z" fill="currentColor" fill-opacity=".35"/><path d="M15 3l6 6"/>',
+  group: '<rect x="3" y="3" width="18" height="18" stroke-dasharray="3 2"/><rect x="6" y="6" width="6" height="6"/><circle cx="15.5" cy="15.5" r="3"/>',
+  ungroup: '<rect x="6" y="6" width="6" height="6"/><circle cx="15.5" cy="15.5" r="3"/><path d="M3 21 21 3" stroke-dasharray="2 2"/>',
+  measuregeom: '<path d="M3 17 17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',
+  selall: '<rect x="3" y="3" width="18" height="18" stroke-dasharray="3 2"/><path d="m8 12 3 3 5-6"/>',
+  pointid: '<path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="3"/>',
+  paste: '<rect x="5" y="4" width="14" height="17" rx="1"/><path d="M9 4V2h6v2M9 10h6M9 14h6"/>',
+  cut: '<circle cx="6" cy="18" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8 16 19 3M16 16 5 3"/>',
+  copyclip: '<rect x="8" y="8" width="12" height="13" rx="1"/><path d="M16 8V4H4v13h4"/>',
   pin: '<path d="M9 3h6l-1 6 3 3H7l3-3zM12 12v9"/>',
   attedit: '<path d="M4 6h10M4 11h7M4 16h5"/><path d="m14 20 6-6-2-2-6 6v2z"/>',
 };
@@ -3272,6 +3417,11 @@ const RIBBON_HOME = [
   { title: "블록", large: [{ cmd: "INSERT", label: "삽입", icon: "insert", key: "I", menu: [] }, { cmd: "DETECT", label: "탐지", icon: "detect" }],
     small: [{ cmd: "BLOCK", label: "작성", icon: "block", key: "B" }, { cmd: "BEDIT", label: "편집", icon: "bedit", key: "BE" }, { cmd: "EATTEDIT", label: "속성 편집", icon: "attedit" },
       { cmd: "ATTDEF", label: "속성 정의", icon: "attdef", key: "ATT" }] },
+  { title: "특성", large: [{ cmd: "MATCHPROP", label: "특성 일치", icon: "matchprop", key: "MA" }], colorBox: true },
+  { title: "그룹", large: [{ cmd: "GROUP", label: "그룹", icon: "group", key: "G" }], small: [{ cmd: "UNGROUP", label: "그룹 해제", icon: "ungroup" }] },
+  { title: "유틸리티", large: [{ cmd: "DIST", label: "측정", icon: "measuregeom", key: "DI", menu: [["DIST", "거리"], ["MEASURERAD", "반지름"], ["MEASUREANG", "각도"], ["AREA", "면적"]] }],
+    small: [{ cmd: "SELECTALL", label: "모두 선택", icon: "selall" }, { cmd: "ID", label: "점 ID", icon: "pointid" }] },
+  { title: "클립보드", large: [{ cmd: "PASTECLIP", label: "붙여넣기", icon: "paste" }], small: [{ cmd: "CUTCLIP", label: "잘라내기", icon: "cut" }, { cmd: "COPYCLIP", label: "복사", icon: "copyclip" }] },
 ];
 
 function el(tag, attrs = {}, kids = []) {
@@ -3354,6 +3504,20 @@ function buildRibbon() {
       const lp = el("div", { class: "lpanel" }, [el("div", { class: "layer" }, [dd])]);
       for (const row of p.rows) lp.appendChild(el("div", { class: "lrowbtns" }, row.map(it => buildButton(it, "S"))));
       body.appendChild(lp);
+    }
+    if (p.colorBox) {
+      const sel = el("select", { id: "color-select", "aria-label": "객체 색상", title: "객체를 선택했으면 그 색을, 아니면 새로 그릴 객체의 색을 바꿉니다." },
+        [el("option", { value: "bylayer", text: "ByLayer" }), ...Object.entries(COLOR_NAMES).map(([v, t]) => el("option", { value: v, text: t }))]);
+      sel.addEventListener("change", () => {
+        const v = sel.value === "bylayer" ? 0 : +sel.value;
+        if (selected.size) {
+          const ids = new Set(selected);
+          change(() => { entities = entities.map(e => ids.has(e.id) ? (v ? { ...e, color: v } : (({ color, ...r }) => r)(e)) : e); }, "색상");
+          log(`${ids.size}개 객체의 색을 ${v ? COLOR_NAMES[v] : "ByLayer"}(으)로 바꿨습니다.`); selected.clear(); render();
+        } else { curColor = v; log(`새 객체 색상: ${v ? COLOR_NAMES[v] : "ByLayer"}`); }
+        cmdInput.focus();
+      });
+      smalls.appendChild(el("div", { class: "layer" }, [sel]));
     }
     for (const it of p.small || []) smalls.appendChild(buildButton(it, "S"));
     if (smalls.children.length) body.appendChild(smalls);
@@ -3524,6 +3688,9 @@ function layerIcons(l) {
 }
 let ddShown = null;
 function syncLayerSelect() {
+  const cs = $("color-select");
+  if (cs) { const sc = new Set(entities.filter(e => selected.has(e.id)).map(e => e.color || 0)); const v = selected.size ? (sc.size === 1 ? [...sc][0] : null) : curColor;
+    const want = v === null ? cs.value : v ? String(v) : "bylayer"; if (cs.value !== want) cs.value = want; }
   const dd = $("layer-dd"); if (!dd) return;
   // 선택된 객체들이 한 도면층이면 그 도면층을, 아니면 현재 도면층을 보여 줌 (오토캐드와 같음)
   const ls = new Set(entities.filter(e => selected.has(e.id)).map(e => e.layer || "0"));

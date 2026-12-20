@@ -896,6 +896,61 @@ const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
   ents = await go(['DLI', '0,0', '10,0', '5,5', 'DT', '0,20', '', '0', 'x', '']);
   ok(ents[2].h === 5 && ents[3].h === 7, 'dimension size + text height settings');
 
+  console.log('Right panels');
+  await set([L0, { id: 2, type: 'line', x1: 0, y1: 5, x2: 10, y2: 5 }]);
+  await ev(() => CAD.click({ x: 5, y: 0 }));
+  await page.selectOption('#color-select', '1');
+  ents = await ev(() => CAD.entities());
+  ok(ents[0].color === 1 && ents[1].color === undefined, 'color dropdown sets selected object color');
+  ok(/\nLINE\n8\n0\n62\n1\n/.test(await ev(() => CAD.toDXF(CAD.entities(), CAD.layers()))), 'DXF object color');
+  await ev(() => CAD.esc());
+  await page.selectOption('#color-select', '3');
+  ents = await go(['L', '0,20', '5,20', '']);
+  ok(ents[2].color === 3, 'current color for new objects');
+  await page.selectOption('#color-select', 'bylayer');
+  ents = await go(['MA', { pick: { x: 5, y: 0 } }, { pick: { x: 5, y: 5 } }, '']);
+  ok(ents[1].color === 1, 'MATCHPROP');
+  // 그룹
+  ents = await go(['G', { x: 5, y: 0 }, { x: 5, y: 5 }, '']);
+  ok(ents[0].group && ents[0].group === ents[1].group, 'GROUP');
+  ok(await ev(() => { CAD.esc(); CAD.click({ x: 5, y: 0 }); return CAD.selected().length; }) === 2, 'clicking a group member selects the group');
+  ents = await go(['CO', '0,0', '0,30', '']);
+  ok(ents.length === 5 && ents[3].group && ents[3].group !== ents[0].group, 'copied group gets its own group');
+  await ev(() => CAD.esc());
+  await go(['UNGROUP', { x: 5, y: 0 }, '']);
+  ok(await ev(() => { CAD.esc(); CAD.click({ x: 5, y: 0 }); return CAD.selected().length; }) === 1, 'UNGROUP');
+  await ev(() => CAD.esc());
+  // 측정
+  await go(['DI', '0,0', '3,4']);
+  ok((await ev(() => CAD.log())).some(l => l.startsWith('거리 = 5,')), 'DIST');
+  await go(['AA', '0,0', '10,0', '10,10', '0,10', '']);
+  ok((await ev(() => CAD.log())).slice(-1)[0] === '면적 = 100, 둘레 = 40', 'AREA by points');
+  await set([{ id: 1, type: 'circle', cx: 0, cy: 0, r: 1 }]);
+  await go(['AA', 'O', { pick: { x: 1, y: 0 } }]);
+  ok((await ev(() => CAD.log())).slice(-1)[0] === '면적 = 3.1416, 둘레 = 6.2832', 'AREA object');
+  await go(['MEASURERAD', { pick: { x: 1, y: 0 } }]);
+  ok((await ev(() => CAD.log())).slice(-1)[0] === '반지름 = 1, 지름 = 2', 'measure radius');
+  await go(['ID', '1,2']);
+  ok((await ev(() => CAD.log())).slice(-1)[0] === 'X = 1  Y = 2', 'ID');
+  await set([L0, { id: 2, type: 'circle', cx: 0, cy: 9, r: 1 }]);
+  await go(['SELECTALL']);
+  ok((await ev(() => CAD.selected())).length === 2, 'SELECTALL');
+  await ev(() => CAD.esc());
+  await page.focus('#cmd'); await page.keyboard.press('Control+a');
+  ok((await ev(() => CAD.selected())).length === 2, 'Ctrl+A');
+  // 클립보드
+  await ev(() => { CAD.esc(); CAD.click({ x: 5, y: 0 }); });
+  await page.keyboard.press('Control+c');
+  await page.click('#qa [data-cmd="QNEW"]');
+  await page.keyboard.press('Control+v');
+  ents = await go(['5,5']);
+  ok(ents.length === 1 && ents[0].type === 'line' && near(ents[0].x1, 5) && near(ents[0].y1, 5), 'copy + paste into another drawing');
+  await ev(() => CAD.click({ x: 7, y: 5 }));
+  await page.keyboard.press('Control+x');
+  ok((await ev(() => CAD.entities())).length === 0, 'cut');
+  for (const c of ['MATCHPROP', 'GROUP', 'UNGROUP', 'DIST', 'SELECTALL', 'ID', 'PASTECLIP', 'CUTCLIP', 'COPYCLIP'])
+    if (!(await page.$(`#ribbon [data-cmd="${c}"]`))) ok(false, 'right panel button ' + c);
+
   finish();
   function finish() {
     ok(errors.length === 0, 'no page errors ' + errors.join(' | '));
