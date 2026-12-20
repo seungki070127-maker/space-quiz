@@ -255,6 +255,43 @@ const near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
   const imp = await ev(() => CAD.parseDXF(CAD.toDXF(CAD.entities(), CAD.layers())));
   ok(imp.data.entities[0].ltype === 'HIDDEN' && imp.data.layers[0].ltype === 'DASHED', 'DXF import keeps linetypes');
 
+  console.log('5. Annotation: ordinate / arc length / continue / baseline');
+  await set([]);
+  ents = await go(['DOR', '30,20', '30,40']);
+  ok(ents[0].kind === 'o' && ents[0].axis === 'x' && (await ev(() => CAD.dimText(CAD.entities()[0]))) === '30', 'DIMORDINATE X datum');
+  ents = await go(['DOR', '30,20', 'Y', '50,25']);
+  ok(ents[1].axis === 'y' && (await ev(() => CAD.dimText(CAD.entities()[1]))) === '20', 'DIMORDINATE forced Y');
+  await set([{ id: 1, type: 'arc', cx: 0, cy: 0, r: 10, a0: 0, a1: Math.PI / 2 }]);
+  ents = await go(['DAR', { x: 7.07, y: 7.07 }, '0,15']);
+  ok(ents[1].kind === 'arcl' && (await ev(() => CAD.dimText(CAD.entities()[1]))).startsWith('⌒15.7'), 'DIMARC arc length');
+  await set([]);
+  ents = await go(['DLI', '0,0', '10,0', '5,5', 'DCO', '25,0', '40,0', '']);
+  ok(ents.length === 3 && near(ents[1].p1.x, 10) && near(ents[1].p2.x, 25) && near(ents[1].loc.y, 5) && near(ents[2].p1.x, 25), 'DIMCONTINUE chains from last');
+  ents = await go(['DBA', 'S', { x: 5, y: 5 }, '30,0', '']);
+  ok(ents.length === 4 && near(ents[3].p1.x, 0) && near(ents[3].p2.x, 30) && ents[3].loc.y > 5, 'DIMBASELINE with select');
+  await set([{ id: 1, type: 'dim', kind: 'ang', c: { x: 0, y: 0 }, a0: 0, a1: Math.PI / 4, rad: 10, h: 1 }]);
+  ents = await go(['DCO', '0,10', '']);
+  ok(near(ents[1].a0, Math.PI / 4) && near(ents[1].a1, Math.PI / 2), 'DIMCONTINUE angular');
+
+  console.log('5. Annotation: tolerance / center mark / centerline / text justify');
+  await set([]);
+  ents = await go(['TOL', 'P', 'D0.05', 'A', 'B', '', '10,10']);
+  ok(ents[0].type === 'fcf' && ents[0].cells.join('|') === '⌖|Ø0.05|A|B', 'TOLERANCE frame');
+  await set([{ id: 1, type: 'circle', cx: 0, cy: 0, r: 10 }]);
+  ents = await go(['CM', { x: 10, y: 0 }, '']);
+  ok(ents[1].type === 'cmark' && ents[1].ltype === 'CENTER' && near(ents[1].x, 0), 'CENTERMARK');
+  await set([{ id: 1, type: 'line', x1: 0, y1: 0, x2: 20, y2: 0 }, { id: 2, type: 'line', x1: 20, y1: 10, x2: 0, y2: 10 }]);
+  ents = await go(['CENTERLINE', { x: 10, y: 0 }, { x: 10, y: 10 }]);
+  ok(ents[2].type === 'line' && near(ents[2].y1, 5) && ents[2].x1 < 0 && ents[2].x2 > 20 && ents[2].ltype === 'CENTER', 'CENTERLINE between lines');
+  ents = await go(['X', { pick: { x: 0, y: 0 } }, '']);
+  await set([]);
+  ents = await go(['DT', 'J', 'MC', '10,10', '2', '0', '가운데', '']);
+  ok(ents[0].align === 'center' && ents[0].base === 'middle', 'TEXT justify middle center');
+  await go(['DT', 'J', 'L', '']); await ev(() => CAD.esc());
+  await set([{ id: 1, type: 'fcf', x: 0, y: 0, h: 1, rot: 0, cells: ['⌖', '0.1', 'A'] }]);
+  ents = await go(['X', { pick: { x: 0.2, y: 0 } }, '']);
+  ok(ents.some(e => e.type === 'text' && e.value === 'A') && ents.some(e => e.type === 'line'), 'EXPLODE tolerance frame');
+
   finish();
   function finish() {
     ok(errors.length === 0, 'no page errors ' + errors.join(' | '));

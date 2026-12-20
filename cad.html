@@ -284,6 +284,10 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
       <dt>DT / T</dt><dd>문자 / 여러 줄 문자. 입력 중에는 한글·띄어쓰기가 그대로 들어갑니다.</dd>
       <dt>DLI / DIM</dt><dd>선형 치수 / 스마트 치수(선 → 정렬, 원·호 → 반지름)</dd>
       <dt>MLD / TB</dt><dd>지시선 / 테이블(열·행 수 → 삽입점 → 칸마다 입력)</dd>
+      <dt>DOR / DAR</dt><dd>세로좌표 치수(피처 점 → 지시선 끝, X/Y로 축 고정) / 호 길이 치수</dd>
+      <dt>DCO / DBA</dt><dd>연속 치수 / 기준선 치수: 마지막 치수에 이어서 점만 찍기(S=다른 치수 선택)</dd>
+      <dt>TOL / CM / CENTERLINE</dt><dd>기하공차 틀(기호 → 공차 → 데이텀) / 원·호 중심 표식 / 두 선 사이 중심선</dd>
+      <dt>DT → J</dt><dd>문자 자리맞추기(중심·오른쪽·중간 등)</dd>
       <dt>ED, 더블클릭</dt><dd>문자·치수·테이블 칸 고치기</dd>
     </dl>
     <h2>도면층·블록</h2>
@@ -613,6 +617,8 @@ function dimValue(e) {
   if (e.kind === "r") return "R" + fmtDim(e.r);
   if (e.kind === "d") return "Ø" + fmtDim(e.r * 2);
   if (e.kind === "ang") return fmtDim((e.a1 - e.a0) * 180 / Math.PI) + "°";
+  if (e.kind === "arcl") return "⌒" + fmtDim((e.a1 - e.a0) * e.r);
+  if (e.kind === "o") return fmtDim(Math.abs(e.axis === "x" ? e.p.x - e.org.x : e.p.y - e.org.y) < 5e-13 ? 0 : (e.axis === "x" ? e.p.x - e.org.x : e.p.y - e.org.y));
   const v = e.kind === "h" ? Math.abs(e.p2.x - e.p1.x) : e.kind === "v" ? Math.abs(e.p2.y - e.p1.y) : dist(e.p1, e.p2);
   return fmtDim(v);
 }
@@ -627,6 +633,27 @@ const GEOM = {
   },
   dim: e => {
     const h = e.h, asz = h, exo = h * 0.25, exe = h * 0.5, gap = h * 0.25, value = dimValue(e);
+    if (e.kind === "o") { // 세로좌표 치수: 피처 점 p → 지시선 끝 loc (x축=세로 지시선, y축=가로 지시선)
+      const X = e.axis === "x", s = X ? Math.sign(e.loc.y - e.p.y) || 1 : Math.sign(e.loc.x - e.p.x) || 1;
+      const A = X ? { x: e.p.x, y: e.p.y + s * gap * 2 } : { x: e.p.x + s * gap * 2, y: e.p.y };
+      const lines = [];
+      if (X && Math.abs(e.loc.x - e.p.x) > 1e-12) { const m1 = e.p.y + (e.loc.y - e.p.y) * 0.4, m2 = e.p.y + (e.loc.y - e.p.y) * 0.6;
+        lines.push([A, { x: e.p.x, y: m1 }], [{ x: e.p.x, y: m1 }, { x: e.loc.x, y: m2 }], [{ x: e.loc.x, y: m2 }, e.loc]); }
+      else if (!X && Math.abs(e.loc.y - e.p.y) > 1e-12) { const m1 = e.p.x + (e.loc.x - e.p.x) * 0.4, m2 = e.p.x + (e.loc.x - e.p.x) * 0.6;
+        lines.push([A, { x: m1, y: e.p.y }], [{ x: m1, y: e.p.y }, { x: m2, y: e.loc.y }], [{ x: m2, y: e.loc.y }, e.loc]); }
+      else lines.push([A, X ? { x: e.p.x, y: e.loc.y } : { x: e.loc.x, y: e.p.y }]);
+      const T = X ? { x: e.loc.x, y: e.loc.y + s * gap } : { x: e.loc.x + s * gap, y: e.loc.y };
+      return { lines, arrows: [], texts: [{ x: T.x, y: T.y, rot: X ? Math.PI / 2 : 0, h, value, align: s > 0 ? "left" : "right", base: "middle" }] };
+    }
+    if (e.kind === "arcl") { // 호 길이 치수: 반지름 r 인 호를 rad 위치에
+      const P = (a, R) => ({ x: e.c.x + R * Math.cos(a), y: e.c.y + R * Math.sin(a) }), n = Math.max(8, Math.ceil((e.a1 - e.a0) / TAU * 64)), lines = [];
+      for (let k = 0; k < n; k++) lines.push([P(e.a0 + (e.a1 - e.a0) * k / n, e.rad), P(e.a0 + (e.a1 - e.a0) * (k + 1) / n, e.rad)]);
+      const sg = e.rad >= e.r ? 1 : -1;
+      lines.push([P(e.a0, e.r + sg * exo), P(e.a0, e.rad + sg * exe)], [P(e.a1, e.r + sg * exo), P(e.a1, e.rad + sg * exe)]);
+      const sw = e.a1 - e.a0, da = Math.min(sw / 3, asz / e.rad), am = (e.a0 + e.a1) / 2, T = P(am, e.rad + gap);
+      let rot = am - Math.PI / 2; if (norm(rot) > Math.PI / 2 && norm(rot) < 3 * Math.PI / 2) rot += Math.PI;
+      return { lines, arrows: [arrowAt(P(e.a0, e.rad), P(e.a0 + da, e.rad), asz), arrowAt(P(e.a1, e.rad), P(e.a1 - da, e.rad), asz)], texts: [{ x: T.x, y: T.y, rot, h, value, align: "center", base: norm(rot - am + Math.PI / 2) < 1e-6 ? "bottom" : "top" }] };
+    }
     if (e.kind === "ang") { // 각도 치수: 중심 c, 반지름 rad, a0→a1 반시계
       const P = a => ({ x: e.c.x + e.rad * Math.cos(a), y: e.c.y + e.rad * Math.sin(a) }), n = Math.max(8, Math.ceil((e.a1 - e.a0) / TAU * 64)), lines = [];
       for (let k = 0; k < n; k++) lines.push([P(e.a0 + (e.a1 - e.a0) * k / n), P(e.a0 + (e.a1 - e.a0) * (k + 1) / n)]);
@@ -720,10 +747,31 @@ function annotType(okFn, extra = {}) {
 const fin = (...v) => v.every(Number.isFinite), ptOk = p => p && fin(p.x, p.y);
 TYPES.text = annotType(e => fin(e.x, e.y) && typeof e.value === "string");
 TYPES.mtext = annotType(e => fin(e.x, e.y, e.w) && e.w > 0 && typeof e.value === "string");
-TYPES.dim = annotType(e => e.kind === "ang" ? ptOk(e.c) && fin(e.a0, e.a1, e.rad) && e.rad > 0 && e.a1 > e.a0
+TYPES.dim = annotType(e => e.kind === "o" ? ptOk(e.p) && ptOk(e.loc) && ptOk(e.org) && (e.axis === "x" || e.axis === "y")
+  : e.kind === "arcl" ? ptOk(e.c) && fin(e.a0, e.a1, e.rad, e.r) && e.rad > 0 && e.r > 0 && e.a1 > e.a0
+  : e.kind === "ang" ? ptOk(e.c) && fin(e.a0, e.a1, e.rad) && e.rad > 0 && e.a1 > e.a0
   : ptOk(e.loc) && (e.kind === "r" || e.kind === "d" ? ptOk(e.c) && e.r > 0 : ptOk(e.p1) && ptOk(e.p2) && /^[hva]$/.test(e.kind)));
 TYPES.leader = annotType(e => Array.isArray(e.pts) && e.pts.length === 2 && e.pts.every(ptOk) && typeof e.value === "string");
+// 기하공차 틀: x,y = 왼쪽 가운데, cells = [기호, 공차, 데이텀...]
+GEOM.fcf = e => {
+  const h = e.h, H = h * 2, lines = [], texts = []; let x = e.x;
+  const c = Math.cos(e.rot || 0), s = Math.sin(e.rot || 0), R = (dx, dy) => ({ x: e.x + dx * c - dy * s, y: e.y + dx * s + dy * c });
+  const ws = e.cells.map((v, i) => i === 0 ? H : Math.max(H, (String(v).length + 1) * h * 0.75));
+  let off = 0;
+  ws.forEach((w, i) => { texts.push({ ...R(off + w / 2, 0), rot: e.rot || 0, h, value: String(e.cells[i]), align: "center", base: "middle" }); lines.push([R(off, -H / 2), R(off, H / 2)]); off += w; });
+  lines.push([R(off, -H / 2), R(off, H / 2)], [R(0, H / 2), R(off, H / 2)], [R(0, -H / 2), R(off, -H / 2)]);
+  return { lines, arrows: [], texts };
+};
+// 중심 표식: 중심 십자 + 바깥으로 연장선
+GEOM.cmark = e => {
+  const c = Math.cos(e.rot || 0), s = Math.sin(e.rot || 0), R = (dx, dy) => ({ x: e.x + dx * c - dy * s, y: e.y + dx * s + dy * c }), m = e.h, g = m * 0.5, L = e.r + e.ext;
+  const lines = [[R(-m, 0), R(m, 0)], [R(0, -m), R(0, m)]];
+  if (L > m + g) lines.push([R(m + g, 0), R(L, 0)], [R(-m - g, 0), R(-L, 0)], [R(0, m + g), R(0, L)], [R(0, -m - g), R(0, -L)]);
+  return { lines, arrows: [], texts: [] };
+};
 GEOM.attdef = e => ({ lines: [], arrows: [], texts: [{ x: e.x, y: e.y, rot: e.rot || 0, h: e.h, value: e.tag, align: "left", base: "bottom" }] });
+TYPES.fcf = annotType(e => fin(e.x, e.y) && Array.isArray(e.cells) && e.cells.length >= 2);
+TYPES.cmark = annotType(e => fin(e.x, e.y, e.r, e.ext) && e.r > 0 && e.ext >= 0, { snaps: e => [{ x: e.x, y: e.y, kind: "center" }] });
 TYPES.attdef = annotType(e => fin(e.x, e.y) && typeof e.tag === "string" && e.tag !== "");
 TYPES.table = annotType(e => fin(e.x, e.y, e.cw, e.rh) && e.cw > 0 && e.rh > 0 && Array.isArray(e.cells) && e.cells.every(r => Array.isArray(r)));
 
@@ -1066,10 +1114,14 @@ function transform(e, f) {
     if (e.type !== "table") q.rot = f.mir !== null ? (e.rot || 0) : (e.rot || 0) + f.rot; // 대칭 시 문자는 뒤집지 않음 (MIRRTEXT=0)
     if (e.type === "mtext") q.w = e.w * f.s;
     if (e.type === "table") { q.cw = e.cw * f.s; q.rh = e.rh * f.s; }
+  } else if (e.type === "fcf" || e.type === "cmark") {
+    const p = P(e.x, e.y); q.x = p.x; q.y = p.y; q.h = e.h * f.s; q.rot = f.mir !== null ? (e.rot || 0) : (e.rot || 0) + f.rot;
+    if (e.type === "cmark") { q.r = e.r * f.s; q.ext = e.ext * f.s; }
   } else if (e.type === "dim") {
-    for (const k of ["p1", "p2", "loc", "c"]) if (e[k]) q[k] = f.pt(e[k]);
+    for (const k of ["p1", "p2", "loc", "c", "p", "org"]) if (e[k]) q[k] = f.pt(e[k]);
     if (e.r) q.r = e.r * f.s;
-    if (e.kind === "ang") { const a = f.mir !== null ? arcFrom(q.c, 1, 2 * f.mir - e.a1, 2 * f.mir - e.a0) : arcFrom(q.c, 1, e.a0 + f.rot, e.a1 + f.rot); q.a0 = a.a0; q.a1 = a.a1; q.rad = e.rad * f.s; }
+    if (e.kind === "o" && f.rot && Math.abs(Math.sin(f.rot)) > 0.5) q.axis = e.axis === "x" ? "y" : "x";
+    if (e.kind === "ang" || e.kind === "arcl") { const a = f.mir !== null ? arcFrom(q.c, 1, 2 * f.mir - e.a1, 2 * f.mir - e.a0) : arcFrom(q.c, 1, e.a0 + f.rot, e.a1 + f.rot); q.a0 = a.a0; q.a1 = a.a1; q.rad = e.rad * f.s; }
     q.h = e.h * f.s;
   } else if (e.type === "leader") {
     q.pts = e.pts.map(p => f.pt(p)); q.h = e.h * f.s;
@@ -1169,7 +1221,7 @@ function cutsOn(e, others) {
   return [...new Set(out.map(t => +t.toFixed(9)))].sort((x, y) => x - y);
 }
 // 자르기: 성공 시 남는 조각 배열, 실패 시 문자열(이유)
-const ANNOT = new Set(["text", "mtext", "dim", "leader", "table", "attdef"]);
+const ANNOT = new Set(["text", "mtext", "dim", "leader", "table", "attdef", "fcf", "cmark"]);
 function trimAt(e, p, others) {
   if (["xline", "ray", "spline", "donut", "point", "helix"].includes(e.type)) return "이 객체는 아직 자를 수 없습니다.";
   if (e.type === "insert") return "블록은 자를 수 없습니다. 분해(X) 후 사용하세요.";
@@ -1836,7 +1888,7 @@ let plineW = 0, ttrR = 1, lastDisp = { x: 0, y: 0 };
 const rectDef = { mode: null, c1: 0, c2: 0, f: 0, w: 0, rot: 0 };
 const helixDef = { r0: 1, r1: 1, h: 1, turns: 3, cw: false };
 const lenVal = { DE: 0, T: 1 };
-let dimH = 2.5, curColor = 0;
+let dimH = 2.5, curColor = 0, textJust = "L";
 // 특성: null = ByLayer
 let curLtype = null, curLw = null, curTransp = null, ltscale = 1, celtscale = 1, lwtOn = false;
 const TAU0 = Math.PI * 2;
@@ -2512,7 +2564,7 @@ const COMMANDS = {
   EXTEND() { return pickEach("연장할 객체 선택 [엔터=종료]:", (e, p, o) => CAD.extendAt(e, p, o)); },
   EXPLODE() {
     return selectThen(() => {
-      const src = selEnts(), pl = src.filter(e => e.type === "pline" || e.type === "hatch" || e.type === "insert" || e.type === "helix" || ["dim", "leader", "table", "mtext"].includes(e.type));
+      const src = selEnts(), pl = src.filter(e => e.type === "pline" || e.type === "hatch" || e.type === "insert" || e.type === "helix" || ["dim", "leader", "table", "mtext", "fcf", "cmark"].includes(e.type));
       if (pl.length) change(() => {
         const ids = new Set(pl.map(e => e.id));
         entities = entities.filter(e => !ids.has(e.id));
@@ -3113,10 +3165,14 @@ const COMMANDS = {
     }, "탐지할 기준 객체 선택 [엔터=완료]:");
   },
   TEXT() {
-    let at = null, h = textH, rot = 0, mode = "pt";
+    let at = null, h = textH, rot = 0, mode = "pt", just = textJust;
+    const J = { L: ["left", "bottom", "왼쪽"], C: ["center", "bottom", "중심"], R: ["right", "bottom", "오른쪽"], M: ["center", "middle", "중간"],
+      TL: ["left", "top", "맨 위 왼쪽"], TC: ["center", "top", "맨 위 중심"], TR: ["right", "top", "맨 위 오른쪽"], ML: ["left", "middle", "중간 왼쪽"], MC: ["center", "middle", "중간 중심"], MR: ["right", "middle", "중간 오른쪽"] };
+    const jprops = () => just && just !== "L" ? { align: J[just][0], ...(J[just][1] !== "bottom" ? { base: J[just][1] } : {}) } : {};
     const st = {
       raw: () => mode === "txt",
-      prompt: () => mode === "pt" ? "문자의 시작점 지정:" : mode === "h" ? `높이 지정 <${textH}>:` : mode === "rot" ? "문자의 회전 각도 지정 <0>:" : "문자 입력 [빈 줄 엔터=완료]:",
+      prompt: () => mode === "pt" ? `문자의 ${just && just !== "L" ? J[just][2] + " " : "시작"}점 지정 또는 [자리맞추기(J)]:` : mode === "j" ? "옵션 입력 [왼쪽(L)/중심(C)/오른쪽(R)/중간(M)/맨 위 왼쪽(TL)/맨 위 중심(TC)/맨 위 오른쪽(TR)/중간 왼쪽(ML)/중간 중심(MC)/중간 오른쪽(MR)]:"
+        : mode === "h" ? `높이 지정 <${textH}>:` : mode === "rot" ? "문자의 회전 각도 지정 <0>:" : "문자 입력 [빈 줄 엔터=완료]:",
       base: () => at,
       point(p) {
         if (mode === "pt") { at = p; lastPt = p; mode = "h"; return; }
@@ -3125,17 +3181,19 @@ const COMMANDS = {
       },
       text(t) {
         if (mode === "txt") {
-          const e = { type: "text", x: at.x, y: at.y, h, rot, value: t };
+          const e = { type: "text", x: at.x, y: at.y, h, rot, value: t, ...jprops() };
           change(() => addEntity(e));
           at = { x: at.x + Math.sin(rot) * h * 1.666, y: at.y - Math.cos(rot) * h * 1.666 }; // 다음 줄
           return;
         }
+        if (mode === "pt" && t.toUpperCase() === "J") { mode = "j"; return; }
+        if (mode === "j") { const k = t.toUpperCase(); if (J[k]) { just = textJust = k; mode = "pt"; } else log("목록의 자리맞추기 옵션을 입력하세요."); return; }
         if (mode === "h" && isNum(t)) { if (+t > 0) { h = textH = +t; mode = "rot"; } else log("높이는 0보다 커야 합니다."); return; }
         if (mode === "rot" && isNum(t)) { rot = +t * Math.PI / 180; mode = "txt"; return; }
         const p = parsePt(t, lastPt); if (p) st.point(p); else log("잘못된 입력입니다.");
       },
       enter() { if (mode === "h") { mode = "rot"; return; } if (mode === "rot") { mode = "txt"; return; } finish(); },
-      preview: () => mode === "txt" ? [{ type: "text", x: at.x, y: at.y, h, rot, value: "▏" }] : null,
+      preview: () => mode === "txt" ? [{ type: "text", x: at.x, y: at.y, h, rot, value: "▏", ...jprops() }] : null,
     };
     return st;
   },
@@ -3275,6 +3333,82 @@ const COMMANDS = {
     return st;
   },
   DIMALIGNED() { return dimCmd(false, "a"); },
+  DIMORDINATE() {
+    let p = null, forced = null;
+    const org = toW({ x: 0, y: 0 }); // 현재 UCS 원점 기준
+    const axisFor = q => forced || (Math.abs(q.x - p.x) > Math.abs(q.y - p.y) ? "y" : "x");
+    const mk = q => ({ type: "dim", kind: "o", axis: axisFor(q), p, loc: { x: q.x, y: q.y }, org, h: dimH });
+    const clean = e => e;
+    const st = {
+      prompt: () => !p ? "피처 위치 지정:" : "지시선 끝점 지정 또는 [X 데이텀(X)/Y 데이텀(Y)]:",
+      base: () => p,
+      point(q) { lastPt = q; if (!p) { p = q; return; } change(() => addEntity(clean(mk(q)))); finish(); },
+      text(t) { const k = t.toUpperCase(); if (p && (k === "X" || k === "Y")) { forced = k.toLowerCase(); return; } const q = pointFromText(t, p); if (q) st.point(q); else log("잘못된 점 입력입니다."); },
+      enter() { finish(); },
+      preview: () => p ? [clean(mk(mouse.w))] : null,
+    };
+    return st;
+  },
+  DIMARC() {
+    let a = null;
+    const mk = q => ({ type: "dim", kind: "arcl", c: { x: a.cx, y: a.cy }, r: a.r, a0: a.a0, a1: a.a1, rad: Math.max(CAD.dist(q, { x: a.cx, y: a.cy }), 1e-9), h: dimH });
+    const st = {
+      prompt: () => a ? "호 길이 치수 위치 지정:" : "호 선택:",
+      pickOne(raw) { if (a) return st.point(resolve(raw)); const e = hitTest(raw); if (!e || e.type !== "arc") return log("호를 선택하세요."); a = e; },
+      point(q) { if (!a) return; change(() => addEntity(mk(q))); finish(); },
+      text(t) { const q = parsePt(t, lastPt); if (q && a) st.point(q); else log(a ? "잘못된 점 입력입니다." : "화면에서 호를 클릭하세요."); },
+      enter() { finish(); },
+      preview: () => a ? [mk(mouse.w)] : null,
+    };
+    return st;
+  },
+  DIMCONTINUE() { return chainDim(false); },
+  DIMBASELINE() { return chainDim(true); },
+  TOLERANCE() {
+    const SYM = { P: "⌖", CO: "◎", SY: "⌯", PA: "∥", PE: "⊥", AN: "∠", CY: "⌭", FL: "⏥", CI: "○", ST: "—", PS: "⌓", PL: "⌒", CR: "↗", TR: "⌰" };
+    const cells = []; let step = 0, at = null;
+    const Q = ["기하학적 특성 기호 [위치(P)/동심도(CO)/대칭(SY)/평행도(PA)/직각도(PE)/경사도(AN)/원통도(CY)/평면도(FL)/진원도(CI)/진직도(ST)/면의 윤곽도(PS)/선의 윤곽도(PL)/원주 흔들림(CR)/온 흔들림(TR)]:",
+      "공차 값 입력 (지름 기호는 앞에 D, 예: D0.05):", "데이텀 1 <없음>:", "데이텀 2 <없음>:", "데이텀 3 <없음>:", "공차 위치 입력:"];
+    const mk = p => ({ type: "fcf", x: p.x, y: p.y, h: dimH, rot: 0, cells: cells.slice() });
+    const st = {
+      raw: () => step >= 1 && step <= 4,
+      prompt: () => Q[step],
+      text(t) { const v = t.trim(), k = v.toUpperCase();
+        if (step === 0) { if (!SYM[k]) return log("목록의 기호 문자를 입력하세요."); cells.push(SYM[k]); step = 1; return; }
+        if (step === 1) { if (!v) return log("공차 값을 입력하세요."); cells.push(/^D/i.test(v) ? "Ø" + v.slice(1) : v); step = 2; return; }
+        if (step >= 2 && step <= 4) { if (v) { cells.push(v.toUpperCase()); step++; } else step = 5; return; }
+        const p = parsePt(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다."); },
+      enter() { if (step >= 2 && step <= 4) step = 5; else if (step !== 5) finish(); },
+      point(p) { if (step !== 5) return log("값을 입력하세요."); lastPt = p; change(() => addEntity(mk(p))); finish(); },
+      preview: () => step === 5 ? [mk(mouse.w)] : null,
+    };
+    return st;
+  },
+  CENTERMARK() {
+    const st = { prompt: () => "중심 표식을 추가할 원 또는 호 선택 [엔터=종료]:",
+      pickOne(raw) { const e = hitTest(raw); if (!e || (e.type !== "circle" && e.type !== "arc")) return log("원이나 호를 선택하세요.");
+        const m = Math.min(e.r * 0.25, dimH), mk = { type: "cmark", x: e.cx, y: e.cy, r: e.r, ext: dimH * 1.4, h: m, rot: 0, ltype: "CENTER" };
+        change(() => addEntity(mk)); log("중심 표식을 추가했습니다."); },
+      text() { log("화면에서 원이나 호를 클릭하세요."); }, enter() { finish(); } };
+    return st;
+  },
+  CENTERLINE() {
+    let a = null;
+    const st = { prompt: () => a ? "두 번째 선 선택:" : "첫 번째 선 선택:",
+      pickOne(raw) { const e = hitTest(raw); if (!e || e.type !== "line") return log("선을 선택하세요.");
+        if (!a) { a = e; selected.clear(); selected.add(e.id); render(); return; }
+        if (e.id === a.id) return log("다른 선을 고르세요.");
+        // 두 선의 방향을 맞춰 가운데 선을 만들고 양 끝을 연장
+        let b1 = { x: e.x1, y: e.y1 }, b2 = { x: e.x2, y: e.y2 }; const a1 = { x: a.x1, y: a.y1 }, a2 = { x: a.x2, y: a.y2 };
+        if (CAD.dist(a1, b1) + CAD.dist(a2, b2) > CAD.dist(a1, b2) + CAD.dist(a2, b1)) [b1, b2] = [b2, b1];
+        const m1 = { x: (a1.x + b1.x) / 2, y: (a1.y + b1.y) / 2 }, m2 = { x: (a2.x + b2.x) / 2, y: (a2.y + b2.y) / 2 }, L = CAD.dist(m1, m2);
+        if (!L) return log("두 선의 가운데 선을 만들 수 없습니다.");
+        const u = { x: (m2.x - m1.x) / L, y: (m2.y - m1.y) / L }, x = dimH * 1.4;
+        change(() => addEntity({ type: "line", x1: m1.x - u.x * x, y1: m1.y - u.y * x, x2: m2.x + u.x * x, y2: m2.y + u.y * x, ltype: "CENTER" }));
+        selected.clear(); finish(); },
+      text() { log("화면에서 선을 클릭하세요."); }, enter() { selected.clear(); finish(); } };
+    return st;
+  },
   DIMRADIUS() { return circDim("r"); },
   DIMDIAMETER() { return circDim("d"); },
   DIMANGULAR() {
@@ -3633,7 +3767,7 @@ const COMMANDS = {
     };
   },
 };
-const ALIASES = { LT: "LINETYPE", LTYPE: "LINETYPE", LW: "LWEIGHT", LTS: "LTSCALE", CETRANSPARENCY: "TRANSPARENCY", OS: "OSNAP", DS: "DSETTINGS", SE: "DSETTINGS", SN: "SNAP", AL: "ALIGN", PE: "PEDIT", MA: "MATCHPROP", G: "GROUP", DI: "DIST", AA: "AREA", DAL: "DIMALIGNED", DAN: "DIMANGULAR", DRA: "DIMRADIUS", DDI: "DIMDIAMETER", BR: "BREAK", J: "JOIN", LEN: "LENGTHEN", DR: "DRAWORDER", POL: "POLYGON", SPL: "SPLINE", XL: "XLINE", PO: "POINT", DO: "DONUT", DIV: "DIVIDE", ME: "MEASURE", RC: "REVCLOUD", NEW: "QNEW", SAVE: "QSAVE", PRINT: "PLOT", EXPORT: "SAVEAS", B: "BLOCK", I: "INSERT", BE: "BEDIT", ATT: "ATTDEF", DETECT: "DETECT", DT: "TEXT", T: "MTEXT", MT: "MTEXT", DLI: "DIMLINEAR", MLD: "MLEADER", LE: "MLEADER", TB: "TABLE", ED: "TEXTEDIT", DDEDIT: "TEXTEDIT", LA: "LAYER", L: "LINE", PL: "PLINE", C: "CIRCLE", A: "ARC", REC: "RECTANG", EL: "ELLIPSE", E: "ERASE", U: "UNDO", Z: "ZOOM",
+const ALIASES = { DOR: "DIMORDINATE", DAR: "DIMARC", DCO: "DIMCONTINUE", DBA: "DIMBASELINE", TOL: "TOLERANCE", CM: "CENTERMARK", LT: "LINETYPE", LTYPE: "LINETYPE", LW: "LWEIGHT", LTS: "LTSCALE", CETRANSPARENCY: "TRANSPARENCY", OS: "OSNAP", DS: "DSETTINGS", SE: "DSETTINGS", SN: "SNAP", AL: "ALIGN", PE: "PEDIT", MA: "MATCHPROP", G: "GROUP", DI: "DIST", AA: "AREA", DAL: "DIMALIGNED", DAN: "DIMANGULAR", DRA: "DIMRADIUS", DDI: "DIMDIAMETER", BR: "BREAK", J: "JOIN", LEN: "LENGTHEN", DR: "DRAWORDER", POL: "POLYGON", SPL: "SPLINE", XL: "XLINE", PO: "POINT", DO: "DONUT", DIV: "DIVIDE", ME: "MEASURE", RC: "REVCLOUD", NEW: "QNEW", SAVE: "QSAVE", PRINT: "PLOT", EXPORT: "SAVEAS", B: "BLOCK", I: "INSERT", BE: "BEDIT", ATT: "ATTDEF", DETECT: "DETECT", DT: "TEXT", T: "MTEXT", MT: "MTEXT", DLI: "DIMLINEAR", MLD: "MLEADER", LE: "MLEADER", TB: "TABLE", ED: "TEXTEDIT", DDEDIT: "TEXTEDIT", LA: "LAYER", L: "LINE", PL: "PLINE", C: "CIRCLE", A: "ARC", REC: "RECTANG", EL: "ELLIPSE", E: "ERASE", U: "UNDO", Z: "ZOOM",
   H: "HATCH", BH: "HATCH", F: "FILLET", CHA: "CHAMFER", S: "STRETCH", AR: "ARRAY",
   M: "MOVE", CO: "COPY", CP: "COPY", RO: "ROTATE", SC: "SCALE", MI: "MIRROR", O: "OFFSET", TR: "TRIM", EX: "EXTEND", X: "EXPLODE" };
 
@@ -3861,6 +3995,54 @@ function angCorner(l1, p1, l2, p2) {
   return { c: V, a0: arc.a0, a1: arc.a1 };
 }
 // 반지름·지름 치수
+// 연속(DIMCONTINUE) · 기준선(DIMBASELINE) 치수
+function chainDim(baseline) {
+  const isChain = e => e && e.type === "dim" && /^(h|v|a|ang|o)$/.test(e.kind);
+  let base = [...entities].reverse().find(isChain) || null, picking = !base;
+  const spacing = () => dimH * 1.5;
+  const next = q => {
+    const b = base;
+    if (b.kind === "o") return { ...b, id: undefined, p: q, loc: b.axis === "x" ? { x: q.x, y: b.loc.y } : { x: b.loc.x, y: q.y } };
+    if (b.kind === "ang") { const a = CAD.ang(b.c, q), a0 = baseline ? b.a0 : b.a1, sw = CAD.norm(a - a0) || CAD.TAU;
+      return { ...b, id: undefined, a0, a1: a0 + sw, rad: baseline ? b.rad + spacing() : b.rad }; }
+    const p1 = baseline ? b.p1 : b.p2;
+    let loc = { ...b.loc };
+    if (baseline) {
+      if (b.kind === "h") loc.y += spacing() * (Math.sign(b.loc.y - b.p1.y) || 1);
+      else if (b.kind === "v") loc.x += spacing() * (Math.sign(b.loc.x - b.p1.x) || 1);
+      else { const L = CAD.dist(b.p1, b.p2) || 1, n = { x: -(b.p2.y - b.p1.y) / L, y: (b.p2.x - b.p1.x) / L }, off = (b.loc.x - b.p1.x) * n.x + (b.loc.y - b.p1.y) * n.y, sg = Math.sign(off) || 1; loc = { x: loc.x + n.x * spacing() * sg, y: loc.y + n.y * spacing() * sg }; }
+    }
+    if (b.kind === "a") { // 정렬 치수는 같은 방향 선 위에서 이어 감
+      const L = CAD.dist(b.p1, b.p2) || 1, u = { x: (b.p2.x - b.p1.x) / L, y: (b.p2.y - b.p1.y) / L }, t = (q.x - p1.x) * u.x + (q.y - p1.y) * u.y;
+      return { ...b, id: undefined, p1, p2: { x: p1.x + u.x * t, y: p1.y + u.y * t }, loc };
+    }
+    return { ...b, id: undefined, p1, p2: q, loc, text: undefined };
+  };
+  const st = {
+    prompt: () => picking ? `${baseline ? "기준" : "연속"} 치수 선택:` : `두 번째 치수보조선 원점 지정 또는 [선택(S)/명령 취소(U)] <선택>:`,
+    base: () => base && !picking ? (base.kind === "ang" ? base.c : base.kind === "o" ? base.p : (baseline ? base.p1 : base.p2)) : null,
+    pickOne(raw) {
+      if (picking) { const e = hitTest(raw); if (!isChain(e)) return log("선형·정렬·각도·세로좌표 치수를 선택하세요."); base = e; picking = false; return; }
+      st.point(resolve(raw));
+    },
+    point(q) {
+      if (picking) return st.pickOne(q);
+      lastPt = q;
+      const e = JSON.parse(JSON.stringify(next(q))); delete e.id;
+      change(() => { const n = addEntity(e); if (!baseline) base = n; else base = { ...e, id: n.id }; });
+    },
+    text(t) { const k = t.toUpperCase();
+      if (!picking && k === "S") { picking = true; return; }
+      if (!picking && k === "U") { const last = entities[entities.length - 1]; if (last && last.type === "dim" && last !== base) { UNDO_ONE(); } return; }
+      const q = pointFromText(t, st.base()); if (q) st.point(q); else log("잘못된 입력입니다."); },
+    enter() { if (!picking && !base) { picking = true; return; } finish(); },
+    preview: () => !picking && base ? [next(mouse.w)] : null,
+  };
+  if (!base) log("이어 갈 치수가 없습니다. 치수를 선택하세요.");
+  return st;
+}
+function UNDO_ONE() { if (undoStack.length) { const u = undoStack.pop(); redoStack.push({ s: snapshot(), label: u.label }); restore(u.s); save(); render(); } }
+
 function circDim(kind) {
   let circ = null;
   const st = {
@@ -4411,6 +4593,11 @@ const ICON = {
   lockopen: '<rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>',
   layiso: '<path d="m12 4 8 4-8 4-8-4z"/><path d="M4 14l8 4 8-4" stroke-dasharray="2 2"/>',
   layuniso: '<path d="m12 4 8 4-8 4-8-4z"/><path d="M4 14l8 4 8-4"/>',
+  dimcont: '<path d="M3 8v10M12 8v10M21 8v10M3 12h18"/><path d="m3 12 2-1.3v2.6zM12 12l-2-1.3v2.6zM12 12l2-1.3v2.6zM21 12l-2-1.3v2.6z" fill="currentColor"/>',
+  dimbase: '<path d="M3 4v16M12 12v8M21 6v14M3 16h9M3 9h18"/>',
+  tol: '<rect x="2" y="8" width="20" height="8"/><path d="M8 8v8M15 8v8"/><circle cx="5" cy="12" r="1.6"/>',
+  cmark: '<circle cx="12" cy="12" r="8"/><path d="M9 12h6M12 9v6M2 12h4M18 12h4M12 2v4M12 18v4"/>',
+  cline: '<path d="M4 4h16M4 20h16" /><path d="M2 12h3M7 12h6M15 12h2M19 12h3"/>',
   align: '<path d="M4 18 10 6M14 18h7M14 18l3-3M14 18l3 3"/><circle cx="4" cy="18" r="1.4"/><circle cx="10" cy="6" r="1.4"/>',
   pedit: '<path d="M3 18 8 8l5 6 4-9"/><path d="m15 20 6-6-2-2-6 6v2z"/>',
   helix: '<path d="M12 12m-1 0a1 1 0 1 0 2 0a3 3 0 1 0-6 0a5 5 0 1 0 10 0a7 7 0 1 0-14 0"/>',
@@ -4475,9 +4662,10 @@ const RIBBON_HOME = [
   { title: "주석", large: [
       { cmd: "TEXT", label: "문자", icon: "text", key: "DT", menu: [["TEXT", "단일 행 문자"], ["MTEXT", "여러 줄 문자"]] },
       { cmd: "DIM", label: "치수", icon: "dim", key: "DIM" }],
-    small: [{ cmd: "DIMLINEAR", label: "선형", icon: "dimlinear", key: "DLI", menu: [["DIMLINEAR", "선형"], ["DIMALIGNED", "정렬"], ["DIMANGULAR", "각도"], ["DIMRADIUS", "반지름"], ["DIMDIAMETER", "지름"]] },
+    small: [{ cmd: "DIMLINEAR", label: "선형", icon: "dimlinear", key: "DLI", menu: [["DIMLINEAR", "선형"], ["DIMALIGNED", "정렬"], ["DIMANGULAR", "각도"], ["DIMARC", "호 길이"], ["DIMRADIUS", "반지름"], ["DIMDIAMETER", "지름"], ["DIMORDINATE", "세로좌표"]] },
       { cmd: "MLEADER", label: "지시선", icon: "leader", key: "MLD" }, { cmd: "TABLE", label: "테이블", icon: "table", key: "TB" }],
-    more: [{ cmd: "TEXTEDIT", label: "문자 편집", icon: "attedit", key: "ED" }], settings: true },
+    more: [{ cmd: "TEXTEDIT", label: "문자 편집", icon: "attedit", key: "ED" }, { cmd: "DIMCONTINUE", label: "연속 치수", icon: "dimcont", key: "DCO" }, { cmd: "DIMBASELINE", label: "기준선 치수", icon: "dimbase", key: "DBA" },
+      { cmd: "TOLERANCE", label: "공차", icon: "tol", key: "TOL" }, { cmd: "CENTERMARK", label: "중심 표식", icon: "cmark", key: "CM" }, { cmd: "CENTERLINE", label: "중심선", icon: "cline" }], settings: true },
   { title: "도면층", large: [{ cmd: "LAYER", label: "도면층 특성", icon: "layer", key: "LA" }], layerBox: true,
     rows: [
       [{ cmd: "LAYOFF", label: "도면층 끄기", icon: "bulboff", iconOnly: true }, { cmd: "LAYISO", label: "도면층 분리", icon: "layiso", iconOnly: true },
@@ -4544,6 +4732,9 @@ const TABS = {
     { title: "치수", large: [{ cmd: "DIM", label: "치수", icon: "dim", key: "DIM" }], small: [{ cmd: "DIMLINEAR", label: "선형", icon: "dimlinear", key: "DLI" }, { cmd: "DIMALIGNED", label: "정렬", icon: "dimlinear", key: "DAL" },
       { cmd: "DIMANGULAR", label: "각도", icon: "dimang", key: "DAN" }, { cmd: "DIMRADIUS", label: "반지름", icon: "dimrad", key: "DRA" }, { cmd: "DIMDIAMETER", label: "지름", icon: "dimdia", key: "DDI" }] },
     { title: "지시선", large: [{ cmd: "MLEADER", label: "다중 지시선", icon: "leader", key: "MLD" }] },
+    { title: "치수 추가", small: [{ cmd: "DIMCONTINUE", label: "연속", icon: "dimcont", key: "DCO" }, { cmd: "DIMBASELINE", label: "기준선", icon: "dimbase", key: "DBA" }, { cmd: "DIMORDINATE", label: "세로좌표", icon: "dimlinear", key: "DOR" },
+      { cmd: "DIMARC", label: "호 길이", icon: "dimang", key: "DAR" }, { cmd: "TOLERANCE", label: "공차", icon: "tol", key: "TOL" }] },
+    { title: "중심선", small: [{ cmd: "CENTERMARK", label: "중심 표식", icon: "cmark", key: "CM" }, { cmd: "CENTERLINE", label: "중심선", icon: "cline" }] },
     { title: "테이블", large: [{ cmd: "TABLE", label: "테이블", icon: "table", key: "TB" }] },
   ],
   "뷰": [
