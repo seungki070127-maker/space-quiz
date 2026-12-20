@@ -951,6 +951,22 @@ const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
   for (const c of ['MATCHPROP', 'GROUP', 'UNGROUP', 'DIST', 'SELECTALL', 'ID', 'PASTECLIP', 'CUTCLIP', 'COPYCLIP'])
     if (!(await page.$(`#ribbon [data-cmd="${c}"]`))) ok(false, 'right panel button ' + c);
 
+  console.log('Detect palette');
+  const SQ2 = (id, x, y) => ({ id, type: 'pline', closed: true, pts: [{ x, y }, { x: x + 10, y }, { x: x + 10, y: y + 10 }, { x, y: y + 10 }] });
+  await set([SQ2(1, 0, 0), SQ2(2, 50, 0), SQ2(3, 100, 0)]);
+  await page.click('#ribbon [data-cmd="DETECT"]');
+  ok(await page.isVisible('#detect-pal') && (await page.textContent('#detect-pal')).includes('기술 미리보기'), 'detect palette opens');
+  await ev(() => { CAD.boxSelect({ x: 11, y: 11 }, { x: -1, y: -1 }); CAD.run(''); });
+  await page.waitForSelector('#detect-results li');
+  ok((await page.$$('#detect-results li')).length === 2, 'palette lists matches');
+  await page.click('#detect-results li >> nth=0 >> button');
+  await page.fill('#detect-name', '창틀');
+  await page.click('#detect-convert');
+  ents = await ev(() => CAD.entities());
+  ok(ents.length === 3 && ents.every(e => e.type === 'insert' && e.name === '창틀'), 'convert from palette');
+  await page.click('#detect-close');
+  ok(!(await page.isVisible('#detect-pal')), 'close palette');
+
   finish();
   function finish() {
     ok(errors.length === 0, 'no page errors ' + errors.join(' | '));

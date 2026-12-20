@@ -135,6 +135,22 @@ button.ptitle[aria-expanded="true"]{background:var(--accent);color:#fff}
 #help dl{display:grid;grid-template-columns:auto 1fr;gap:.2rem .8rem;margin:0}
 #help dt{font-family:ui-monospace,Consolas,monospace;color:var(--accent)}
 #help dd{margin:0}
+#detect-pal{position:absolute;z-index:3;top:0;left:0;bottom:0;width:min(300px,85%);display:flex;flex-direction:column;gap:.5rem;padding:0 .7rem .7rem;
+  background:var(--panel2);border-right:2px solid #e6a817;overflow:auto;font-size:13px}
+#detect-pal[hidden]{display:none}
+.dhead{display:flex;align-items:center;justify-content:space-between;margin:0 -.7rem;padding:.3rem .7rem;border-bottom:1px solid var(--line)}
+.dhead button{border-color:transparent;padding:0 .4rem;font-size:16px}
+.dtitle{font-weight:600}
+.dnote{background:var(--panel);border-radius:6px;padding:.5rem .6rem}
+.dnote p{margin:.4rem 0 0;color:var(--muted)}
+.badge{display:inline-block;background:#e6a817;color:#1d1d1d;border-radius:999px;padding:.1rem .6rem;font-weight:600;font-size:12px}
+.dart{width:150px;align-self:center;color:var(--accent);margin:.5rem 0}
+.dstat{font-weight:600;text-align:center}
+#detect-results{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.3rem}
+#detect-results li{display:flex;align-items:center;justify-content:space-between;gap:.5rem;background:var(--panel);border-radius:4px;padding:.3rem .5rem}
+.dname{display:flex;align-items:center;gap:.5rem}
+.dname input{flex:1;font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:.25rem .4rem}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;padding:.45rem}
 #bedit-bar{position:absolute;z-index:3;bottom:.5rem;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;
   padding:.35rem .7rem;background:#5b3a00;color:#ffe9b8;border-radius:6px;font-size:13px}
 #bedit-bar[hidden]{display:none}
@@ -265,6 +281,20 @@ button.ptitle[aria-expanded="true"]{background:var(--accent);color:#fff}
       <dt>BE / ATT</dt><dd>블록 편집기 / 속성 정의</dd>
       <dt>EATTEDIT / DETECT</dt><dd>속성 편집 / 탐지(같은 모양을 찾아 블록으로 묶기)</dd>
     </dl>
+    <h2>추가 도구 (패널 제목 ▾로 펼치기)</h2>
+    <dl>
+      <dt>POL / SPL / XL / RAY</dt><dd>폴리곤 / 스플라인 / 구성선(H·V) / 광선</dd>
+      <dt>PO / DIV / ME</dt><dd>다중 점 / 등분할 / 길이 분할</dd>
+      <dt>DO / REVCLOUD</dt><dd>도넛 / 구름형 리비전</dd>
+      <dt>BR / BREAKATPOINT / J</dt><dd>끊기 / 점에서 끊기 / 결합</dd>
+      <dt>LEN / REVERSE / OVERKILL / DR</dt><dd>길이 조정(DE·T) / 반전 / 겹치는 객체 삭제 / 그리기 순서</dd>
+      <dt>DAL / DAN / DRA / DDI</dt><dd>정렬 / 각도 / 반지름 / 지름 치수</dd>
+      <dt>LAYOFF·LAYISO·LAYFRZ·LAYLCK</dt><dd>도면층 끄기·분리·동결·잠금 (LAYON·LAYUNISO·LAYTHW·LAYULK로 되돌림), LAYERP 도면층 이전</dd>
+      <dt>MA / G / UNGROUP</dt><dd>특성 일치 / 그룹 / 그룹 해제</dd>
+      <dt>DI / AA / ID</dt><dd>거리 / 면적(O=객체) / 점 좌표</dd>
+      <dt>Ctrl+A / C / X / V</dt><dd>모두 선택 / 복사 / 잘라내기 / 붙여넣기 (다른 도면 탭으로도)</dd>
+      <dt>Ctrl+S / Ctrl+O</dt><dd>저장 / 열기(.mcad, .dxf)</dd>
+    </dl>
     <h2>점 입력</h2>
     <dl>
       <dt>x,y</dt><dd>절대 좌표 (예: 100,50)</dd>
@@ -280,6 +310,13 @@ button.ptitle[aria-expanded="true"]{background:var(--accent);color:#fff}
       <dt>F3 / F8</dt><dd>객체 스냅(끝점·중간점·중심·사분점) / 직교 모드</dd>
     </dl>
   </section>
+  <aside id="detect-pal" hidden aria-label="탐지">
+    <div class="dhead"><strong>탐지</strong><button id="detect-close" type="button" aria-label="탐지 창 닫기">×</button></div>
+    <div class="dtitle">탐지</div>
+    <div class="dnote"><span class="badge">기술 미리보기</span>
+      <p>미니 CAD의 객체 탐지는 단순 버전입니다. 오토캐드의 AI 탐지와 달리, 선택한 객체 묶음과 모양·크기·방향이 같은 묶음을 찾아 블록으로 바꿉니다.</p></div>
+    <div id="detect-body"></div>
+  </aside>
   <div id="bedit-bar" hidden role="region" aria-label="블록 편집기">
     블록 편집기: <strong id="bedit-name"></strong>
     <button id="bedit-save" type="button">블록 저장 후 닫기</button>
@@ -2347,12 +2384,14 @@ const COMMANDS = {
     return { raw: () => true, prompt: () => "편집할 블록 이름 입력:", text(t) { if (go(t)) finish(); }, enter() { finish(); } };
   },
   DETECT() {
+    detectPal("pick");
     return selectThen(() => {
-      const group = selEnts(), matches = CAD.detectMatches(group, visEnts());
-      if (!matches.length) { log("일치하는 항목이 없습니다."); selected.clear(); return null; }
+      const group = selEnts(), matches = CAD.detectMatches(group, visEnts().filter(e => isPickable(e)));
+      if (!matches.length) { log("일치하는 항목이 없습니다."); detectPal("none"); selected.clear(); return null; }
       log(`${matches.length}개의 일치 항목을 찾았습니다.`);
       let k = 1; while (CAD.hasBlock("탐지" + k)) k++;
       const defName = "탐지" + k;
+      detectPal("results", { group, matches, defName, convert: n => { if (CAD.hasBlock(n)) return log(`이미 있는 블록 이름입니다: ${n}`); make(n || defName); } });
       let yes = false;
       const st = {
         raw: () => yes,
@@ -2374,6 +2413,7 @@ const COMMANDS = {
           for (const o of [{ dx: 0, dy: 0 }, ...matches]) addEntity({ type: "insert", name, x: base.x + o.dx, y: base.y + o.dy, sx: 1, sy: 1, rot: 0, attrs: {} });
         });
         log(`${matches.length + 1}곳을 블록 ${name}(으)로 바꿨습니다.`); selected.clear(); finish(); refreshInsertMenu();
+        detectPal("done", { name, count: matches.length + 1 });
       };
       return st;
     }, "탐지할 기준 객체 선택 [엔터=완료]:");
@@ -2984,6 +3024,40 @@ function toClip(cut) {
   if (cut) { const ids = new Set(selected); change(() => { entities = entities.filter(e => !ids.has(e.id)); }, "잘라내기"); }
   log(`${src.length}개를 클립보드에 ${cut ? "잘라" : "복사해"} 두었습니다.`); selected.clear(); render();
 }
+
+/* 탐지 팔레트 (왼쪽 창) */
+function detectPal(state, d = {}) {
+  const pal = $("detect-pal"), body = $("detect-body");
+  pal.hidden = false;
+  const p = (t, cls) => el("p", { class: cls || "", text: t });
+  if (state === "pick") body.replaceChildren(p("기준이 될 객체(문, 의자, 창 등 한 묶음)를 도면에서 선택한 뒤 엔터를 누르세요. 같은 모양이 있는 곳을 찾습니다."), detectArt(), p("객체 선택을 기다리는 중...", "dstat"));
+  else if (state === "none") body.replaceChildren(detectArt(), p("일치하는 항목이 없습니다. 다른 객체를 골라 다시 탐지해 보세요.", "dstat"));
+  else if (state === "done") body.replaceChildren(p(`${d.count}곳을 블록 ${d.name}(으)로 바꿨습니다.`, "dstat"));
+  else if (state === "results") {
+    const list = el("ul", { id: "detect-results" }, d.matches.map((m, i) => {
+      const zoom = el("button", { type: "button", text: "확대" });
+      zoom.addEventListener("click", () => {
+        const ents = entities.filter(e => m.ids.includes(e.id)), ex = CAD.extents(ents); if (!ex) return;
+        const w = Math.max(ex.maxX - ex.minX, 1e-6) * 3, h = Math.max(ex.maxY - ex.minY, 1e-6) * 3, cx = (ex.minX + ex.maxX) / 2, cy = (ex.minY + ex.maxY) / 2;
+        view.scale = Math.min(W / w, H / h); view.ox = W / 2 - cx * view.scale; view.oy = H / 2 + cy * view.scale;
+        selected.clear(); m.ids.forEach(id => selected.add(id)); render(); cmdInput.focus();
+      });
+      return el("li", {}, [el("span", { text: `일치 ${i + 1} — 객체 ${m.ids.length}개` }), zoom]);
+    }));
+    const name = el("input", { id: "detect-name", value: d.defName, "aria-label": "블록 이름" });
+    const conv = el("button", { type: "button", id: "detect-convert", class: "primary", text: "블록으로 변환" });
+    conv.addEventListener("click", () => { d.convert(name.value.trim()); cmdInput.focus(); });
+    body.replaceChildren(p(`탐지 결과: 일치 항목 ${d.matches.length}개 (기준 묶음 포함 ${d.matches.length + 1}곳)`, "dstat"), list,
+      el("label", { class: "dname" }, [el("span", { text: "블록 이름" }), name]), conv);
+  }
+}
+function detectArt() {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  s.setAttribute("viewBox", "0 0 120 80"); s.setAttribute("class", "dart"); s.setAttribute("aria-hidden", "true");
+  s.innerHTML = '<path d="M10 25 70 12l40 18-60 14z" fill="currentColor" fill-opacity=".15" stroke="currentColor"/><path d="M28 28h18v10H28zM52 22h16v12H52z" fill="none" stroke="currentColor" opacity=".6"/><circle cx="76" cy="44" r="14" fill="none" stroke="currentColor" stroke-width="3"/><path d="m86 54 14 14" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>';
+  return s;
+}
+$("detect-close").addEventListener("click", () => { $("detect-pal").hidden = true; cmdInput.focus(); });
 
 /* 모깎기 / 모따기 */
 function cornerCmd(kind) {
