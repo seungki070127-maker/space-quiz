@@ -320,7 +320,7 @@ const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
   await set([L0]);
   await ev(() => CAD.click({ x: 5, y: 0 }));
   await ev(() => CAD.run('M'));
-  ok((await ev(() => CAD.prompt())) === '기준점 지정:', 'MOVE uses preselection');
+  ok((await ev(() => CAD.prompt())) === '기준점 지정 또는 [변위(D)] <변위>:', 'MOVE uses preselection');
   await set([L0]);
   ents = await go(['CO', { x: 5, y: 0 }, '', '0,0', '0,10', '0,20', '']);
   ok(ents.length === 3 && ents[2].y1 === 20, 'COPY multiple');

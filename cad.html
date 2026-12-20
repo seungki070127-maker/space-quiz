@@ -255,14 +255,15 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
     <h2>수정</h2>
     <dl>
       <dt>빈 곳 클릭·드래그</dt><dd>왼쪽→오른쪽: 윈도우(완전히 들어간 것만), 오른쪽→왼쪽: 걸침(걸친 것도)</dd>
-      <dt>E / M / CO</dt><dd>지우기 / 이동 / 복사 (객체 선택 → 엔터 → 기준점 → 두 번째 점)</dd>
-      <dt>RO / SC / MI</dt><dd>회전(C=복사) / 축척(C=복사) / 대칭(원본 지우기 Y/N)</dd>
-      <dt>O</dt><dd>간격띄우기: 거리 → 객체 클릭 → 방향 클릭</dd>
+      <dt>E / M / CO</dt><dd>지우기 / 이동 / 복사 (객체 선택 → 엔터 → 기준점 → 두 번째 점). D=변위 입력, 복사의 A=배열(F=맞춤)</dd>
+      <dt>RO / SC / MI</dt><dd>회전(C=복사, R=참조) / 축척(C=복사, R=참조) / 대칭(원본 지우기 Y/N)</dd>
+      <dt>O</dt><dd>간격띄우기: 거리 → 객체 클릭 → 방향 클릭. T=통과점, E=원본 지우기, L=도면층(현재/원본)</dd>
       <dt>TR / EX</dt><dd>자르기 / 연장: 자를(연장할) 부분을 클릭, 엔터로 종료</dd>
-      <dt>F / CHA</dt><dd>모깎기(R=반지름) / 모따기(D=거리): 선 두 개 클릭</dd>
+      <dt>F / CHA</dt><dd>모깎기(R=반지름) / 모따기(D=거리): 선 두 개 클릭. P=폴리선 전체, T=자르기 모드, M=여러 번</dd>
       <dt>S</dt><dd>신축: 오른쪽→왼쪽 드래그로 걸쳐 선택 → 기준점 → 두 번째 점</dd>
-      <dt>AR</dt><dd>배열: 직사각형(R) 또는 원형(PO)</dd>
-      <dt>X</dt><dd>분해: 폴리선·해치·블록을 선 등으로</dd>
+      <dt>AR</dt><dd>배열: 직사각형(R), 경로(PA: 경로 선택 → 항목 수 → 정렬 Y/N), 원형(PO)</dd>
+      <dt>X</dt><dd>분해: 폴리선·해치·블록·나선을 선 등으로, 치수·지시선·테이블·여러 줄 문자를 선과 문자로</dd>
+      <dt>AL / PE</dt><dd>정렬(근원점→대상점 1~3쌍, 축척 Y/N) / 폴리선 편집(C·O 닫기·열기, J 결합, W 폭, F 맞춤, S 스플라인, D 비곡선화, R 반전, U 취소, M 여러 개)</dd>
       <dt>H</dt><dd>해치: 닫힌 영역 안을 클릭 → 엔터. P=패턴, S=축척, A=각도</dd>
       <dt>U, Ctrl+Z / REDO, Ctrl+Y</dt><dd>되돌리기 / 다시 실행</dd>
       <dt>Z → E</dt><dd>전체 보기</dd>
@@ -575,7 +576,7 @@ function dimValue(e) {
   return fmtDim(v);
 }
 const GEOM = {
-  text: e => ({ lines: [], arrows: [], texts: [{ x: e.x, y: e.y, rot: e.rot || 0, h: e.h, value: e.value, align: "left", base: "bottom" }] }),
+  text: e => ({ lines: [], arrows: [], texts: [{ x: e.x, y: e.y, rot: e.rot || 0, h: e.h, value: e.value, align: e.align || "left", base: e.base || "bottom" }] }),
   mtext: e => {
     const c = Math.cos(e.rot || 0), sn = Math.sin(e.rot || 0);
     return { lines: [], arrows: [], texts: wrapLines(e.value, e.w, e.h).map((v, i) => {
@@ -977,7 +978,7 @@ const XF = {
 function transform(e, f) {
   const q = JSON.parse(JSON.stringify(e)), P = (x, y) => f.pt({ x, y });
   if (e.type === "line") { const a = P(e.x1, e.y1), b = P(e.x2, e.y2); Object.assign(q, { x1: a.x, y1: a.y, x2: b.x, y2: b.y }); }
-  else if (e.type === "pline") q.pts = e.pts.map(p => f.pt(p));
+  else if (e.type === "pline") { q.pts = e.pts.map(p => f.pt(p)); if (e.orig) q.orig = e.orig.map(p => f.pt(p)); }
   else if (e.type === "circle") { const c = P(e.cx, e.cy); Object.assign(q, { cx: c.x, cy: c.y, r: e.r * f.s }); }
   else if (e.type === "arc") {
     const c = P(e.cx, e.cy), r = e.r * f.s;
@@ -1703,7 +1704,9 @@ const logLines = [];
 let cmd = null, lastCmd = null, lastPt = null, snapOn = true, orthoOn = false, offsetDist = null;
 let filletR = 0, chamD = [0, 0], lastWindow = null, textH = 2.5, lastBlock = null, isoPrev = null;
 let polySides = 4, donutD = [0.5, 1], cloudArc = 0;
-let plineW = 0, ttrR = 1;
+const offsetOpt = { erase: false, layer: "S" };
+let cornerTrim = true;
+let plineW = 0, ttrR = 1, lastDisp = { x: 0, y: 0 };
 const rectDef = { mode: null, c1: 0, c2: 0, f: 0, w: 0, rot: 0 };
 const helixDef = { r0: 1, r1: 1, h: 1, turns: 3, cw: false };
 const lenVal = { DE: 0, T: 1 };
@@ -1870,6 +1873,29 @@ function lastEndTangent() {
   if (e.type === "arc") { const a = e.a1; return { p: { x: e.cx + e.r * Math.cos(a), y: e.cy + e.r * Math.sin(a) }, t: { x: -Math.sin(a), y: Math.cos(a) } }; }
   if (e.type === "pline" && !e.closed && e.pts.length >= 2) { const n = e.pts.length, a = e.pts[n - 2], b = e.pts[n - 1]; return { p: b, t: { x: b.x - a.x, y: b.y - a.y } }; }
   return null;
+}
+
+// 주석 객체 → 선 · 채운 화살표(해치) · 단일 행 문자
+function explodeAnnot(e) {
+  const g = CAD.GEOM[e.type](e), out = [];
+  for (const [a, b] of g.lines) if (CAD.dist(a, b) > 1e-12) out.push({ type: "line", x1: a.x, y1: a.y, x2: b.x, y2: b.y });
+  for (const tri of g.arrows) out.push({ type: "hatch", pattern: "SOLID", scale: 1, angle: 0, loops: [tri.map(p => ({ x: p.x, y: p.y }))] });
+  for (const t of g.texts) out.push({ type: "text", x: t.x, y: t.y, h: t.h, rot: t.rot || 0, value: t.value, ...(t.align !== "left" ? { align: t.align } : {}), ...(t.base !== "bottom" ? { base: t.base } : {}) });
+  return out;
+}
+// 균일 3차 B-스플라인 (조정점 = 꼭짓점)
+function bspline(P, closed, per = 12) {
+  const n = P.length; if (n < 3) return P.slice();
+  const at = i => closed ? P[((i % n) + n) % n] : P[Math.max(0, Math.min(n - 1, i))];
+  const out = [], segN = closed ? n : n + 1, start = closed ? 0 : -2;
+  for (let s = start; s < start + segN; s++) for (let k = 0; k < per; k++) {
+    const t = k / per, b0 = (1 - t) ** 3 / 6, b1 = (3 * t ** 3 - 6 * t * t + 4) / 6, b2 = (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6, b3 = t ** 3 / 6;
+    const p0 = at(s), p1 = at(s + 1), p2 = at(s + 2), p3 = at(s + 3);
+    out.push({ x: b0 * p0.x + b1 * p1.x + b2 * p2.x + b3 * p3.x, y: b0 * p0.y + b1 * p1.y + b2 * p2.y + b3 * p3.y });
+  }
+  if (!closed) out.push({ ...P[n - 1] });
+  if (!closed) out[0] = { ...P[0] };
+  return out;
 }
 
 const COMMANDS = {
@@ -2191,13 +2217,14 @@ const COMMANDS = {
   EXTEND() { return pickEach("연장할 객체 선택 [엔터=종료]:", (e, p, o) => CAD.extendAt(e, p, o)); },
   EXPLODE() {
     return selectThen(() => {
-      const src = selEnts(), pl = src.filter(e => e.type === "pline" || e.type === "hatch" || e.type === "insert" || e.type === "helix");
+      const src = selEnts(), pl = src.filter(e => e.type === "pline" || e.type === "hatch" || e.type === "insert" || e.type === "helix" || ["dim", "leader", "table", "mtext"].includes(e.type));
       if (pl.length) change(() => {
         const ids = new Set(pl.map(e => e.id));
         entities = entities.filter(e => !ids.has(e.id));
         for (const e of pl) if (e.type === "insert") for (const c of CAD.expand({ ...e })) addEntity({ ...c, id: undefined });
+        for (const e of pl.filter(e => CAD.ANNOT.has(e.type))) explodeAnnot(e).forEach(c => addEntity({ ...c, layer: e.layer, ...(e.color ? { color: e.color, _keepColor: true } : {}) }));
         for (const e of pl.filter(e => e.type === "helix")) addEntity({ type: "pline", closed: false, pts: CAD.helixPts(e).map(p => ({ x: p.x, y: p.y })), layer: e.layer, color: e.color, _keepColor: true });
-        for (const e of pl.filter(e => e.type !== "insert" && e.type !== "helix")) for (const [a, b] of (e.type === "hatch" ? CAD.hatchLines(e) || [] : CAD.segments(e))) addEntity({ type: "line", x1: a.x, y1: a.y, x2: b.x, y2: b.y, layer: e.layer });
+        for (const e of pl.filter(e => e.type !== "insert" && e.type !== "helix" && !CAD.ANNOT.has(e.type))) for (const [a, b] of (e.type === "hatch" ? CAD.hatchLines(e) || [] : CAD.segments(e))) addEntity({ type: "line", x1: a.x, y1: a.y, x2: b.x, y2: b.y, layer: e.layer });
       });
       const rest = src.length - pl.length;
       log(`${pl.length}개를 분해했습니다.` + (rest ? ` ${rest}개는 분해할 수 없는 객체입니다.` : ""));
@@ -2993,12 +3020,116 @@ const COMMANDS = {
   },
   ARRAY() {
     return selectThen(() => ({
-      prompt: () => "배열 유형 입력 [직사각형(R)/원형(PO)] <직사각형>:",
-      text(t) { const k = t.toUpperCase(); if (k === "R") cmd = arrayRect(); else if (k === "PO") cmd = arrayPolar(); else log("R 또는 PO를 입력하세요."); },
+      prompt: () => "배열 유형 입력 [직사각형(R)/경로(PA)/원형(PO)] <직사각형>:",
+      text(t) { const k = t.toUpperCase(); if (k === "R") cmd = arrayRect(); else if (k === "PA") cmd = arrayPath(); else if (k === "PO") cmd = arrayPolar(); else log("R, PA 또는 PO를 입력하세요."); },
       enter() { cmd = arrayRect(); },
     }));
   },
   ARRAYRECT() { return selectThen(() => arrayRect()); },
+  ARRAYPATH() { return selectThen(() => arrayPath()); },
+  ALIGN() {
+    return selectThen(() => {
+      const S = [], D = [];
+      let step = 0, scaleQ = false;
+      const finishAlign = sc => {
+        const src = selEnts(); let fs = [];
+        const d = { x: D[0].x - S[0].x, y: D[0].y - S[0].y };
+        fs.push(CAD.XF.move(d.x, d.y));
+        if (S[1] && D[1]) {
+          const a = CAD.ang(D[0], D[1]) - CAD.ang(S[0], S[1]); fs.push(CAD.XF.rotate(D[0], a));
+          if (sc) { const L0 = CAD.dist(S[0], S[1]); if (L0 > 0) fs.push(CAD.XF.scale(D[0], CAD.dist(D[0], D[1]) / L0)); }
+        }
+        const ids = new Set(src.map(e => e.id));
+        change(() => { entities = entities.map(e => ids.has(e.id) ? fs.reduce((q, f) => CAD.transform(q, f), e) : e); });
+        log(`${src.length}개를 정렬했습니다.`); selected.clear(); finish();
+      };
+      const names = ["첫", "두", "세"];
+      const st = {
+        prompt: () => scaleQ ? "정렬점을 기준으로 객체에 축척을 적용합니까? [예(Y)/아니오(N)] <N>:"
+          : step % 2 === 0 ? `${names[step / 2]} 번째 근원점 지정${step ? " 또는 [엔터=계속]" : ""}:` : `${names[(step - 1) / 2]} 번째 대상점 지정:`,
+        base: () => step % 2 === 1 ? S[(step - 1) / 2] : null,
+        point(p) { lastPt = p; if (scaleQ) return; if (step % 2 === 0) S[step / 2] = p; else D[(step - 1) / 2] = p; step++;
+          if (step === 6) scaleQ = true; },
+        text(t) { const k = t.toUpperCase();
+          if (scaleQ) { if (k === "Y" || k === "N") return finishAlign(k === "Y"); return log("Y 또는 N을 입력하세요."); }
+          const p = pointFromText(t, st.base()); if (p) st.point(p); else log("잘못된 점 입력입니다."); },
+        enter() { if (scaleQ) return finishAlign(false);
+          if (step === 2) return finishAlign(false);
+          if (step === 4) { scaleQ = true; return; }
+          if (step === 0) { selected.clear(); finish(); } },
+        preview: () => step % 2 === 1 ? [{ type: "line", x1: S[(step - 1) / 2].x, y1: S[(step - 1) / 2].y, x2: mouse.w.x, y2: mouse.w.y }] : null,
+      };
+      return st;
+    });
+  },
+  PEDIT() {
+    let tgt = null, ask = null, joinPick = null, conv = null, multiIds = null;
+    const hist = [];
+    const opts = () => `옵션 입력 [${tgt && tgt.closed ? "열기(O)" : "닫기(C)"}/결합(J)/폭(W)/맞춤(F)/스플라인(S)/비곡선화(D)/반전(R)/명령 취소(U)/엔터=종료]:`;
+    const targets = () => multiIds ? entities.filter(e => multiIds.has(e.id)) : [entities.find(e => e.id === tgt.id)];
+    const edit = (fn, label) => { hist.push(JSON.stringify(targets())); const ids = new Set(targets().map(e => e.id));
+      change(() => { entities = entities.map(e => ids.has(e.id) ? fn(e) : e); }, "PEDIT " + label);
+      if (tgt) tgt = entities.find(e => e.id === tgt.id) || tgt; };
+    const toPline = e => e.type === "line" ? { type: "pline", closed: false, pts: [{ x: e.x1, y: e.y1 }, { x: e.x2, y: e.y2 }] }
+      : e.type === "arc" ? { type: "pline", closed: false, pts: arcSample(e) } : null;
+    const base = e => e.orig || e.pts;
+    const st = {
+      prompt: () => ask ? ask.prompt : conv ? "선택한 객체가 폴리선이 아닙니다. 폴리선으로 변환하시겠습니까? <Y>:" : joinPick ? "결합할 객체 선택 [엔터=완료]:" : tgt || multiIds ? opts() : "폴리선 선택 또는 [다중(M)]:",
+      pickOne(raw) {
+        if (ask || conv) return;
+        const e = hitTest(raw); if (!e) return log("객체를 찾지 못했습니다.");
+        if (joinPick) { if (e.id !== tgt.id) { joinPick.add(e.id); selected.add(e.id); render(); } return; }
+        if (tgt || multiIds) return;
+        if (e.type === "pline") { tgt = e; selected.clear(); selected.add(e.id); render(); return; }
+        if (e.type === "line" || e.type === "arc") { conv = e; return; }
+        log("폴리선, 선 또는 호를 선택하세요.");
+      },
+      text(t) {
+        const k = t.toUpperCase();
+        if (ask) return ask.set(t);
+        if (conv) { if (k === "Y") return st.enter(); if (k === "N") { conv = null; return; } return log("Y 또는 N을 입력하세요."); }
+        if (!tgt && !multiIds) { if (k === "M") { const pl = selEnts().filter(e => e.type === "pline");
+            if (!pl.length) return log("먼저 폴리선을 선택한 뒤 PEDIT → M을 쓰세요."); multiIds = new Set(pl.map(e => e.id)); log(`${pl.length}개의 폴리선을 편집합니다.`); return; }
+          return log("화면에서 폴리선을 클릭하세요."); }
+        const only = !multiIds;
+        if (k === "C" && only && !tgt.closed) return edit(e => ({ ...e, closed: true }), "닫기");
+        if (k === "C" && !only) return edit(e => ({ ...e, closed: true }), "닫기");
+        if (k === "O") return edit(e => ({ ...e, closed: false }), "열기");
+        if (k === "R") return edit(e => ({ ...e, pts: e.pts.slice().reverse(), ...(e.orig ? { orig: e.orig.slice().reverse() } : {}) }), "반전");
+        if (k === "F") return edit(e => { const o = base(e), pts = CAD.splinePts({ fit: e.closed ? [...o, o[0]] : o, closed: false }); return { ...e, orig: o, pts: e.closed ? pts.slice(0, -1) : pts }; }, "맞춤");
+        if (k === "S") return edit(e => { const o = base(e); return { ...e, orig: o, pts: bspline(o, !!e.closed) }; }, "스플라인");
+        if (k === "D") return edit(e => { if (!e.orig) return e; const { orig, ...r } = e; return { ...r, pts: orig }; }, "비곡선화");
+        if (k === "W") { ask = { prompt: "모든 세그먼트에 대한 새 폭 지정:", set: v => { if (isNum(v) && +v >= 0) { ask = null; edit(e => { const { width, ...r } = e; return +v > 0 ? { ...r, width: +v } : r; }, "폭"); } else log("0 이상의 숫자를 입력하세요."); } }; return; }
+        if (k === "J" && only) { joinPick = new Set(); return; }
+        if (k === "U") { if (!hist.length) return log("명령 취소할 PEDIT 작업이 없습니다."); const prev = JSON.parse(hist.pop()), m = new Map(prev.map(e => [e.id, e]));
+          change(() => { entities = entities.map(e => m.get(e.id) || e); }, "PEDIT 명령 취소"); if (tgt) tgt = m.get(tgt.id) || tgt; return; }
+        log("옵션을 입력하세요.");
+      },
+      enter() {
+        if (ask) { ask = null; return; }
+        if (conv) { const p = toPline(conv), id = conv.id; change(() => { entities = entities.map(e => e.id === id ? { ...e, ...p, id, x1: undefined, y1: undefined, x2: undefined, y2: undefined, cx: undefined, cy: undefined, r: undefined, a0: undefined, a1: undefined } : e)
+            .map(e => e.id === id ? JSON.parse(JSON.stringify(e)) : e); }, "PEDIT 변환");
+          tgt = entities.find(e => e.id === id); conv = null; selected.clear(); selected.add(id); render(); return; }
+        if (joinPick) {
+          const ids = [...joinPick]; joinPick = null;
+          if (!ids.length) return;
+          const src = [entities.find(e => e.id === tgt.id), ...entities.filter(e => ids.includes(e.id))];
+          const ex = CAD.extents(src), tol = ex ? Math.max(ex.maxX - ex.minX, ex.maxY - ex.minY, 1) * 1e-7 : 1e-7;
+          const r = CAD.joinEnts(src, tol);
+          const mine = r.add.find(a => a.type === "pline") ;
+          if (!r.add.length || !mine) { log("결합할 수 있는 객체가 없습니다. 끝점이 맞닿아야 합니다."); selected.clear(); selected.add(tgt.id); render(); return; }
+          hist.push(JSON.stringify(targets()));
+          const rm = new Set(r.remove), keep = tgt.id; let joinedN = r.remove.length - 1;
+          change(() => { entities = entities.filter(e => !rm.has(e.id) || e.id === keep).map(e => e.id === keep ? { ...e, ...mine, id: keep, layer: e.layer } : e); r.add.filter(a => a !== mine).forEach(a => addEntity(a)); }, "PEDIT 결합");
+          tgt = entities.find(e => e.id === keep); selected.clear(); selected.add(keep); render();
+          log(`${Math.max(0, joinedN)}개의 세그먼트가 폴리선에 추가되었습니다.`); return;
+        }
+        selected.clear(); finish();
+      },
+    };
+    if (selected.size === 1) { const e = selEnts()[0]; if (e.type === "pline") tgt = e; }
+    return st;
+  },
   ARRAYPOLAR() { return selectThen(() => arrayPolar()); },
   HATCH() {
     const loops = [], used = new Set();
@@ -3058,33 +3189,48 @@ const COMMANDS = {
       text() { log("화면에서 객체를 클릭하세요."); } }), "변경할 객체 선택 [엔터=완료]:");
   },
   OFFSET() {
-    let d = null, target = null;
+    let d = null, target = null, ask = null;
+    const O = offsetOpt;
+    const make = (p, dd) => {
+      const q = CAD.offsetEntity(target, dd, p);
+      if (!q) log("간격띄우기 거리가 너무 커서 만들 수 없습니다.");
+      else { const t = target; change(() => { addEntity({ ...q, id: undefined, layer: O.layer === "C" ? curLayer : t.layer, ...(t.color ? { color: t.color, _keepColor: true } : {}) }); if (O.erase) entities = entities.filter(e => e.id !== t.id); }); }
+      target = null; selected.clear(); render();
+    };
     const st = {
-      prompt: () => d === null ? `간격띄우기 거리 지정${offsetDist ? ` <${offsetDist}>` : ""}:` : target ? "간격띄우기할 면의 점 지정:" : "간격띄우기할 객체 선택 [엔터=종료]:",
+      prompt: () => ask ? ask.prompt : d === null ? `간격띄우기 거리 지정 또는 [통과점(T)/지우기(E)/도면층(L)]${offsetDist ? ` <${offsetDist}>` : " <통과점>"}:`
+        : target ? (d === "T" ? "통과점 지정:" : "간격띄우기할 면의 점 지정:") : "간격띄우기할 객체 선택 [엔터=종료]:",
       text(t) {
-        if (d === null) { if (isNum(t) && +t > 0) { d = offsetDist = +t; } else log("거리는 0보다 큰 숫자여야 합니다."); return; }
+        const k = t.toUpperCase();
+        if (ask) return ask.set(k);
+        if (d === null) {
+          if (k === "T") { d = "T"; return; }
+          if (k === "E") { ask = { prompt: `간격띄우기 후 원본을 지우겠습니까? [예(Y)/아니오(N)] <${O.erase ? "예" : "아니오"}>:`, set: v => { if (v === "Y" || v === "N") { O.erase = v === "Y"; ask = null; } else if (!v) ask = null; else log("Y 또는 N을 입력하세요."); } }; return; }
+          if (k === "L") { ask = { prompt: `간격띄우기 객체의 도면층 옵션 입력 [현재(C)/원본(S)] <${O.layer === "C" ? "현재" : "원본"}>:`, set: v => { if (v === "C" || v === "S") { O.layer = v; ask = null; } else if (!v) ask = null; else log("C 또는 S를 입력하세요."); } }; return; }
+          if (isNum(t) && +t > 0) { d = offsetDist = +t; } else log("거리는 0보다 큰 숫자여야 합니다."); return;
+        }
         if (target) { const p = CAD.parsePoint(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다."); return; }
         log("화면에서 객체를 클릭하세요.");
       },
       pickOne(raw) {
+        if (ask) return;
         if (d === null) return log("먼저 거리를 입력하세요.");
-        if (target) return st.point(resolve(raw));
+        if (target) return st.point(d === "T" ? resolve(raw) : resolve(raw));
         const e = hitTest(raw);
         if (!e) return log("객체를 찾지 못했습니다.");
         target = e; selected.clear(); selected.add(e.id); render();
       },
       point(p) {
         if (!target) return st.pickOne(p);
-        const q = CAD.offsetEntity(target, d, p);
-        if (!q) log("간격띄우기 거리가 너무 커서 만들 수 없습니다.");
-        else change(() => addEntity({ ...q, id: undefined, layer: target.layer }));
-        target = null; selected.clear(); render();
+        if (d === "T") { const dd = CAD.distTo(target, p); if (!(dd > 1e-12)) { log("통과점이 객체 위에 있습니다."); return; } return make(p, dd); }
+        make(p, d);
       },
       enter() {
-        if (d === null && offsetDist) { d = offsetDist; return; }
+        if (ask) return ask.set("");
+        if (d === null) { d = offsetDist || "T"; return; }
         selected.clear(); finish();
       },
-      preview: () => target ? [CAD.offsetEntity(target, d, mouse.w)].filter(Boolean) : null,
+      preview: () => target ? [CAD.offsetEntity(target, d === "T" ? CAD.distTo(target, mouse.w) || 1e-9 : d, mouse.w)].filter(Boolean) : null,
     };
     return st;
   },
@@ -3109,7 +3255,7 @@ const COMMANDS = {
     };
   },
 };
-const ALIASES = { MA: "MATCHPROP", G: "GROUP", DI: "DIST", AA: "AREA", DAL: "DIMALIGNED", DAN: "DIMANGULAR", DRA: "DIMRADIUS", DDI: "DIMDIAMETER", BR: "BREAK", J: "JOIN", LEN: "LENGTHEN", DR: "DRAWORDER", POL: "POLYGON", SPL: "SPLINE", XL: "XLINE", PO: "POINT", DO: "DONUT", DIV: "DIVIDE", ME: "MEASURE", RC: "REVCLOUD", NEW: "QNEW", SAVE: "QSAVE", PRINT: "PLOT", EXPORT: "SAVEAS", B: "BLOCK", I: "INSERT", BE: "BEDIT", ATT: "ATTDEF", DETECT: "DETECT", DT: "TEXT", T: "MTEXT", MT: "MTEXT", DLI: "DIMLINEAR", MLD: "MLEADER", LE: "MLEADER", TB: "TABLE", ED: "TEXTEDIT", DDEDIT: "TEXTEDIT", LA: "LAYER", L: "LINE", PL: "PLINE", C: "CIRCLE", A: "ARC", REC: "RECTANG", EL: "ELLIPSE", E: "ERASE", U: "UNDO", Z: "ZOOM",
+const ALIASES = { AL: "ALIGN", PE: "PEDIT", MA: "MATCHPROP", G: "GROUP", DI: "DIST", AA: "AREA", DAL: "DIMALIGNED", DAN: "DIMANGULAR", DRA: "DIMRADIUS", DDI: "DIMDIAMETER", BR: "BREAK", J: "JOIN", LEN: "LENGTHEN", DR: "DRAWORDER", POL: "POLYGON", SPL: "SPLINE", XL: "XLINE", PO: "POINT", DO: "DONUT", DIV: "DIVIDE", ME: "MEASURE", RC: "REVCLOUD", NEW: "QNEW", SAVE: "QSAVE", PRINT: "PLOT", EXPORT: "SAVEAS", B: "BLOCK", I: "INSERT", BE: "BEDIT", ATT: "ATTDEF", DETECT: "DETECT", DT: "TEXT", T: "MTEXT", MT: "MTEXT", DLI: "DIMLINEAR", MLD: "MLEADER", LE: "MLEADER", TB: "TABLE", ED: "TEXTEDIT", DDEDIT: "TEXTEDIT", LA: "LAYER", L: "LINE", PL: "PLINE", C: "CIRCLE", A: "ARC", REC: "RECTANG", EL: "ELLIPSE", E: "ERASE", U: "UNDO", Z: "ZOOM",
   H: "HATCH", BH: "HATCH", F: "FILLET", CHA: "CHAMFER", S: "STRETCH", AR: "ARRAY",
   M: "MOVE", CO: "COPY", CP: "COPY", RO: "ROTATE", SC: "SCALE", MI: "MIRROR", O: "OFFSET", TR: "TRIM", EX: "EXTEND", X: "EXPLODE" };
 
@@ -3147,24 +3293,71 @@ function modifySteps(kind) {
   const prev = f => f ? selEnts().map(e => CAD.transform(e, f)) : null;
   const n = selected.size;
   const baseStep = { prompt: "기준점 지정:", point: q => { base = q; return true; } };
-  if (kind === "move" || kind === "copy") return stepper([baseStep,
-    { get prompt() { return kind === "copy" ? "두 번째 점 지정 또는 [엔터=종료]:" : "두 번째 점 지정:"; }, base: () => base,
-      point: q => { apply(CAD.XF.move(q.x - base.x, q.y - base.y), kind === "copy"); if (kind === "copy") { log(`${n}개를 복사했습니다.`); return false; } return done(); },
-      preview: () => prev(CAD.XF.move(mouse.w.x - base.x, mouse.w.y - base.y)),
-      enter: () => done() }]);
-  if (kind === "rotate") return stepper([baseStep,
-    { get prompt() { return copyMode ? "회전 각도 지정 (복사):" : "회전 각도 지정 또는 [복사(C)]:"; }, base: () => base,
-      opts: { C: () => { copyMode = true; log("선택한 객체의 사본을 회전합니다."); } },
-      value: v => { apply(CAD.XF.rotate(base, v * Math.PI / 180), copyMode); return done(); },
-      point: q => { apply(CAD.XF.rotate(base, CAD.ang(base, q)), copyMode); return done(); },
-      preview: () => prev(CAD.XF.rotate(base, CAD.ang(base, mouse.w))), bad: "각도(도)나 점을 입력하세요." }]);
+  if (kind === "move" || kind === "copy") {
+    let step = "base", arrN = 0, fit = false;
+    const place = (dx, dy) => {
+      if (kind === "move") { apply(CAD.XF.move(dx, dy), false); return done(); }
+      const src = selEnts(), out = [];
+      if (arrN > 1) { const k1 = fit ? 1 / (arrN - 1) : 1; for (let k = 1; k < arrN; k++) out.push(...src.map(e => CAD.transform(e, CAD.XF.move(dx * k * k1, dy * k * k1)))); }
+      else out.push(...src.map(e => CAD.transform(e, CAD.XF.move(dx, dy))));
+      change(() => addCopies(out)); log(`${out.length}개를 복사했습니다.`);
+      if (arrN > 1) { arrN = 0; fit = false; step = "second"; }
+      return false;
+    };
+    const prevArr = (dx, dy) => { if (arrN > 1) { const k1 = fit ? 1 / (arrN - 1) : 1, out = []; for (let k = 1; k < arrN; k++) out.push(...(prev(CAD.XF.move(dx * k * k1, dy * k * k1)) || [])); return out; } return prev(CAD.XF.move(dx, dy)); };
+    const st = {
+      prompt: () => ({ base: `기준점 지정 또는 [변위(D)] <변위>:`, disp: `변위 지정 <${lastDisp.x},${lastDisp.y}>:`, arr: "배열할 항목 수 입력:",
+        second: kind === "copy" ? (arrN > 1 ? `두 번째 점 지정 또는 [맞춤(F)]:` : "두 번째 점 지정 또는 [배열(A)/엔터=종료]:") : "두 번째 점 지정 또는 [엔터=첫 번째 점을 변위로 사용]:" }[step]),
+      base: () => step === "second" ? base : null,
+      point(q) { lastPt = q;
+        if (step === "base") { base = q; step = "second"; return; }
+        if (step === "disp") { lastDisp = { x: q.x, y: q.y }; place(q.x, q.y); if (kind === "copy") done(); return; }
+        if (step === "second") { place(q.x - base.x, q.y - base.y); } },
+      text(t) { const k = t.toUpperCase();
+        if (step === "base" && k === "D") { step = "disp"; return; }
+        if (step === "arr") { if (Number.isInteger(+t) && +t >= 2 && +t <= 10000) { arrN = +t; step = "second"; } else log("2 이상의 정수를 입력하세요."); return; }
+        if (step === "second" && kind === "copy" && k === "A" && arrN <= 1) { step = "arr"; return; }
+        if (step === "second" && kind === "copy" && k === "F" && arrN > 1) { fit = true; return; }
+        if (step === "disp") { const p = CAD.parsePoint(t, null); if (p) return st.point(p); return log("변위를 x,y로 입력하세요."); }
+        const p = pointFromText(t, st.base()); if (p) st.point(p); else log("잘못된 점 입력입니다."); },
+      enter() {
+        if (step === "base" || step === "disp") { const d = lastDisp; place(d.x, d.y); if (kind === "copy") done(); return; }
+        if (step === "arr") { step = "second"; return; }
+        if (step === "second" && kind === "move") { lastDisp = { x: base.x, y: base.y }; place(base.x, base.y); return; }
+        done(); },
+      preview: () => step === "second" ? prevArr(mouse.w.x - base.x, mouse.w.y - base.y) : null,
+    };
+    return st;
+  }
+  if (kind === "rotate") {
+    let st, ref = null, refP = null;
+    const doRot = a => { apply(CAD.XF.rotate(base, a), copyMode); return done(); };
+    st = stepper([baseStep,
+      { get prompt() { return copyMode ? "회전 각도 지정 (복사) 또는 [참조(R)]:" : "회전 각도 지정 또는 [복사(C)/참조(R)]:"; }, base: () => base,
+        opts: { C: () => { copyMode = true; log("선택한 객체의 사본을 회전합니다."); }, R: () => true },
+        value: v => doRot(v * Math.PI / 180), point: q => doRot(CAD.ang(base, q)),
+        preview: () => prev(CAD.XF.rotate(base, CAD.ang(base, mouse.w))), bad: "각도(도)나 점을 입력하세요." },
+      { prompt: "참조 각도를 지정 <0>:", value: v => { ref = v * Math.PI / 180; st.goto(4); return false; }, point: q => { refP = q; return true; }, enter: () => { ref = 0; st.goto(4); } },
+      { prompt: "두 번째 점을 지정:", base: () => refP, point: q => { if (!CAD.dist(q, refP)) { log("두 점이 달라야 합니다."); return false; } ref = CAD.ang(refP, q); return true; } },
+      { prompt: "새 각도 지정:", base: () => base, value: v => doRot(v * Math.PI / 180 - ref), point: q => doRot(CAD.ang(base, q) - ref),
+        preview: () => prev(CAD.XF.rotate(base, CAD.ang(base, mouse.w) - ref)) },
+    ]);
+    return st;
+  }
   if (kind === "scale") {
+    let st, ref = null, refP = null;
     const ok = k => { if (!(k > 0) || !isFinite(k)) { log("축척 비율은 0보다 커야 합니다."); return false; } apply(CAD.XF.scale(base, k), copyMode); return done(); };
-    return stepper([baseStep,
-      { get prompt() { return copyMode ? "축척 비율 지정 (복사):" : "축척 비율 지정 또는 [복사(C)]:"; }, base: () => base,
-        opts: { C: () => { copyMode = true; log("선택한 객체의 사본의 축척을 바꿉니다."); } },
+    st = stepper([baseStep,
+      { get prompt() { return copyMode ? "축척 비율 지정 (복사) 또는 [참조(R)]:" : "축척 비율 지정 또는 [복사(C)/참조(R)]:"; }, base: () => base,
+        opts: { C: () => { copyMode = true; log("선택한 객체의 사본의 축척을 바꿉니다."); }, R: () => true },
         value: v => ok(v), point: q => ok(CAD.dist(base, q)),
-        preview: () => { const k = CAD.dist(base, mouse.w); return k > 0 ? prev(CAD.XF.scale(base, k)) : null; }, bad: "축척 비율이나 점을 입력하세요." }]);
+        preview: () => { const k = CAD.dist(base, mouse.w); return k > 0 ? prev(CAD.XF.scale(base, k)) : null; }, bad: "축척 비율이나 점을 입력하세요." },
+      { prompt: "참조 길이 지정 <1>:", value: v => { if (!(v > 0)) { log("0보다 커야 합니다."); return false; } ref = v; st.goto(4); return false; }, point: q => { refP = q; return true; }, enter: () => { ref = 1; st.goto(4); } },
+      { prompt: "두 번째 점을 지정:", base: () => refP, point: q => { ref = CAD.dist(q, refP); if (!ref) { log("두 점이 달라야 합니다."); return false; } return true; } },
+      { prompt: "새 길이 지정:", base: () => base, value: v => ok(v / ref), point: q => ok(CAD.dist(base, q) / ref),
+        preview: () => { const k = CAD.dist(base, mouse.w) / ref; return k > 0 ? prev(CAD.XF.scale(base, k)) : null; } },
+    ]);
+    return st;
   }
   // mirror
   let m2 = null;
@@ -3353,13 +3546,18 @@ $("detect-close").addEventListener("click", () => { $("detect-pal").hidden = tru
 /* 모깎기 / 모따기 */
 function cornerCmd(kind) {
   const isF = kind === "fillet";
-  let first = null, p1 = null, ask = null;
-  log(isF ? `현재 설정: 모드 = 자르기, 반지름 = ${filletR}` : `현재 설정: 거리1 = ${chamD[0]}, 거리2 = ${chamD[1]}`);
+  let first = null, p1 = null, ask = null, multi = false, polyMode = false;
+  log(isF ? `현재 설정: 모드 = ${cornerTrim ? "자르기" : "자르지 않기"}, 반지름 = ${filletR}` : `현재 설정: 모드 = ${cornerTrim ? "자르기" : "자르지 않기"}, 거리1 = ${chamD[0]}, 거리2 = ${chamD[1]}`);
   const st = {
-    prompt: () => ask ? ask.prompt() : first ? (isF ? "두 번째 객체 선택:" : "두 번째 선 선택:") : (isF ? "첫 번째 객체 선택 또는 [반지름(R)]:" : "첫 번째 선 선택 또는 [거리(D)]:"),
+    prompt: () => ask ? ask.prompt() : polyMode ? "2D 폴리선 선택:" : first ? (isF ? "두 번째 객체 선택:" : "두 번째 선 선택:")
+      : (isF ? "첫 번째 객체 선택 또는 [폴리선(P)/반지름(R)/자르기(T)/다중(M)]:" : "첫 번째 선 선택 또는 [폴리선(P)/거리(D)/자르기(T)/다중(M)]:"),
     text(t) {
       const k = t.toUpperCase();
       if (ask) return ask.set(t);
+      if (!first && k === "M") { multi = true; log("다중 모드: 엔터로 끝냅니다."); return; }
+      if (!first && k === "P") { polyMode = true; return; }
+      if (!first && k === "T") { ask = { prompt: () => `자르기 모드 옵션 입력 [자르기(T)/자르지 않기(N)] <${cornerTrim ? "자르기" : "자르지 않기"}>:`,
+        set: v => { const K = v.toUpperCase(); if (K === "T" || K === "N") { cornerTrim = K === "T"; ask = null; } else log("T 또는 N을 입력하세요."); } }; return; }
       if (!first && isF && k === "R") { ask = { prompt: () => `모깎기 반지름 지정 <${filletR}>:`, set: v => { if (isNum(v) && +v >= 0) { filletR = +v; ask = null; } else log("0 이상의 숫자를 입력하세요."); } }; return; }
       if (!first && !isF && k === "D") {
         ask = { prompt: () => `첫 번째 모따기 거리 지정 <${chamD[0]}>:`, set: v => {
@@ -3371,25 +3569,63 @@ function cornerCmd(kind) {
       }
       log("화면에서 선을 클릭하세요.");
     },
-    enter() { if (ask) { ask = null; return; } finish(); },
+    enter() { if (ask) { ask = null; return; } if (polyMode) { polyMode = false; return; } selected.clear(); finish(); },
     pickOne(raw) {
       if (ask) return;
       const e = hitTest(raw);
       if (!e) return log("객체를 찾지 못했습니다.");
-      if (e.type !== "line") return log("지금은 선(LINE)만 모깎기/모따기할 수 있습니다.");
+      if (polyMode) {
+        if (e.type !== "pline") return log("폴리선을 선택하세요.");
+        const r = plineCorners(e, isF, filletR, chamD[0], chamD[1]);
+        if (!r.n) return log(isF && !filletR ? "반지름이 0이면 바꿀 꼭짓점이 없습니다." : "모서리가 너무 짧거나 바꿀 꼭짓점이 없습니다.");
+        change(() => { entities = entities.map(o => o.id === e.id ? { ...o, pts: r.pts } : o); });
+        log(`${r.n}개의 선이 ${isF ? "모깎기" : "모따기"}되었습니다.`); polyMode = false;
+        if (!multi) finish(); return;
+      }
+      if (e.type !== "line") return log("선(LINE)만 모깎기/모따기할 수 있습니다. 폴리선은 P 옵션을 쓰세요.");
       if (!first) { first = e; p1 = raw; selected.clear(); selected.add(e.id); render(); return; }
       if (e.id === first.id) return log("다른 선을 고르세요.");
       const r = isF ? CAD.filletLines(first, p1, e, raw, filletR) : CAD.chamferLines(first, p1, e, raw, chamD[0], chamD[1]);
       if (typeof r === "string") return log(r);
       const a = first, lay = first.layer;
       change(() => {
-        entities = entities.map(o => o.id === a.id ? { ...r.a, id: a.id, layer: a.layer } : o.id === e.id ? { ...r.b, id: e.id, layer: e.layer } : o);
+        if (cornerTrim) entities = entities.map(o => o.id === a.id ? { ...a, ...r.a, id: a.id, layer: a.layer } : o.id === e.id ? { ...e, ...r.b, id: e.id, layer: e.layer } : o);
         if (r.extra) addEntity({ ...r.extra, layer: lay });
       });
-      selected.clear(); finish();
+      selected.clear();
+      if (multi) { first = null; p1 = null; render(); } else finish();
     },
   };
   return st;
+}
+
+// 폴리선의 모든 꼭짓점 모깎기·모따기
+function plineCorners(e, isF, r, d1, d2) {
+  const P = e.pts, n = P.length, out = []; let cnt = 0;
+  for (let i = 0; i < n; i++) {
+    const C = P[i];
+    if (!e.closed && (i === 0 || i === n - 1)) { out.push(C); continue; }
+    const A = P[(i - 1 + n) % n], B = P[(i + 1) % n], la = CAD.dist(C, A), lb = CAD.dist(C, B);
+    if (!la || !lb) { out.push(C); continue; }
+    const ua = { x: (A.x - C.x) / la, y: (A.y - C.y) / la }, ub = { x: (B.x - C.x) / lb, y: (B.y - C.y) / lb };
+    const th = Math.acos(Math.max(-1, Math.min(1, ua.x * ub.x + ua.y * ub.y)));
+    if (th < 1e-6 || th > Math.PI - 1e-6) { out.push(C); continue; }
+    if (isF) {
+      if (!(r > 0)) { out.push(C); continue; }
+      const t = r / Math.tan(th / 2);
+      if (t > la / 2 + 1e-9 || t > lb / 2 + 1e-9) { out.push(C); continue; }
+      const p1 = { x: C.x + ua.x * t, y: C.y + ua.y * t }, p2 = { x: C.x + ub.x * t, y: C.y + ub.y * t };
+      const bl = Math.hypot(ua.x + ub.x, ua.y + ub.y), h = r / Math.sin(th / 2), O = { x: C.x + (ua.x + ub.x) / bl * h, y: C.y + (ua.y + ub.y) / bl * h };
+      const a0 = CAD.ang(O, p1); let dA = CAD.ang(O, p2) - a0; while (dA > Math.PI) dA -= CAD.TAU; while (dA < -Math.PI) dA += CAD.TAU;
+      const m = Math.max(4, Math.ceil(Math.abs(dA) / CAD.TAU * 64));
+      for (let k = 0; k <= m; k++) out.push({ x: O.x + r * Math.cos(a0 + dA * k / m), y: O.y + r * Math.sin(a0 + dA * k / m) });
+    } else {
+      if (!(d1 > 0 || d2 > 0) || d1 > la / 2 + 1e-9 || d2 > lb / 2 + 1e-9) { out.push(C); continue; }
+      out.push({ x: C.x + ua.x * d1, y: C.y + ua.y * d1 }, { x: C.x + ub.x * d2, y: C.y + ub.y * d2 });
+    }
+    cnt++;
+  }
+  return { pts: out, n: cnt };
 }
 
 /* 신축: 걸침 윈도우 안의 꼭짓점만 이동, 완전히 들어간 객체는 통째로 */
@@ -3453,6 +3689,33 @@ function arrayPolar() {
     { get prompt() { return `채울 각도 지정 (+=시계 반대 방향) <${fill}>:`; }, value: x => { if (x === 0) { log("0이 아닌 각도를 입력하세요."); return false; } fill = x; return make(); },
       enter: () => make(), bad: "각도를 숫자로 입력하세요." },
   ]);
+  return st;
+}
+
+function arrayPath() {
+  const src = selEnts();
+  let path = null, n = 6, align = true, step = "path";
+  const tangent = (L, d) => { const e = 1e-6 * Math.max(1, L), a = CAD.pointAlong(path, Math.max(0, d - e)), b = CAD.pointAlong(path, Math.min(L, d + e)); return Math.atan2(b.y - a.y, b.x - a.x); };
+  const items = () => {
+    const L = CAD.lengthOf(path), closed = CAD.isClosedEnt(path), sp = closed ? L / n : L / (n - 1), P0 = CAD.pointAlong(path, 0), a0 = tangent(L, 0), out = [];
+    for (let k = 1; k < n; k++) { const d = Math.min(L, sp * k), P = CAD.pointAlong(path, d), da = align ? tangent(L, d) - a0 : 0;
+      out.push(...src.map(e => { let q = CAD.transform(e, CAD.XF.move(P.x - P0.x, P.y - P0.y)); return da ? CAD.transform(q, CAD.XF.rotate(P, da)) : q; })); }
+    return out;
+  };
+  const make = () => { const out = items(); change(() => addCopies(out)); log(`경로 배열 ${n}개를 만들었습니다.`); selected.clear(); finish(); };
+  const st = {
+    prompt: () => ({ path: "경로 곡선 선택:", n: `항목 수 입력 <${n}>:`, al: `항목을 경로에 정렬하시겠습니까? [예(Y)/아니오(N)] <${align ? "예" : "아니오"}>:` }[step]),
+    pickOne(raw) { if (step !== "path") return; const e = hitTest(raw);
+      if (!e || !["line", "pline", "arc", "circle", "spline", "ellipse", "helix"].includes(e.type)) return log("선·폴리선·호·원·스플라인을 선택하세요.");
+      if (selected.has(e.id)) return log("배열할 객체가 아닌 경로를 선택하세요.");
+      path = e; step = "n"; },
+    text(t) { const k = t.toUpperCase();
+      if (step === "n") { if (Number.isInteger(+t) && +t >= 2 && +t <= 10000) { n = +t; step = "al"; } else log("2 이상의 정수를 입력하세요."); return; }
+      if (step === "al") { if (k === "Y" || k === "N") { align = k === "Y"; return make(); } return log("Y 또는 N을 입력하세요."); }
+      log("화면에서 경로를 클릭하세요."); },
+    enter() { if (step === "n") step = "al"; else if (step === "al") make(); else { selected.clear(); finish(); } },
+    preview: () => step !== "path" ? items() : null,
+  };
   return st;
 }
 
@@ -3704,6 +3967,8 @@ const ICON = {
   lockopen: '<rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>',
   layiso: '<path d="m12 4 8 4-8 4-8-4z"/><path d="M4 14l8 4 8-4" stroke-dasharray="2 2"/>',
   layuniso: '<path d="m12 4 8 4-8 4-8-4z"/><path d="M4 14l8 4 8-4"/>',
+  align: '<path d="M4 18 10 6M14 18h7M14 18l3-3M14 18l3 3"/><circle cx="4" cy="18" r="1.4"/><circle cx="10" cy="6" r="1.4"/>',
+  pedit: '<path d="M3 18 8 8l5 6 4-9"/><path d="m15 20 6-6-2-2-6 6v2z"/>',
   helix: '<path d="M12 12m-1 0a1 1 0 1 0 2 0a3 3 0 1 0-6 0a5 5 0 1 0 10 0a7 7 0 1 0-14 0"/>',
   spline: '<path d="M3 17c4-12 8 4 12-6s4-4 6-5"/><circle cx="3" cy="17" r="1.3"/><circle cx="21" cy="6" r="1.3"/>',
   xline: '<path d="M2 20 22 4"/><circle cx="12" cy="12" r="1.6"/>',
@@ -3757,11 +4022,11 @@ const RIBBON_HOME = [
       { cmd: "ROTATE", label: "회전", icon: "rotate", key: "RO" }, { cmd: "MIRROR", label: "대칭", icon: "mirror", key: "MI" }, { cmd: "SCALE", label: "축척", icon: "scale", key: "SC" },
       { cmd: "TRIM", label: "자르기", icon: "trim", key: "TR", menu: [["TRIM", "자르기"], ["EXTEND", "연장"]] },
       { cmd: "FILLET", label: "모깎기", icon: "fillet", key: "F", menu: [["FILLET", "모깎기"], ["CHAMFER", "모따기"]] },
-      { cmd: "ARRAY", label: "배열", icon: "array", key: "AR", menu: [["ARRAYRECT", "직사각형 배열"], ["ARRAYPOLAR", "원형 배열"]] },
+      { cmd: "ARRAY", label: "배열", icon: "array", key: "AR", menu: [["ARRAYRECT", "직사각형 배열"], ["ARRAYPATH", "경로 배열"], ["ARRAYPOLAR", "원형 배열"]] },
       { cmd: "ERASE", label: "지우기", icon: "erase", key: "E" }, { cmd: "EXPLODE", label: "분해", icon: "explode", key: "X" }, { cmd: "OFFSET", label: "간격띄우기", icon: "offset", key: "O" }],
     more: [{ cmd: "BREAK", label: "끊기", icon: "brk", key: "BR" }, { cmd: "BREAKATPOINT", label: "점에서 끊기", icon: "brkpt" },
       { cmd: "JOIN", label: "결합", icon: "join", key: "J" }, { cmd: "LENGTHEN", label: "길이 조정", icon: "lengthen", key: "LEN" },
-      { cmd: "REVERSE", label: "반전", icon: "reverse" }, { cmd: "OVERKILL", label: "겹치는 객체 삭제", icon: "overkill" },
+      { cmd: "REVERSE", label: "반전", icon: "reverse" }, { cmd: "ALIGN", label: "정렬", icon: "align", key: "AL" }, { cmd: "PEDIT", label: "폴리선 편집", icon: "pedit", key: "PE" }, { cmd: "OVERKILL", label: "겹치는 객체 삭제", icon: "overkill" },
       { cmd: "DRAWORDER", opt: "F", label: "맨 앞으로 가져오기", icon: "front" }, { cmd: "DRAWORDER", opt: "B", label: "맨 뒤로 보내기", icon: "back" }] },
   { title: "주석", large: [
       { cmd: "TEXT", label: "문자", icon: "text", key: "DT", menu: [["TEXT", "단일 행 문자"], ["MTEXT", "여러 줄 문자"]] },
