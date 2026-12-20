@@ -85,6 +85,22 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 #help dl{display:grid;grid-template-columns:auto 1fr;gap:.2rem .8rem;margin:0}
 #help dt{font-family:ui-monospace,Consolas,monospace;color:var(--accent)}
 #help dd{margin:0}
+#layers{position:absolute;z-index:2;top:.5rem;left:.5rem;max-width:calc(100% - 1rem);max-height:calc(100% - 1rem);display:flex;flex-direction:column;
+  background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.35);font-size:13px}
+#layers[hidden]{display:none}
+.lhead{display:flex;align-items:center;gap:.4rem;padding:.4rem .6rem;border-bottom:1px solid var(--line)}
+.lhead h2{font-size:.9rem;margin:0 auto 0 0}
+.lscroll{overflow:auto}
+#layers table{border-collapse:collapse}
+#layers th{font-weight:500;color:var(--muted);text-align:left;padding:.3rem .4rem;white-space:nowrap}
+#layers td{padding:.2rem .4rem;border-top:1px solid var(--line);white-space:nowrap}
+#layers input.lname{font:inherit;color:var(--text);background:transparent;border:1px solid transparent;border-radius:3px;padding:.15rem .3rem;width:9rem}
+#layers input.lname:focus{border-color:var(--accent);outline:none}
+#layers input[type=checkbox]{width:18px;height:18px}
+#layers select{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:3px}
+.lcur{width:28px;height:28px;padding:0}
+.csel{display:inline-flex;align-items:center;gap:.3rem}
+.sw{display:inline-block;width:12px;height:12px;border:1px solid var(--line)}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:none;touch-action:none}
 #console{border-top:1px solid var(--line);padding:.3rem .6rem;font-family:ui-monospace,Consolas,monospace;font-size:13px}
 #hist{margin:0;padding:0;list-style:none;height:4.2em;overflow-y:auto;color:var(--muted)}
@@ -158,6 +174,15 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stro
       <dt>휠 / 가운데 버튼·Shift+드래그</dt><dd>확대·축소 / 화면 이동</dd>
       <dt>F3 / F8</dt><dd>객체 스냅(끝점·중간점·중심·사분점) / 직교 모드</dd>
     </dl>
+  </section>
+  <section id="layers" hidden role="dialog" aria-labelledby="layers-title">
+    <div class="lhead"><h2 id="layers-title">도면층 특성 관리자</h2>
+      <button id="layer-new" type="button">새 도면층</button>
+      <button id="layers-close" type="button" aria-label="닫기">닫기</button></div>
+    <div class="lscroll"><table>
+      <thead><tr><th>현재</th><th>이름</th><th>켜기</th><th>동결</th><th>잠금</th><th>색상</th><th></th></tr></thead>
+      <tbody id="layers-body"></tbody>
+    </table></div>
   </section>
   <canvas id="cv" aria-label="도면 영역. 명령줄로 조작합니다." role="img"></canvas>
 </div>
@@ -366,18 +391,28 @@ function inRect(e, r, mode) {
 
 const fnum = n => Math.abs(n) < 1e-10 ? 0 : +n.toFixed(10);
 
-function toDXF(entities) {
-  const L = ["0", "SECTION", "2", "ENTITIES"];
-  for (const e of entities) if (TYPES[e.type]) L.push(...TYPES[e.type].dxf(e, fnum));
+// 오토캐드 색상 번호(ACI) → 화면 색 (7은 배경에 따라 흰/검)
+const ACI = { 1: "#ff0000", 2: "#ffff00", 3: "#00ff00", 4: "#00ffff", 5: "#0000ff", 6: "#ff00ff", 7: null, 8: "#808080", 9: "#c0c0c0" };
+function toDXF(entities, layers = [{ name: "0", color: 7, on: true, frozen: false, locked: false }]) {
+  const L = ["0", "SECTION", "2", "TABLES", "0", "TABLE", "2", "LAYER", "70", layers.length];
+  for (const l of layers) L.push("0", "LAYER", "2", l.name, "70", (l.frozen ? 1 : 0) | (l.locked ? 4 : 0), "62", l.on ? l.color : -l.color, "6", "CONTINUOUS");
+  L.push("0", "ENDTAB", "0", "ENDSEC", "0", "SECTION", "2", "ENTITIES");
+  for (const e of entities) if (TYPES[e.type]) {
+    const part = TYPES[e.type].dxf(e, fnum), lay = e.layer || "0";
+    // 각 엔티티의 도면층 코드(8) 값을 실제 도면층으로
+    for (let i = 0; i < part.length - 1; i += 2) if (part[i] === "8") part[i + 1] = lay;
+    L.push(...part);
+  }
   L.push("0", "ENDSEC", "0", "EOF");
   return L.join("\n") + "\n";
 }
 
-function toSVG(entities) {
+function toSVG(entities, layers = []) {
   const ex = extents(entities) || { minX: 0, minY: 0, maxX: 100, maxY: 100 };
   const pad = 10, w = ex.maxX - ex.minX + pad * 2, h = ex.maxY - ex.minY + pad * 2;
   const S = v => +(+v).toFixed(6), X = x => S(x - ex.minX + pad), Y = y => S(ex.maxY - y + pad);
-  const body = entities.filter(e => TYPES[e.type]).map(e => TYPES[e.type].svg(e, X, Y, S)).join("\n");
+  const col = e => { const l = layers.find(x => x.name === (e.layer || "0")); return l && ACI[l.color] ? ACI[l.color] : null; };
+  const body = entities.filter(e => TYPES[e.type]).map(e => { const t = TYPES[e.type].svg(e, X, Y, S), c = col(e); return c ? t.replace(/^<(\w+)/, `<$1 stroke="${c}"`) : t; }).join("\n");
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${S(w)} ${S(h)}" fill="none" stroke="black" stroke-width="${S(Math.max(w, h) / 1000)}">\n${body}\n</svg>\n`;
 }
 
@@ -601,13 +636,18 @@ function hangulToKeys(str) {
 
 return { TYPES, TAU, norm, ang, dist, parsePoint, hangulToKeys, segments, snapCandidates, nearestSnap, ortho, extents,
          segDist, distTo, inRect, circle3p, arc3p, arcFrom, ellipsePoint, toDXF, toSVG,
-         XF, transform, prims, lineHits, circleHits, cutsOn, trimAt, extendAt, offsetEntity };
+         ACI, XF, transform, prims, lineHits, circleHits, cutsOn, trimAt, extendAt, offsetEntity };
 })();
 
 /* ===== 앱 상태 ===== */
 const $ = id => document.getElementById(id);
 const cv = $("cv"), ctx = cv.getContext("2d");
 let entities = [], nextId = 1;
+let layers = [{ name: "0", color: 7, on: true, frozen: false, locked: false }], curLayer = "0";
+const layerOf = e => layers.find(l => l.name === (e.layer || "0")) || layers[0];
+const isVisible = e => { const l = layerOf(e); return l.on && !l.frozen; };
+const isPickable = e => isVisible(e) && !layerOf(e).locked;
+const visEnts = () => entities.filter(isVisible);
 const view = { ox: 60, oy: 0, scale: 1 };
 let W = 0, H = 0, dpr = 1, firstLayout = true;
 const mouse = { s: null, w: { x: 0, y: 0 }, snap: null, inside: false };
@@ -711,12 +751,16 @@ function render() {
   // 엔티티
   ctx.lineWidth = 1.2;
   for (const e of entities) {
-    const sel = selected.has(e.id);
-    ctx.strokeStyle = sel ? colors.sel : colors.ent;
+    if (!isVisible(e)) continue;
+    const sel = selected.has(e.id), l = layerOf(e);
+    ctx.strokeStyle = sel ? colors.sel : (CAD.ACI[l.color] || colors.ent);
+    ctx.globalAlpha = l.locked ? 0.45 : 1; // 잠긴 도면층은 흐리게
     ctx.setLineDash(sel ? [6, 4] : []);
     drawEntity(e);
   }
+  ctx.globalAlpha = 1;
   ctx.setLineDash([]);
+  syncLayerSelect();
   // 미리보기
   const ov = overlay();
   if (ov) { ctx.strokeStyle = colors.preview; ctx.setLineDash([4, 3]); ov.forEach(drawEntity); ctx.setLineDash([]); }
@@ -789,19 +833,22 @@ function log(msg) {
 }
 function setPrompt(t) { promptEl.textContent = t; }
 
+const snapshot = () => JSON.stringify({ entities, layers, curLayer });
+function restore(str) { const d = JSON.parse(str); entities = d.entities; layers = d.layers; curLayer = d.curLayer; selected.clear(); refreshLayerUI(); }
 function change(fn) {
-  undoStack.push(JSON.stringify(entities));
+  undoStack.push(snapshot());
   if (undoStack.length > 500) undoStack.shift();
   redoStack.length = 0;
   fn();
   save(); render();
 }
-function addEntity(e) { e.id = nextId++; entities.push(e); return e; }
+function addEntity(e) { e.id = nextId++; if (!e.layer) e.layer = curLayer; entities.push(e); return e; }
 
 function hitTest(raw) {
   const tol = 6 / view.scale;
   let best = null, bd = tol;
   for (const e of entities) {
+    if (!isPickable(e)) continue;
     const d = CAD.distTo(e, raw);
     if (d <= bd) { bd = d; best = e; }
   }
@@ -810,7 +857,7 @@ function hitTest(raw) {
 
 function basePoint() { return cmd && cmd.base ? cmd.base() : null; }
 function resolve(raw) {
-  if (snapOn) { const s = CAD.nearestSnap(raw, entities, 10 / view.scale); if (s) return s; }
+  if (snapOn) { const s = CAD.nearestSnap(raw, visEnts(), 10 / view.scale); if (s) return s; }
   const b = basePoint();
   return orthoOn && b ? CAD.ortho(b, raw) : raw;
 }
@@ -1018,13 +1065,29 @@ const COMMANDS = {
       if (pl.length) change(() => {
         const ids = new Set(pl.map(e => e.id));
         entities = entities.filter(e => !ids.has(e.id));
-        for (const e of pl) for (const [a, b] of CAD.segments(e)) addEntity({ type: "line", x1: a.x, y1: a.y, x2: b.x, y2: b.y });
+        for (const e of pl) for (const [a, b] of CAD.segments(e)) addEntity({ type: "line", x1: a.x, y1: a.y, x2: b.x, y2: b.y, layer: e.layer });
       });
       const rest = src.length - pl.length;
       log(`${pl.length}개를 분해했습니다.` + (rest ? ` ${rest}개는 분해할 수 없는 객체입니다.` : ""));
       selected.clear(); render();
       return null;
     });
+  },
+  LAYER() { openLayers(); return null; },
+  LAYMCUR() {
+    return { prompt: () => "현재로 설정할 도면층의 객체 선택:",
+      pickOne(raw) { const e = hitTest(raw); if (!e) return log("객체를 찾지 못했습니다."); setCurrentLayer(e.layer || "0"); log(`${curLayer}이(가) 현재 도면층이 되었습니다.`); finish(); },
+      text() { log("화면에서 객체를 클릭하세요."); } };
+  },
+  LAYMCH() {
+    return selectThen(() => ({ prompt: () => "대상 도면층의 객체 선택:",
+      pickOne(raw) {
+        const t = hitTest(raw); if (!t) return log("객체를 찾지 못했습니다.");
+        const ids = new Set(selected), n = ids.size;
+        change(() => { entities = entities.map(e => ids.has(e.id) ? { ...e, layer: t.layer || "0" } : e); });
+        log(`${n}개 객체를 도면층 ${t.layer || "0"}(으)로 바꿨습니다.`); selected.clear(); finish();
+      },
+      text() { log("화면에서 객체를 클릭하세요."); } }), "변경할 객체 선택 [엔터=완료]:");
   },
   OFFSET() {
     let d = null, target = null;
@@ -1046,7 +1109,7 @@ const COMMANDS = {
         if (!target) return st.pickOne(p);
         const q = CAD.offsetEntity(target, d, p);
         if (!q) log("간격띄우기 거리가 너무 커서 만들 수 없습니다.");
-        else change(() => addEntity({ ...q, id: undefined }));
+        else change(() => addEntity({ ...q, id: undefined, layer: target.layer }));
         target = null; selected.clear(); render();
       },
       enter() {
@@ -1059,14 +1122,14 @@ const COMMANDS = {
   },
   UNDO() {
     if (!undoStack.length) return log("되돌릴 작업이 없습니다."), null;
-    redoStack.push(JSON.stringify(entities));
-    entities = JSON.parse(undoStack.pop()); selected.clear(); save(); render();
+    redoStack.push(snapshot());
+    restore(undoStack.pop()); save(); render();
     return null;
   },
   REDO() {
     if (!redoStack.length) return log("다시 실행할 작업이 없습니다."), null;
-    undoStack.push(JSON.stringify(entities));
-    entities = JSON.parse(redoStack.pop()); selected.clear(); save(); render();
+    undoStack.push(snapshot());
+    restore(redoStack.pop()); save(); render();
     return null;
   },
   ZOOM() {
@@ -1076,7 +1139,7 @@ const COMMANDS = {
     };
   },
 };
-const ALIASES = { L: "LINE", PL: "PLINE", C: "CIRCLE", A: "ARC", REC: "RECTANG", EL: "ELLIPSE", E: "ERASE", U: "UNDO", Z: "ZOOM",
+const ALIASES = { LA: "LAYER", L: "LINE", PL: "PLINE", C: "CIRCLE", A: "ARC", REC: "RECTANG", EL: "ELLIPSE", E: "ERASE", U: "UNDO", Z: "ZOOM",
   M: "MOVE", CO: "COPY", CP: "COPY", RO: "ROTATE", SC: "SCALE", MI: "MIRROR", O: "OFFSET", TR: "TRIM", EX: "EXTEND", X: "EXPLODE" };
 
 /* 아직 없는 명령: 이름, 단계 */
@@ -1084,7 +1147,6 @@ const TODO = {
   HATCH: ["해치", 4, "H"], FILLET: ["모깎기", 4, "F"], CHAMFER: ["모따기", 4, "CHA"],
   STRETCH: ["신축", 4, "S"], ARRAY: ["배열", 4, "AR"],
   TEXT: ["문자", 5, "DT"], MTEXT: ["여러 줄 문자", 5, "T"], DIM: ["치수", 5, "DIM"], DIMLINEAR: ["선형 치수", 5, "DLI"], MLEADER: ["지시선", 5, "MLD"], TABLE: ["테이블", 5, "TB"],
-  LAYER: ["도면층 특성", 3, "LA"], LAYMCUR: ["현재로 설정", 3, ""], LAYMCH: ["도면층 일치", 3, ""],
   INSERT: ["삽입", 6, "I"], DETECT: ["탐지", 6, ""], BLOCK: ["블록 작성", 6, "B"], BEDIT: ["블록 편집", 6, "BE"], EATTEDIT: ["속성 편집", 6, ""],
 };
 for (const [k, [, , a]] of Object.entries(TODO)) if (a && !ALIASES[a]) ALIASES[a] = k;
@@ -1161,7 +1223,7 @@ function pickEach(promptText, fn) {
       if (typeof r === "string") return log(r);
       change(() => {
         const i = entities.findIndex(o => o.id === e.id), list = Array.isArray(r) ? r : [r];
-        const repl = list.map((q, k) => k === 0 ? { ...q, id: e.id } : { ...q, id: nextId++ });
+        const repl = list.map((q, k) => ({ ...q, id: k === 0 ? e.id : nextId++, layer: e.layer }));
         entities.splice(i, 1, ...repl);
       });
     },
@@ -1181,7 +1243,7 @@ function boxSelectScreen(a, b) {
   const wa = s2w(a), wb = s2w(b), mode = b.x >= a.x ? "window" : "crossing";
   const r = { minX: Math.min(wa.x, wb.x), minY: Math.min(wa.y, wb.y), maxX: Math.max(wa.x, wb.x), maxY: Math.max(wa.y, wb.y) };
   let n = 0;
-  for (const e of entities) if (CAD.inRect(e, r, mode)) { if (!selected.has(e.id)) n++; selected.add(e.id); }
+  for (const e of entities) if (isPickable(e) && CAD.inRect(e, r, mode)) { if (!selected.has(e.id)) n++; selected.add(e.id); }
   selBox = null;
   if (cmd && cmd.pick) log(`${n}개를 찾음`);
   render();
@@ -1248,7 +1310,7 @@ function updateMouse(ev) {
   mouse.s = { x: ev.offsetX, y: ev.offsetY };
   mouse.inside = true;
   const raw = s2w(mouse.s);
-  mouse.snap = snapOn && !selBox ? CAD.nearestSnap(raw, entities, 10 / view.scale) : null;
+  mouse.snap = snapOn && !selBox ? CAD.nearestSnap(raw, visEnts(), 10 / view.scale) : null;
   mouse.w = resolve(raw);
   $("coords").textContent = `${mouse.w.x.toFixed(4)}, ${mouse.w.y.toFixed(4)}`;
   return raw;
@@ -1419,7 +1481,15 @@ function buildRibbon() {
     for (const it of p.large || []) body.appendChild(buildButton(it, "L"));
     const smalls = el("div", { class: "smalls" });
     if (p.layerBox) {
-      const sel = el("select", { id: "layer-select", "aria-label": "현재 도면층", disabled: "", title: "도면층은 3단계에서 추가 예정입니다." }, [el("option", { text: "0" })]);
+      const sel = el("select", { id: "layer-select", "aria-label": "도면층", title: "객체를 선택하지 않았으면 현재 도면층을, 선택했으면 그 객체의 도면층을 바꿉니다." });
+      sel.addEventListener("change", () => {
+        if (selected.size) {
+          const ids = new Set(selected), n = ids.size;
+          change(() => { entities = entities.map(e => ids.has(e.id) ? { ...e, layer: sel.value } : e); });
+          log(`${n}개 객체를 도면층 ${sel.value}(으)로 옮겼습니다.`); selected.clear(); render();
+        } else setCurrentLayer(sel.value);
+        cmdInput.focus();
+      });
       smalls.appendChild(el("div", { class: "layer" }, [sel]));
     }
     for (const it of p.small || []) smalls.appendChild(buildButton(it, "S"));
@@ -1474,14 +1544,104 @@ document.querySelectorAll(".tab[data-tab]").forEach(t => t.addEventListener("cli
   log(`${t.dataset.tab} 탭은 아직 준비 중입니다. 지금은 홈 탭을 사용하세요.`); cmdInput.focus();
 }));
 
+/* ===== 도면층 UI ===== */
+const COLOR_NAMES = { 1: "빨간색", 2: "노란색", 3: "초록색", 4: "하늘색", 5: "파란색", 6: "자홍색", 7: "흰색/검은색", 8: "회색", 9: "밝은 회색" };
+function setCurrentLayer(name) {
+  const l = layers.find(x => x.name === name); if (!l) return;
+  if (l.frozen) { log("동결된 도면층은 현재로 설정할 수 없습니다."); return; }
+  curLayer = name; save(); refreshLayerUI();
+}
+function updateLayer(name, patch) {
+  const l = layers.find(x => x.name === name); if (!l) return;
+  if (patch.frozen && name === curLayer) { log("현재 도면층은 동결할 수 없습니다."); refreshLayerUI(); return; }
+  change(() => { layers = layers.map(x => x.name === name ? { ...x, ...patch } : x); });
+  for (const e of entities) if (selected.has(e.id) && !isPickable(e)) selected.delete(e.id);
+  refreshLayerUI(); render();
+}
+function renameLayer(oldName, newName) {
+  newName = newName.trim();
+  if (oldName === newName) return;
+  if (oldName === "0") { log("도면층 0의 이름은 바꿀 수 없습니다."); refreshLayerUI(); return; }
+  if (!newName || /[<>\/\\":;?*|,=`]/.test(newName)) { log("도면층 이름이 올바르지 않습니다."); refreshLayerUI(); return; }
+  if (layers.some(x => x.name === newName)) { log(`이미 있는 이름입니다: ${newName}`); refreshLayerUI(); return; }
+  change(() => {
+    layers = layers.map(x => x.name === oldName ? { ...x, name: newName } : x);
+    entities = entities.map(e => (e.layer || "0") === oldName ? { ...e, layer: newName } : e);
+    if (curLayer === oldName) curLayer = newName;
+  });
+  refreshLayerUI();
+}
+function newLayer() {
+  let k = 1; while (layers.some(x => x.name === "도면층" + k)) k++;
+  const name = "도면층" + k;
+  change(() => { layers = [...layers, { name, color: 7, on: true, frozen: false, locked: false }]; });
+  refreshLayerUI();
+  const inp = document.querySelector(`#layers tr[data-name="${CSS.escape(name)}"] input.lname`); if (inp) { inp.focus(); inp.select(); }
+}
+function deleteLayer(name) {
+  if (name === "0") return log("도면층 0은 삭제할 수 없습니다.");
+  if (name === curLayer) return log("현재 도면층은 삭제할 수 없습니다.");
+  if (entities.some(e => (e.layer || "0") === name)) return log(`도면층 ${name}은(는) 사용 중이라 삭제할 수 없습니다.`);
+  change(() => { layers = layers.filter(x => x.name !== name); });
+  refreshLayerUI();
+}
+function syncLayerSelect() {
+  const sel = $("layer-select"); if (!sel) return;
+  // 선택된 객체들이 한 도면층이면 그 도면층을, 아니면 현재 도면층을 보여 줌 (오토캐드와 같음)
+  const ls = new Set(entities.filter(e => selected.has(e.id)).map(e => e.layer || "0"));
+  const show = ls.size === 1 ? [...ls][0] : curLayer;
+  if (sel.value !== show) sel.value = show;
+}
+function refreshLayerUI() {
+  const sel = $("layer-select");
+  if (sel) {
+    sel.replaceChildren(...layers.map(l => el("option", { value: l.name, text: l.name })));
+    syncLayerSelect();
+  }
+  const body = $("layers-body"); if (!body) return;
+  body.replaceChildren(...layers.map(l => {
+    const tr = el("tr", { "data-name": l.name });
+    const cur = el("button", { type: "button", class: "lcur", "aria-pressed": String(l.name === curLayer), "aria-label": `${l.name} 현재로 설정`, title: "현재로 설정", text: l.name === curLayer ? "✓" : "" });
+    const name = el("input", { class: "lname", value: l.name, "aria-label": "도면층 이름", ...(l.name === "0" ? { readonly: "" } : {}) });
+    const chk = (cls, on, label) => { const c = el("input", { type: "checkbox", class: cls, "aria-label": `${l.name} ${label}` }); c.checked = on; return c; };
+    const color = el("select", { class: "lcolor", "aria-label": `${l.name} 색상` },
+      Object.entries(COLOR_NAMES).map(([v, t]) => el("option", { value: v, text: t })));
+    color.value = String(l.color);
+    const sw = el("span", { class: "sw" }); sw.style.background = CAD.ACI[l.color] || "var(--ent)";
+    const del = el("button", { type: "button", class: "ldel", "aria-label": `${l.name} 삭제`, title: "도면층 삭제", text: "삭제" });
+    cur.addEventListener("click", () => { setCurrentLayer(l.name); });
+    name.addEventListener("change", () => renameLayer(l.name, name.value));
+    name.addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); name.blur(); renameLayer(l.name, name.value); } });
+    const on = chk("lon", l.on, "켜기"), frz = chk("lfrz", l.frozen, "동결"), lock = chk("llock", l.locked, "잠금");
+    on.addEventListener("change", () => updateLayer(l.name, { on: on.checked }));
+    frz.addEventListener("change", () => updateLayer(l.name, { frozen: frz.checked }));
+    lock.addEventListener("change", () => updateLayer(l.name, { locked: lock.checked }));
+    color.addEventListener("change", () => updateLayer(l.name, { color: +color.value }));
+    del.addEventListener("click", () => deleteLayer(l.name));
+    for (const node of [cur, name, on, frz, lock, el("span", { class: "csel" }, [sw, color]), del]) tr.appendChild(el("td", {}, [node]));
+    return tr;
+  }));
+}
+function openLayers() { $("layers").hidden = false; refreshLayerUI(); $("layer-new").focus(); }
+function closeLayers() { $("layers").hidden = true; cmdInput.focus(); }
+$("layer-new").addEventListener("click", newLayer);
+$("layers-close").addEventListener("click", closeLayers);
+$("layers").addEventListener("keydown", ev => { if (ev.key === "Escape") { ev.stopPropagation(); closeLayers(); } });
+
 /* ===== 저장 / 내보내기 ===== */
 const KEY = "minicad.v1";
-save = () => { try { localStorage.setItem(KEY, JSON.stringify({ entities })); } catch (e) { /* 저장 공간 부족 등은 무시 */ } };
+save = () => { try { localStorage.setItem(KEY, JSON.stringify({ entities, layers, curLayer })); } catch (e) { /* 저장 공간 부족 등은 무시 */ } };
 function load() {
   let data = null;
   try { data = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { data = null; }
   const valid = e => e && typeof e.id === "number" && CAD.TYPES[e.type] && CAD.TYPES[e.type].valid(e);
   entities = data && Array.isArray(data.entities) ? data.entities.filter(valid) : [];
+  const okL = l => l && typeof l.name === "string" && l.name && CAD.ACI.hasOwnProperty(l.color);
+  const ls = data && Array.isArray(data.layers) ? data.layers.filter(okL).map(l => ({ name: l.name, color: l.color, on: l.on !== false, frozen: !!l.frozen, locked: !!l.locked })) : [];
+  if (!ls.some(l => l.name === "0")) ls.unshift({ name: "0", color: 7, on: true, frozen: false, locked: false });
+  layers = ls;
+  curLayer = data && layers.some(l => l.name === data.curLayer && !l.frozen) ? data.curLayer : "0";
+  for (const e of entities) if (!layers.some(l => l.name === e.layer)) e.layer = "0";
   nextId = entities.reduce((m, e) => Math.max(m, e.id + 1), 1);
 }
 async function download(name, text, type) {
@@ -1501,8 +1661,8 @@ async function download(name, text, type) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   log(`${name} 로 내보냈습니다.`);
 }
-$("btn-svg").addEventListener("click", () => { download("drawing.svg", CAD.toSVG(entities), "image/svg+xml"); cmdInput.focus(); });
-$("btn-dxf").addEventListener("click", () => { download("drawing.dxf", CAD.toDXF(entities), "application/dxf"); cmdInput.focus(); });
+$("btn-svg").addEventListener("click", () => { download("drawing.svg", CAD.toSVG(entities, layers), "image/svg+xml"); cmdInput.focus(); });
+$("btn-dxf").addEventListener("click", () => { download("drawing.dxf", CAD.toDXF(entities, layers), "application/dxf"); cmdInput.focus(); });
 $("btn-new").addEventListener("click", () => {
   // 확인창 대신 되돌리기로 복구 (artifact 안에서는 confirm이 막혀 있음)
   if (entities.length) {
@@ -1525,6 +1685,7 @@ $("btn-help").addEventListener("click", () => {
 
 buildRibbon();
 load();
+refreshLayerUI();
 readColors();
 matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => { readColors(); render(); });
 new MutationObserver(() => { readColors(); render(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
@@ -1538,8 +1699,9 @@ Object.assign(CAD, {
   log: () => logLines.slice(), prompt: () => promptEl.textContent,
   entities: () => JSON.parse(JSON.stringify(entities)),
   selected: () => [...selected].sort((a, b) => a - b),
+  layers: () => JSON.parse(JSON.stringify(layers)), currentLayer: () => curLayer,
   boxSelect: (wa, wb) => boxSelectScreen(w2s(wa), w2s(wb)),
-  _setEntities(list) { selected.clear(); entities = JSON.parse(JSON.stringify(list)); nextId = entities.reduce((m, e) => Math.max(m, e.id + 1), 1); save(); render(); },
+  _setEntities(list) { selected.clear(); if (!list.length) { layers = [{ name: "0", color: 7, on: true, frozen: false, locked: false }]; curLayer = "0"; refreshLayerUI(); } entities = JSON.parse(JSON.stringify(list)); nextId = entities.reduce((m, e) => Math.max(m, e.id + 1), 1); save(); render(); },
 });
 window.CAD = CAD;
 </script>

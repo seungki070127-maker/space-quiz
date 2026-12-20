@@ -395,6 +395,66 @@ const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
   ok((await ev(() => CAD.prompt())) === '연장할 객체 선택 [엔터=종료]:', 'EXTEND from dropdown');
   await page.keyboard.press('Escape');
 
+  console.log('Stage 3: layers');
+  await set([]);
+  ok(JSON.stringify(await ev(() => CAD.layers().map(l => l.name))) === '["0"]' && (await ev(() => CAD.currentLayer())) === '0', 'default layer 0');
+  ents = await go(['L', '0,0', '10,0', '']);
+  ok(ents[0].layer === '0', 'new entity on current layer');
+  await page.click('#ribbon [data-cmd="LAYER"]');
+  ok(await page.isVisible('#layers'), 'layer manager opens');
+  await page.click('#layer-new');
+  ok((await ev(() => CAD.layers().map(l => l.name))).includes('도면층1'), 'new layer 도면층1');
+  await page.fill('#layers tr[data-name="도면층1"] input.lname', '벽');
+  await page.press('#layers tr[data-name="도면층1"] input.lname', 'Enter');
+  ok((await ev(() => CAD.layers().map(l => l.name))).includes('벽'), 'rename layer');
+  await page.selectOption('#layers tr[data-name="벽"] select.lcolor', '1');
+  ok((await ev(() => CAD.layers().find(l => l.name === '벽').color)) === 1, 'layer color');
+  await page.click('#layers tr[data-name="벽"] button.lcur');
+  ok((await ev(() => CAD.currentLayer())) === '벽' && (await page.inputValue('#layer-select')) === '벽', 'set current from manager + ribbon select synced');
+  ents = await go(['L', '0,10', '10,10', '']);
+  ok(ents[1].layer === '벽', 'draw on new current layer');
+  ok((await page.getAttribute('#layers tr[data-name="0"] input.lname', 'readonly')) !== null, 'layer 0 name is read-only');
+  await page.click('#layers tr[data-name="벽"] input.lfrz');
+  ok((await ev(() => CAD.log())).slice(-1)[0] === '현재 도면층은 동결할 수 없습니다.' && !(await page.isChecked('#layers tr[data-name="벽"] input.lfrz')), 'cannot freeze current');
+  await page.click('#layers tr[data-name="0"] input.lon');
+  ok(await ev(() => { CAD.click({ x: 5, y: 0 }); return CAD.selected().length; }) === 0, 'off layer not selectable');
+  await ev(() => CAD.boxSelect({ x: 20, y: 20 }, { x: -5, y: -5 }));
+  ok(JSON.stringify(await ev(() => CAD.selected())) === '[2]', 'box select skips off layer');
+  await ev(() => CAD.esc());
+  await page.click('#layers tr[data-name="0"] input.lon');
+  await page.click('#layers tr[data-name="0"] input.llock');
+  ok(await ev(() => { CAD.click({ x: 5, y: 0 }); return CAD.selected().length; }) === 0, 'locked layer not selectable');
+  ok((await ev(() => CAD.nearestSnap ? 1 : 0)) === 1, 'snap fn');
+  await page.click('#layers tr[data-name="0"] input.llock');
+  await page.click('#layers-close');
+  ok(!(await page.isVisible('#layers')), 'layer manager closes');
+  // 리본 목록: 선택 없이 → 현재 도면층, 선택 있으면 → 객체 이동
+  await page.selectOption('#layer-select', '0');
+  ok((await ev(() => CAD.currentLayer())) === '0', 'ribbon select sets current');
+  await ev(() => CAD.click({ x: 5, y: 10 }));
+  await page.selectOption('#layer-select', '0');
+  ok((await ev(() => CAD.entities()))[1].layer === '0' && (await ev(() => CAD.currentLayer())) === '0', 'ribbon select moves selected objects');
+  ok((await go(['U']))[1].layer === '벽', 'undo layer change');
+  // 현재로 설정 / 도면층 일치
+  ents = await go(['LAYMCUR', { pick: { x: 5, y: 10 } }]);
+  ok((await ev(() => CAD.currentLayer())) === '벽', 'LAYMCUR');
+  ents = await go(['LAYMCH', { x: 5, y: 0 }, '', { pick: { x: 5, y: 10 } }]);
+  ok(ents[0].layer === '벽', 'LAYMCH');
+  // 삭제
+  await page.click('#ribbon [data-cmd="LAYER"]');
+  await page.click('#layers tr[data-name="0"] button.lcur');
+  await page.click('#layers tr[data-name="벽"] button.ldel');
+  ok((await ev(() => CAD.layers().map(l => l.name))).includes('벽') && /사용 중/.test((await ev(() => CAD.log())).slice(-1)[0]), 'cannot delete used layer');
+  await page.click('#layer-new');
+  await page.click('#layers tr[data-name="도면층1"] button.ldel');
+  ok(!(await ev(() => CAD.layers().map(l => l.name))).includes('도면층1'), 'delete empty layer');
+  await page.click('#layers-close');
+  // DXF / 저장
+  const ldxf = await ev(() => CAD.toDXF(CAD.entities(), CAD.layers()));
+  ok(ldxf.includes('\n2\nTABLES\n') && ldxf.includes('\nLAYER\n2\n벽\n') && /\n8\n벽\n/.test(ldxf), 'DXF layers');
+  await page.reload();
+  ok((await ev(() => CAD.layers().map(l => l.name))).includes('벽') && (await ev(() => CAD.entities()))[0].layer === '벽', 'layers persist');
+
   finish();
   function finish() {
     ok(errors.length === 0, 'no page errors ' + errors.join(' | '));
