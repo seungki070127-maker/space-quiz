@@ -174,6 +174,17 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
 .dsmodes{display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr));gap:.15rem .6rem;margin:.4rem 0}
 #dyn{position:absolute;z-index:1;pointer-events:none;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:4px;padding:.1rem .4rem;font-size:12px;white-space:nowrap;opacity:.92}
 #dyn[hidden]{display:none}
+#viewcube{position:absolute;z-index:1;top:.5rem;right:.5rem;display:grid;gap:.2rem;padding:.3rem;background:var(--panel);border:1px solid var(--line);border-radius:6px;opacity:.88;font-size:11px}
+#viewcube:hover,#viewcube:focus-within{opacity:1}
+.vcgrid{display:grid;grid-template-columns:repeat(3,1.9rem);gap:2px}
+.vcgrid button,.vcrow button{padding:.1rem 0;font-size:11px;min-width:0}
+.vcrow{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+#viewcube select{font:inherit;font-size:11px;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:3px;max-width:6.2rem}
+.matlist{list-style:none;margin:0;padding:.3rem .6rem .6rem;display:grid;grid-template-columns:repeat(2,minmax(8rem,1fr));gap:.3rem}
+.matlist button{width:100%;text-align:left;display:flex;gap:.4rem;align-items:center}
+.matlist .sw{display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid var(--line)}
+.renderout{padding:.4rem;max-width:min(80vw,900px);overflow:auto}
+@media (max-width:640px){#viewcube{transform:scale(.85);transform-origin:top right}}
 .lhead{display:flex;align-items:center;gap:.4rem;padding:.4rem .6rem;border-bottom:1px solid var(--line)}
 .lhead h2{font-size:.9rem;margin:0 auto 0 0}
 .lscroll{overflow:auto}
@@ -226,6 +237,10 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
     <button class="tab" type="button" data-tab="뷰">뷰</button>
     <button class="tab" type="button" data-tab="관리">관리</button>
     <button class="tab" type="button" data-tab="출력">출력</button>
+    <button class="tab" type="button" data-tab="솔리드">솔리드</button>
+    <button class="tab" type="button" data-tab="표면">표면</button>
+    <button class="tab" type="button" data-tab="메시">메시</button>
+    <button class="tab" type="button" data-tab="시각화">시각화</button>
     <button class="tab" type="button" data-tab="애드인">애드인</button>
     <button class="tab" type="button" data-tab="공동 작업">공동 작업</button>
     <button class="tab" type="button" data-tab="Express Tools">Express Tools</button>
@@ -323,6 +338,18 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
       <dt>Ctrl+A / C / X / V</dt><dd>모두 선택 / 복사 / 잘라내기 / 붙여넣기 (다른 도면 탭으로도)</dd>
       <dt>Ctrl+S / Ctrl+O</dt><dd>저장 / 열기(.mcad, .dxf)</dd>
     </dl>
+    <h2>3D (솔리드 · 표면 · 메시 · 시각화 탭)</h2>
+    <dl>
+      <dt>BOX / CYL / CONE / SPHERE / TORUS / WEDGE / PYRAMID</dt><dd>솔리드 기본체: 밑면 → 높이(값 또는 점)</dd>
+      <dt>EXT / REV / SWEEP / LOFT / PRESSPULL</dt><dd>돌출(T=테이퍼, P=경로) / 회전(축 두 점·X·Y → 각도) / 스윕(단면 → 경로, 나선도 가능) / 로프트(단면들 → 간격) / 닫힌 영역·윗면 눌러 당기기</dd>
+      <dt>UNI / SU / IN / SL</dt><dd>합집합 / 차집합(남길 것 → 뺄 것) / 교집합 / 슬라이스(두 점·XY → 남길 쪽 또는 B=양쪽)</dd>
+      <dt>FILLETEDGE / CHAMFEREDGE</dt><dd>솔리드 모서리 클릭(여러 개) → 엔터. R/D로 크기</dd>
+      <dt>SURFEXTRUDE·SURFREVOLVE·SURFSWEEP·SURFBLEND / THICKEN / CONVTOSOLID</dt><dd>표면 만들기 / 표면에 두께 / 닫힌 메시·표면을 솔리드로</dd>
+      <dt>MESH / MESHSMOOTH / MESHREFINE</dt><dd>메시 기본체 / 부드럽게(메시로 변환) / 면 세분화</dd>
+      <dt>SECTIONPLANE / 3DROTATE / 3DMOVE / MASSPROP</dt><dd>단면선 만들기 / X·Y·Z축 회전 / x,y,z 이동 / 부피·표면적</dd>
+      <dt>3DO / PLAN / 뷰 큐브</dt><dd>끌어서 3D 궤도(Shift+휠 버튼 끌기도) / 평면 보기 / 오른쪽 위 버튼으로 위·앞·옆·등각 시점</dd>
+      <dt>VS / MAT / LIGHT / RR</dt><dd>표시 스타일(2D 와이어프레임·와이어프레임·숨김·음영처리·모서리로 음영처리·X-레이) / 재질 / 점·원거리 조명 / 렌더</dd>
+    </dl>
     <h2>점 입력</h2>
     <dl>
       <dt>x,y</dt><dd>절대 좌표 (예: 100,50)</dd>
@@ -366,6 +393,24 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
   </section>
   <canvas id="cv" aria-label="도면 영역. 명령줄로 조작합니다." role="img"></canvas>
   <div id="dyn" aria-hidden="true" hidden></div>
+  <div id="viewcube" role="group" aria-label="뷰 큐브: 표준 시점">
+    <div class="vcgrid">
+      <button type="button" data-v="북서 등각" title="북서 등각">↖</button><button type="button" data-v="뒤" title="뒤">뒤</button><button type="button" data-v="북동 등각" title="북동 등각">↗</button>
+      <button type="button" data-v="왼쪽" title="왼쪽">왼</button><button type="button" data-v="위" title="위 (평면)" aria-pressed="true">위</button><button type="button" data-v="오른쪽" title="오른쪽">오</button>
+      <button type="button" data-v="남서 등각" title="남서 등각 (홈)">↙</button><button type="button" data-v="앞" title="앞">앞</button><button type="button" data-v="남동 등각" title="남동 등각">↘</button>
+    </div>
+    <div class="vcrow"><button type="button" data-v="아래" title="아래">아래</button><button type="button" id="vc-orbit" title="3D 궤도 (3DO)">궤도</button></div>
+    <select id="vstyle" aria-label="표시 스타일"></select>
+  </div>
+  <section id="mats" class="dlg" hidden role="dialog" aria-labelledby="mats-title">
+    <div class="lhead"><h2 id="mats-title">재질 탐색기</h2><button id="mats-close" type="button">닫기</button></div>
+    <p class="dnote">3D 객체를 선택한 뒤 재질을 누르면 적용됩니다. 음영처리·렌더에 반영됩니다.</p>
+    <ul id="mats-body" class="matlist"></ul>
+  </section>
+  <section id="render" class="dlg" hidden role="dialog" aria-labelledby="render-title">
+    <div class="lhead"><h2 id="render-title">렌더 창</h2><button id="render-save" type="button">PNG로 저장</button><button id="render-close" type="button">닫기</button></div>
+    <div id="render-out" class="renderout"></div>
+  </section>
   <section id="xrefs" class="dlg" hidden role="dialog" aria-labelledby="xr-title">
     <div class="lhead"><h2 id="xr-title">외부 참조</h2><button id="xr-attach" type="button">DWG(도면) 부착</button><button id="xr-close" type="button">닫기</button></div>
     <div class="lscroll"><table class="dtable"><thead><tr><th>참조 이름</th><th>파일</th><th>상태</th><th>삽입</th><th></th></tr></thead><tbody id="xr-body"></tbody></table></div>
@@ -1123,6 +1168,12 @@ function transform(e, f) {
     q.fit = e.fit.map(p => f.pt(p));
   } else if (e.type === "donut") {
     const c = P(e.cx, e.cy); Object.assign(q, { cx: c.x, cy: c.y, ri: e.ri * f.s, ro: e.ro * f.s });
+  } else if (e.type === "solid3d") {
+    q.mesh = { v: e.mesh.v.map(([x, y, z]) => { const p = f.pt({ x, y }); return [p.x, p.y, z * f.s]; }), f: f.mir !== null ? e.mesh.f.map(r => r.slice().reverse()) : e.mesh.f.map(r => r.slice()) };
+  } else if (e.type === "poly3d") {
+    q.pts = e.pts.map(p => { const r = f.pt(p); return { x: r.x, y: r.y, z: (p.z || 0) * f.s }; });
+  } else if (e.type === "light") {
+    const p = P(e.x, e.y); q.x = p.x; q.y = p.y;
   } else if (e.type === "helix") {
     const c = P(e.cx, e.cy); Object.assign(q, { cx: c.x, cy: c.y, r0: e.r0 * f.s, r1: e.r1 * f.s, h: e.h * f.s });
     if (f.mir !== null) { q.a0 = 2 * f.mir - (e.a0 || 0); q.cw = !e.cw; } else q.a0 = (e.a0 || 0) + f.rot;
@@ -1599,6 +1650,316 @@ return { LTYPES, LWEIGHTS, TYPES, TAU, norm, ang, dist, parsePoint, helixPts, ha
          breakAt, joinEnts, lengthenAt, overkill, lengthOf, pointAlong, isClosedEnt, splinePts, parseDXF, expand, attdefsOf, refersTo, hasBlock, detectMatches, setBlocks: b => { BLOCKS = b; }, GEOM, ANNOT, dimValue, dimText: dimValue, textCorners, setMeasure: fn => { measure = fn; }, ACI, PATTERNS, hatchLines, findBoundary, inLoop, filletLines, chamferLines, XF, transform, prims, lineHits, circleHits, cutsOn, trimAt, extendAt, offsetEntity };
 })();
 
+/* ===== 3D: 메시 생성 · 불리언(BSP) · 단면 (순수 함수) =====
+   3D 객체 = { type: "solid3d", sub: "solid" | "surface" | "mesh", mesh: { v: [[x,y,z]...], f: [[i,j,k,...]...] } }
+   면은 바깥에서 볼 때 반시계 방향 */
+const G3 = (() => {
+const v3 = (x, y, z) => ({ x, y, z });
+const add = (a, b) => v3(a.x + b.x, a.y + b.y, a.z + b.z), sub = (a, b) => v3(a.x - b.x, a.y - b.y, a.z - b.z);
+const mul = (a, k) => v3(a.x * k, a.y * k, a.z * k), dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+const cross = (a, b) => v3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
+const len = a => Math.hypot(a.x, a.y, a.z), unit = a => { const L = len(a); return L > 1e-15 ? mul(a, 1 / L) : v3(0, 0, 0); };
+const lerp = (a, b, t) => v3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
+const P = a => v3(a[0], a[1], a[2]), A = p => [p.x, p.y, p.z];
+const TAU = Math.PI * 2;
+
+// 정점 목록 + 면 → 메시 (같은 위치 정점 합치기)
+function build(polys) {
+  const v = [], f = [], map = new Map(), key = p => `${Math.round(p.x * 1e7)},${Math.round(p.y * 1e7)},${Math.round(p.z * 1e7)}`;
+  for (const poly of polys) {
+    const idx = [];
+    for (const p of poly) { const k = key(p); let i = map.get(k); if (i === undefined) { i = v.length; map.set(k, i); v.push(A(p)); } if (idx[idx.length - 1] !== i) idx.push(i); }
+    if (idx.length > 2 && idx[0] === idx[idx.length - 1]) idx.pop();
+    if (idx.length >= 3) f.push(idx);
+  }
+  return { v, f };
+}
+const polysOf = m => m.f.map(face => face.map(i => P(m.v[i])));
+function normalOf(pts) { // 뉴웰 방법
+  let n = v3(0, 0, 0);
+  for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; n = add(n, v3((a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x), (a.x - b.x) * (a.y + b.y))); }
+  return unit(n);
+}
+// 2D 다각형 → 삼각형 (귀 자르기), 반시계 정렬 가정
+function area2(p) { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a.x * b.y - b.x * a.y; } return s / 2; }
+function triangulate(pts) {
+  const n = pts.length; if (n < 3) return [];
+  const idx = pts.map((_, i) => i); if (area2(pts) < 0) idx.reverse();
+  const out = [], isConvex = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) > 1e-14;
+  const inside = (p, a, b, c) => { const d1 = (p.x - b.x) * (a.y - b.y) - (a.x - b.x) * (p.y - b.y), d2 = (p.x - c.x) * (b.y - c.y) - (b.x - c.x) * (p.y - c.y), d3 = (p.x - a.x) * (c.y - a.y) - (c.x - a.x) * (p.y - a.y);
+    return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0)); };
+  let guard = 0;
+  while (idx.length > 3 && guard++ < 10000) {
+    let cut = false;
+    for (let k = 0; k < idx.length; k++) {
+      const i0 = idx[(k + idx.length - 1) % idx.length], i1 = idx[k], i2 = idx[(k + 1) % idx.length], a = pts[i0], b = pts[i1], c = pts[i2];
+      if (!isConvex(a, b, c)) continue;
+      if (idx.some(j => j !== i0 && j !== i1 && j !== i2 && inside(pts[j], a, b, c))) continue;
+      out.push([i0, i1, i2]); idx.splice(k, 1); cut = true; break;
+    }
+    if (!cut) break;
+  }
+  if (idx.length === 3) out.push(idx.slice());
+  return out;
+}
+const isConvexPoly = p => { const s = Math.sign(area2(p)); for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length], c = p[(i + 2) % p.length];
+  const cr = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x); if (cr * s < -1e-12) return false; } return true; };
+// 평면 다각형(z 고정) 뚜껑: 위를 보면 up=true
+function cap(pts2, z, up) {
+  const ccw = area2(pts2) > 0, base = ccw ? pts2 : pts2.slice().reverse();
+  const faces = isConvexPoly(base) ? [base] : triangulate(base).map(t => t.map(i => base[i]));
+  return faces.map(f => { const q = f.map(p => v3(p.x, p.y, z)); return up ? q : q.reverse(); });
+}
+// 단면(닫힌 2D 점들)을 z0 → z1로 돌출, taper = 위 단면 축소 비율용 오프셋 함수
+function extrude(pts2, z0, z1, top2) {
+  const T = top2 || pts2, ccw = area2(pts2) > 0, B = ccw ? pts2 : pts2.slice().reverse(), Tt = ccw ? T : T.slice().reverse(), polys = [];
+  polys.push(...cap(B, z0, false), ...cap(Tt, z1, true));
+  for (let i = 0; i < B.length; i++) { const j = (i + 1) % B.length; polys.push([v3(B[i].x, B[i].y, z0), v3(B[j].x, B[j].y, z0), v3(Tt[j].x, Tt[j].y, z1), v3(Tt[i].x, Tt[i].y, z1)]); }
+  return build(z1 >= z0 ? polys : polys.map(p => p.reverse()));
+}
+// 열린 곡선을 높이만큼 → 표면
+function extrudeOpen(pts2, z0, z1) {
+  const polys = [];
+  for (let i = 0; i + 1 < pts2.length; i++) polys.push([v3(pts2[i].x, pts2[i].y, z0), v3(pts2[i + 1].x, pts2[i + 1].y, z0), v3(pts2[i + 1].x, pts2[i + 1].y, z1), v3(pts2[i].x, pts2[i].y, z1)]);
+  return build(polys);
+}
+const circlePts = (c, r, n = 32) => Array.from({ length: n }, (_, k) => ({ x: c.x + r * Math.cos(k * TAU / n), y: c.y + r * Math.sin(k * TAU / n) }));
+function box(x0, y0, z0, x1, y1, z1) { return extrude([{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }], z0, z1); }
+function cylinder(c, r, h, n = 32) { return extrude(circlePts(c, r, n), 0, h); }
+function cone(c, r0, h, r1 = 0, n = 32) {
+  if (r1 > 1e-12) return extrude(circlePts(c, r0, n), 0, h, circlePts(c, r1, n));
+  const b = circlePts(c, r0, n), apex = v3(c.x, c.y, h), polys = [b.slice().reverse().map(p => v3(p.x, p.y, 0))];
+  for (let i = 0; i < n; i++) polys.push([v3(b[i].x, b[i].y, 0), v3(b[(i + 1) % n].x, b[(i + 1) % n].y, 0), apex]);
+  return build(h >= 0 ? polys : polys.map(p => p.reverse()));
+}
+function pyramid(c, r, h, sides = 4, r1 = 0) { return r1 > 0 ? extrude(circlePts(c, r, sides), 0, h, circlePts(c, r1, sides)) : cone(c, r, h, 0, sides); }
+function wedge(x0, y0, x1, y1, h) { // 높이는 x0 쪽에서 x1 쪽으로 0까지 기울어짐
+  const a = v3(x0, y0, 0), b = v3(x1, y0, 0), c = v3(x1, y1, 0), d = v3(x0, y1, 0), e = v3(x0, y0, h), f = v3(x0, y1, h);
+  let polys = [[d, c, b, a], [a, b, e], [c, d, f], [a, e, f, d], [b, c, f, e]];
+  if ((x1 - x0) * (y1 - y0) * h < 0) polys = polys.map(p => p.reverse());
+  return build(polys);
+}
+function sphere(c, r, nu = 32, nv = 16) {
+  const pt = (i, j) => { const th = i * TAU / nu, ph = -Math.PI / 2 + j * Math.PI / nv; return v3(c.x + r * Math.cos(ph) * Math.cos(th), c.y + r * Math.cos(ph) * Math.sin(th), (c.z || 0) + r * Math.sin(ph)); };
+  const polys = [];
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+    const a = pt(i, j), b = pt(i + 1, j), cc = pt(i + 1, j + 1), d = pt(i, j + 1);
+    if (j === 0) polys.push([a, cc, d]); else if (j === nv - 1) polys.push([a, b, d]); else polys.push([a, b, cc, d]);
+  }
+  return build(polys);
+}
+function torus(c, R, r, nu = 32, nv = 16) {
+  const pt = (i, j) => { const th = i * TAU / nu, ph = j * TAU / nv, q = R + r * Math.cos(ph); return v3(c.x + q * Math.cos(th), c.y + q * Math.sin(th), r * Math.sin(ph)); };
+  const polys = [];
+  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) polys.push([pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1)]);
+  return build(polys);
+}
+// 회전: 2D 단면(XY 평면)을 XY 평면 위의 축(a→b) 둘레로 ang 만큼
+function revolve(pts2, closed, a, b, ang, n) {
+  const u = unit(v3(b.x - a.x, b.y - a.y, 0)), seg = n || Math.max(8, Math.ceil(Math.abs(ang) / TAU * 48)), full = Math.abs(Math.abs(ang) - TAU) < 1e-9;
+  const rot = (p, t) => { const d = v3(p.x - a.x, p.y - a.y, 0), along = dot(d, u), perp = sub(d, mul(u, along)), r = len(perp), pn = r > 1e-15 ? mul(perp, 1 / r) : v3(0, 0, 0);
+    const w = v3(0, 0, 1); return add(v3(a.x, a.y, 0), add(mul(u, along), add(mul(pn, r * Math.cos(t)), mul(w, r * Math.sin(t))))); };
+  const ring = k => pts2.map(p => rot(p, ang * k / seg)), rings = []; for (let k = 0; k <= seg; k++) rings.push(ring(k));
+  const polys = [], m = pts2.length, last = closed ? m : m - 1;
+  for (let k = 0; k < seg; k++) for (let i = 0; i < last; i++) { const j = (i + 1) % m; polys.push([rings[k][i], rings[k][j], rings[k + 1][j], rings[k + 1][i]]); }
+  if (closed && !full) { // 시작·끝 뚜껑 (평면 다각형)
+    const c0 = rings[0], c1 = rings[seg];
+    const tri = pts => { const nrm = normalOf(pts), ax = Math.abs(nrm.z) > 0.9 ? [0, 1] : Math.abs(nrm.y) > 0.9 ? [0, 2] : [1, 2], k2 = ["x", "y", "z"];
+      const flat = pts.map(p => ({ x: p[k2[ax[0]]], y: p[k2[ax[1]]] })); return isConvexPoly(flat) ? [pts] : triangulate(flat).map(t => t.map(i => pts[i])); };
+    polys.push(...tri(c0), ...tri(c1.slice().reverse()));
+  }
+  let mm = build(polys);
+  if (closed && signedVolume(mm) < 0) mm = flip(mm);
+  return mm;
+}
+// 경로를 따라 단면 이동 (평행 이동 프레임), 단면 기준 = 단면의 무게중심
+function sweep(prof2, closed, path3) {
+  if (path3.length < 2) return null;
+  const c = prof2.reduce((s, p) => ({ x: s.x + p.x / prof2.length, y: s.y + p.y / prof2.length }), { x: 0, y: 0 });
+  const local = prof2.map(p => ({ x: p.x - c.x, y: p.y - c.y }));
+  const T = path3.map((p, i) => unit(sub(path3[Math.min(i + 1, path3.length - 1)], path3[Math.max(i - 1, 0)])));
+  let N = Math.abs(T[0].z) < 0.9 ? unit(cross(T[0], v3(0, 0, 1))) : unit(cross(T[0], v3(1, 0, 0)));
+  const frames = [];
+  for (let i = 0; i < path3.length; i++) {
+    if (i > 0) { const ax = cross(T[i - 1], T[i]), s = len(ax); if (s > 1e-12) { const k = unit(ax), th = Math.atan2(s, dot(T[i - 1], T[i]));
+      N = add(add(mul(N, Math.cos(th)), mul(cross(k, N), Math.sin(th))), mul(k, dot(k, N) * (1 - Math.cos(th)))); } }
+    const B = cross(T[i], N); frames.push(local.map(q => add(path3[i], add(mul(N, q.x), mul(B, q.y)))));
+  }
+  const polys = [], m = local.length, last = closed ? m : m - 1;
+  for (let k = 0; k + 1 < frames.length; k++) for (let i = 0; i < last; i++) { const j = (i + 1) % m; polys.push([frames[k][i], frames[k][j], frames[k + 1][j], frames[k + 1][i]]); }
+  if (closed) { polys.push(frames[0].slice().reverse(), frames[frames.length - 1].slice()); }
+  let mm = build(polys);
+  if (closed && signedVolume(mm) < 0) mm = flip(mm);
+  return mm;
+}
+// 로프트: 같은 점 개수로 맞춘 단면들 (z 높이 다름)
+function loft(sections, closed) {
+  const polys = [], m = sections[0].length, last = closed ? m : m - 1;
+  for (let k = 0; k + 1 < sections.length; k++) for (let i = 0; i < last; i++) { const j = (i + 1) % m, a = sections[k], b = sections[k + 1]; polys.push([a[i], a[j], b[j], b[i]]); }
+  if (closed) { polys.push(sections[0].slice().reverse(), sections[sections.length - 1].slice()); }
+  let mm = build(polys);
+  if (closed && signedVolume(mm) < 0) mm = flip(mm);
+  return mm;
+}
+// 닫힌 곡선을 n점으로 고르게 (로프트 대응점 맞추기)
+function resample(pts, n, closed) {
+  const L = [0]; const P2 = closed ? [...pts, pts[0]] : pts;
+  for (let i = 1; i < P2.length; i++) L.push(L[i - 1] + Math.hypot(P2[i].x - P2[i - 1].x, P2[i].y - P2[i - 1].y));
+  const tot = L[L.length - 1], out = [];
+  for (let k = 0; k < n; k++) { const s = tot * k / (closed ? n : n - 1); let i = 1; while (i < L.length - 1 && L[i] < s) i++;
+    const t = (s - L[i - 1]) / ((L[i] - L[i - 1]) || 1); out.push({ x: P2[i - 1].x + (P2[i].x - P2[i - 1].x) * t, y: P2[i - 1].y + (P2[i].y - P2[i - 1].y) * t }); }
+  if (closed && area2(out) < 0) out.reverse();
+  // 시작점을 가장 왼쪽 아래로 맞춰 꼬임 줄이기
+  if (closed) { let bi = 0; out.forEach((p, i) => { if (Math.atan2(p.y - out.reduce((s, q) => s + q.y, 0) / n, p.x - out.reduce((s, q) => s + q.x, 0) / n) < Math.atan2(out[bi].y - out.reduce((s, q) => s + q.y, 0) / n, out[bi].x - out.reduce((s, q) => s + q.x, 0) / n)) bi = i; }); return [...out.slice(bi), ...out.slice(0, bi)]; }
+  return out;
+}
+const flip = m => ({ v: m.v.map(p => p.slice()), f: m.f.map(f => f.slice().reverse()) });
+function signedVolume(m) { let s = 0; for (const f of m.f) { const p0 = P(m.v[f[0]]); for (let i = 1; i + 1 < f.length; i++) s += dot(p0, cross(P(m.v[f[i]]), P(m.v[f[i + 1]]))); } return s / 6; }
+function isClosedMesh(m) { const cnt = new Map(); for (const f of m.f) for (let i = 0; i < f.length; i++) { const a = f[i], b = f[(i + 1) % f.length], k = a < b ? a + "," + b : b + "," + a; cnt.set(k, (cnt.get(k) || 0) + 1); }
+  for (const c of cnt.values()) if (c !== 2) return false; return cnt.size > 0; }
+function bounds(m) { const b = { min: v3(Infinity, Infinity, Infinity), max: v3(-Infinity, -Infinity, -Infinity) };
+  for (const [x, y, z] of m.v) { b.min = v3(Math.min(b.min.x, x), Math.min(b.min.y, y), Math.min(b.min.z, z)); b.max = v3(Math.max(b.max.x, x), Math.max(b.max.y, y), Math.max(b.max.z, z)); } return b; }
+
+/* --- BSP 불리언 (Constructive Solid Geometry) --- */
+const EPS = 1e-6;
+class Plane {
+  constructor(n, w) { this.n = n; this.w = w; }
+  static from(pts) { const n = normalOf(pts); return new Plane(n, dot(n, pts[0])); }
+  flip() { this.n = mul(this.n, -1); this.w = -this.w; }
+  clone() { return new Plane(this.n, this.w); }
+  split(poly, cf, cb, front, back) {
+    const COP = 0, FR = 1, BK = 2, SP = 3; let type = 0; const types = [];
+    for (const p of poly.v) { const t = dot(this.n, p) - this.w, k = t < -EPS ? BK : t > EPS ? FR : COP; type |= k; types.push(k); }
+    if (type === COP) (dot(this.n, poly.plane.n) > 0 ? cf : cb).push(poly);
+    else if (type === FR) front.push(poly);
+    else if (type === BK) back.push(poly);
+    else { const f = [], b = [];
+      for (let i = 0; i < poly.v.length; i++) { const j = (i + 1) % poly.v.length, ti = types[i], tj = types[j], vi = poly.v[i], vj = poly.v[j];
+        if (ti !== BK) f.push(vi); if (ti !== FR) b.push(vi);
+        if ((ti | tj) === SP) { const t = (this.w - dot(this.n, vi)) / dot(this.n, sub(vj, vi)), x = lerp(vi, vj, t); f.push(x); b.push(x); } }
+      if (f.length >= 3) front.push(new Poly(f, poly.plane, poly.shared)); if (b.length >= 3) back.push(new Poly(b, poly.plane, poly.shared)); }
+  }
+}
+class Poly { constructor(v, plane, shared) { this.v = v; this.plane = plane || Plane.from(v); this.shared = shared; } flip() { this.v.reverse(); this.plane = this.plane.clone(); this.plane.flip(); } clone() { return new Poly(this.v.slice(), this.plane.clone(), this.shared); } }
+class Node {
+  constructor(polys) { this.plane = null; this.front = null; this.back = null; this.polys = []; if (polys) this.build(polys); }
+  invert() { const st = [this]; while (st.length) { const n = st.pop(); for (const p of n.polys) p.flip(); if (n.plane) n.plane.flip(); [n.front, n.back] = [n.back, n.front]; if (n.front) st.push(n.front); if (n.back) st.push(n.back); } }
+  clipPolygons(polys) {
+    if (!this.plane) return polys.slice();
+    let f = [], b = [];
+    for (const p of polys) this.plane.split(p, f, b, f, b);
+    if (this.front) f = this.front.clipPolygons(f);
+    b = this.back ? this.back.clipPolygons(b) : [];
+    return f.concat(b);
+  }
+  clipTo(bsp) { const st = [this]; while (st.length) { const n = st.pop(); n.polys = bsp.clipPolygons(n.polys); if (n.front) st.push(n.front); if (n.back) st.push(n.back); } }
+  all() { const out = [], st = [this]; while (st.length) { const n = st.pop(); out.push(...n.polys); if (n.front) st.push(n.front); if (n.back) st.push(n.back); } return out; }
+  build(polys) {
+    const st = [[this, polys]]; let guard = 0;
+    while (st.length) {
+      if (++guard > 400000) break; // 안전장치: 비정상 입력으로 끝없이 나뉘지 않게
+      const [n, list] = st.pop(); if (!list.length) continue;
+      if (!n.plane) n.plane = list[0].plane.clone();
+      const f = [], b = [];
+      for (const p of list) n.plane.split(p, n.polys, n.polys, f, b);
+      if (f.length) { if (!n.front) n.front = new Node(); st.push([n.front, f]); }
+      if (b.length) { if (!n.back) n.back = new Node(); st.push([n.back, b]); }
+    }
+  }
+}
+// 평면이 아닌 면은 삼각형으로 (BSP는 평면 다각형만 다룸)
+function planar(p) {
+  if (p.length === 3) return [p];
+  const n = normalOf(p), w = dot(n, p[0]), size = Math.max(...p.map(q => Math.abs(q.x) + Math.abs(q.y) + Math.abs(q.z)), 1);
+  if (len(n) > 0.5 && p.every(q => Math.abs(dot(n, q) - w) < 1e-9 * size)) return [p];
+  return p.slice(1, -1).map((_, i) => [p[0], p[i + 1], p[i + 2]]);
+}
+const okTri = p => len(normalOf(p)) > 0.5;
+const toPolys = m => polysOf(m).flatMap(planar).filter(okTri).map(p => new Poly(p));
+const fromPolys = ps => build(ps.map(p => p.v));
+function csg(op, ma, mb) {
+  const a = new Node(toPolys(ma)), b = new Node(toPolys(mb));
+  if (op === "union") { a.clipTo(b); b.clipTo(a); b.invert(); b.clipTo(a); b.invert(); a.build(b.all()); return fromPolys(a.all()); }
+  if (op === "subtract") { a.invert(); a.clipTo(b); b.clipTo(a); b.invert(); b.clipTo(a); b.invert(); a.build(b.all()); a.invert(); return fromPolys(a.all()); }
+  a.invert(); b.clipTo(a); b.invert(); a.clipTo(b); b.clipTo(a); a.build(b.all()); a.invert(); return fromPolys(a.all());
+}
+// 평면(점 p, 법선 n)의 +쪽만 남기기 (큰 상자와 교집합)
+function halfSpace(p, n, size) {
+  const u = unit(Math.abs(n.z) < 0.9 ? cross(n, v3(0, 0, 1)) : cross(n, v3(1, 0, 0))), w = cross(n, u), S = size;
+  const c0 = sub(p, add(mul(u, S), mul(w, S))), corners = [c0, add(c0, mul(u, 2 * S)), add(add(c0, mul(u, 2 * S)), mul(w, 2 * S)), add(c0, mul(w, 2 * S))];
+  const top = corners.map(q => add(q, mul(n, 2 * S)));
+  const polys = [corners.slice().reverse(), top, ...corners.map((q, i) => { const j = (i + 1) % 4; return [q, corners[j], top[j], top[i]]; })];
+  let m = build(polys); if (signedVolume(m) < 0) m = flip(m); return m;
+}
+// 모서리를 따라 단면 다각형(점들, 법선 평면)을 늘인 기둥
+function prismAlong(section, d, L0, L1) { const polys = [], a = section.map(q => add(q, mul(d, L0))), b = section.map(q => add(q, mul(d, L1))), n = section.length;
+  polys.push(a.slice().reverse(), b.slice()); for (let i = 0; i < n; i++) { const j = (i + 1) % n; polys.push([a[i], a[j], b[j], b[i]]); }
+  let m = build(polys); if (signedVolume(m) < 0) m = flip(m); return m; }
+// 모서리 모깎기·모따기 잘라낼 부분 (볼록 모서리: 양쪽 면 법선 n1, n2)
+function edgeCutter(p0, p1, n1, n2, kind, r, r2) {
+  const d = unit(sub(p1, p0)), L = len(sub(p1, p0));
+  const u1 = unit(add(mul(n2, -1), mul(n1, dot(n1, n2)))), u2 = unit(add(mul(n1, -1), mul(n2, dot(n1, n2))));
+  const th = Math.acos(Math.max(-1, Math.min(1, dot(u1, u2)))); if (th < 1e-3 || th > Math.PI - 1e-3) return null;
+  const sec = [p0];
+  if (kind === "chamfer") sec.push(add(p0, mul(u1, r)), add(p0, mul(u2, r2 === undefined ? r : r2)));
+  else {
+    const t = r / Math.tan(th / 2), T1 = add(p0, mul(u1, t)), T2 = add(p0, mul(u2, t)), bis = unit(add(u1, u2)), C = add(p0, mul(bis, r / Math.sin(th / 2)));
+    const a = unit(sub(T1, C)), b = unit(sub(T2, C)), ang = Math.acos(Math.max(-1, Math.min(1, dot(a, b)))), k = unit(cross(a, b)), n = 12;
+    sec.push(T1); for (let i = 1; i < n; i++) { const t2 = ang * i / n; sec.push(add(C, mul(add(mul(a, Math.cos(t2)), mul(cross(k, a), Math.sin(t2))), r))); } sec.push(T2);
+  }
+  // 바깥쪽으로 조금 넓혀 날카로운 조각이 남지 않게
+  const out = unit(add(n1, n2)); sec[0] = add(p0, mul(out, r * 0.05));
+  return prismAlong(sec.map(q => sub(q, p0)).map(q => add(p0, q)), d, -L * 0.02 - r * 0.02, L * 1.02 + r * 0.02);
+}
+/* --- 메시 편집 --- */
+function refine(m) { // 면마다 가운데 점을 더해 나누기 (모양 유지)
+  const polys = [];
+  for (const f of polysOf(m)) { const c = mul(f.reduce((s, p) => add(s, p), v3(0, 0, 0)), 1 / f.length);
+    for (let i = 0; i < f.length; i++) { const a = f[i], b = f[(i + 1) % f.length], z = f[(i + f.length - 1) % f.length]; polys.push([a, lerp(a, b, 0.5), c, lerp(z, a, 0.5)]); } }
+  return build(polys);
+}
+function smooth(m) { // 캣멀-클락 한 단계
+  const V = m.v.map(P), F = m.f, fp = F.map(f => mul(f.reduce((s, i) => add(s, V[i]), v3(0, 0, 0)), 1 / f.length));
+  const edges = new Map(), ek = (a, b) => a < b ? a + "," + b : b + "," + a;
+  F.forEach((f, fi) => f.forEach((a, i) => { const b = f[(i + 1) % f.length], k = ek(a, b); if (!edges.has(k)) edges.set(k, { a, b, faces: [] }); edges.get(k).faces.push(fi); }));
+  for (const e of edges.values()) e.p = e.faces.length === 2 ? mul(add(add(V[e.a], V[e.b]), add(fp[e.faces[0]], fp[e.faces[1]])), 0.25) : lerp(V[e.a], V[e.b], 0.5);
+  const vf = V.map(() => []), ve = V.map(() => []);
+  F.forEach((f, fi) => f.forEach(i => vf[i].push(fi))); for (const e of edges.values()) { ve[e.a].push(e); ve[e.b].push(e); }
+  const NV = V.map((p, i) => { const n = vf[i].length; if (!n || ve[i].some(e => e.faces.length !== 2)) return p;
+    const Fa = mul(vf[i].reduce((s, fi) => add(s, fp[fi]), v3(0, 0, 0)), 1 / n), R = mul(ve[i].reduce((s, e) => add(s, lerp(V[e.a], V[e.b], 0.5)), v3(0, 0, 0)), 1 / ve[i].length);
+    return mul(add(add(Fa, mul(R, 2)), mul(p, n - 3)), 1 / n); });
+  const polys = [];
+  F.forEach((f, fi) => f.forEach((a, i) => { const b = f[(i + 1) % f.length], z = f[(i + f.length - 1) % f.length]; polys.push([NV[a], edges.get(ek(a, b)).p, fp[fi], edges.get(ek(z, a)).p]); }));
+  return build(polys);
+}
+function thicken(m, t) { // 표면 → 두께 있는 솔리드
+  const V = m.v.map(P), vn = V.map(() => v3(0, 0, 0));
+  for (const f of m.f) { const n = normalOf(f.map(i => V[i])); for (const i of f) vn[i] = add(vn[i], n); }
+  const off = V.map((p, i) => add(p, mul(unit(vn[i]), t))), polys = [];
+  for (const f of m.f) { polys.push(f.map(i => V[i]).reverse(), f.map(i => off[i])); }
+  const cnt = new Map(); for (const f of m.f) for (let i = 0; i < f.length; i++) { const a = f[i], b = f[(i + 1) % f.length], k = a < b ? a + "," + b : b + "," + a; cnt.set(k, (cnt.get(k) || 0) + 1); }
+  for (const f of m.f) for (let i = 0; i < f.length; i++) { const a = f[i], b = f[(i + 1) % f.length], k = a < b ? a + "," + b : b + "," + a; if (cnt.get(k) === 1) polys.push([V[a], V[b], off[b], off[a]]); }
+  let mm = build(polys); if (signedVolume(mm) < 0) mm = flip(mm); return mm;
+}
+// 평면으로 자른 단면선 (점 p, 법선 n) → 닫힌·열린 3D 점 목록들
+function section(m, p, n) {
+  const segs = [];
+  for (const f of polysOf(m)) { const ds = f.map(q => dot(n, sub(q, p))), hits = [];
+    for (let i = 0; i < f.length; i++) { const j = (i + 1) % f.length; if ((ds[i] > 0) !== (ds[j] > 0)) hits.push(lerp(f[i], f[j], ds[i] / (ds[i] - ds[j]))); }
+    if (hits.length >= 2) segs.push([hits[0], hits[1]]); }
+  const key = q => `${Math.round(q.x * 1e6)},${Math.round(q.y * 1e6)},${Math.round(q.z * 1e6)}`, used = new Set(), out = [];
+  for (let s = 0; s < segs.length; s++) { if (used.has(s)) continue; used.add(s); const chain = [segs[s][0], segs[s][1]]; let grew = true;
+    while (grew) { grew = false; for (let t = 0; t < segs.length; t++) { if (used.has(t)) continue; const [a, b] = segs[t], end = key(chain[chain.length - 1]);
+      if (key(a) === end) { chain.push(b); used.add(t); grew = true; } else if (key(b) === end) { chain.push(a); used.add(t); grew = true; } } }
+    const closed = chain.length > 3 && key(chain[0]) === key(chain[chain.length - 1]); if (closed) chain.pop(); out.push({ pts: chain, closed }); }
+  return out;
+}
+function transformMesh(m, fn, mirror) { const v = m.v.map(a => A(fn(P(a)))); return { v, f: mirror ? m.f.map(f => f.slice().reverse()) : m.f.map(f => f.slice()) }; }
+function volume(m) { return Math.abs(signedVolume(m)); }
+return { v3, add, sub, mul, dot, cross, len, unit, P, A, build, polysOf, normalOf, extrude, extrudeOpen, box, cylinder, cone, pyramid, wedge, sphere, torus, revolve, sweep, loft, resample,
+  Node, Poly, planar, csg, halfSpace, edgeCutter, refine, smooth, thicken, section, transformMesh, flip, signedVolume, volume, isClosedMesh, bounds, circlePts, triangulate, area2 };
+})();
+
 /* ===== 앱 상태 ===== */
 const $ = id => document.getElementById(id);
 const cv = $("cv");
@@ -1619,19 +1980,222 @@ const selected = new Set();
 let selBox = null; // {a:{x,y}, b:{x,y}, down:boolean} 화면 좌표
 let colors = {};
 
+/* ===== 3D 보기: 카메라 · 표시 스타일 · 재질 · 조명 ===== */
+// view.yaw = Z축 둘레 회전, view.pitch = 0(평면) ~ π(아래). 화면 = 카메라 좌표 (x'', y'')
+const cam = p => {
+  const ct = Math.cos(view.yaw || 0), st = Math.sin(view.yaw || 0), cp = Math.cos(view.pitch || 0), sp = Math.sin(view.pitch || 0), z = p.z || 0;
+  const x1 = p.x * ct + p.y * st, y1 = -p.x * st + p.y * ct;
+  return { x: x1, y: y1 * cp + z * sp, d: -y1 * sp + z * cp };
+};
+const camToWorld = (x2, y2, d) => { const ct = Math.cos(view.yaw || 0), st = Math.sin(view.yaw || 0), cp = Math.cos(view.pitch || 0), sp = Math.sin(view.pitch || 0);
+  const y1 = y2 * cp - d * sp, z = y2 * sp + d * cp; return { x: x2 * ct - y1 * st, y: x2 * st + y1 * ct, z }; };
+const is3D = () => !!(view.yaw || view.pitch);
+const viewDir = () => camToWorld(0, 0, 1); // 화면에서 보는 사람 쪽
+let visualStyle = "2D 와이어프레임";
+const VSTYLES = ["2D 와이어프레임", "와이어프레임", "숨김", "음영처리", "모서리로 음영처리", "X-레이"];
+const MATS = {
+  "기본": null, "강철": { c: [154, 163, 173], sh: 0.7 }, "알루미늄": { c: [196, 200, 206], sh: 0.6 }, "황동": { c: [196, 158, 72], sh: 0.7 }, "목재": { c: [160, 112, 66], sh: 0.1 },
+  "콘크리트": { c: [165, 165, 158], sh: 0 }, "유리": { c: [150, 200, 230], sh: 0.9, a: 0.45 }, "고무": { c: [40, 40, 40], sh: 0.05 }, "플라스틱 빨강": { c: [200, 40, 40], sh: 0.4 }, "플라스틱 파랑": { c: [40, 80, 200], sh: 0.4 },
+};
+// 3D 점 목록 (범위 계산용)
+function pts3(e) {
+  if (e.type === "solid3d") return e.mesh.v.map(([x, y, z]) => ({ x, y, z }));
+  if (e.type === "poly3d") return e.pts;
+  if (e.type === "helix") return CAD.helixPts(e);
+  if (e.type === "light") return [{ x: e.x, y: e.y, z: e.z || 0 }];
+  if (e.type === "insert") return CAD.expand(e).flatMap(pts3);
+  try { return CAD.TYPES[e.type].box(e).map(p => ({ x: p.x, y: p.y, z: 0 })); } catch (err) { return []; }
+}
+// 3D 선분 목록 (화면 선택·자르기 표시용)
+function segs3(e) {
+  if (e.type === "solid3d") return meshInfo(e.mesh).edges.map(g => [g.a, g.b]);
+  if (e.type === "poly3d") { const p = e.pts, out = []; for (let i = 0; i + 1 < p.length; i++) out.push([p[i], p[i + 1]]); if (e.closed && p.length > 2) out.push([p[p.length - 1], p[0]]); return out; }
+  if (e.type === "helix") { const p = CAD.helixPts(e); return p.slice(1).map((q, i) => [p[i], q]); }
+  if (e.type === "insert") return CAD.expand(e).flatMap(segs3);
+  try { return CAD.segments(e).map(([a, b]) => [{ x: a.x, y: a.y, z: 0 }, { x: b.x, y: b.y, z: 0 }]); } catch (err) { return []; }
+}
+// 메시 모서리 정보 (같은 면 위 분할선은 빼고, 이웃 면 법선 기록)
+const MESH_CACHE = new WeakMap();
+function meshInfo(m) {
+  let c = MESH_CACHE.get(m); if (c) return c;
+  const V = m.v.map(([x, y, z]) => ({ x, y, z })), normals = m.f.map(f => G3.normalOf(f.map(i => V[i]))), map = new Map();
+  m.f.forEach((f, fi) => f.forEach((a, i) => { const b = f[(i + 1) % f.length], k = a < b ? a + "," + b : b + "," + a; if (!map.has(k)) map.set(k, { a: V[a], b: V[b], faces: [] }); map.get(k).faces.push(fi); }));
+  const planeOf = fi => ({ n: normals[fi], w: G3.dot(normals[fi], V[m.f[fi][0]]) });
+  const inFace = (fi, p) => { // 점이 면(볼록) 안에 있는가
+    const f = m.f[fi].map(i => V[i]), n = normals[fi];
+    for (let i = 0; i < f.length; i++) { const a = f[i], b = f[(i + 1) % f.length]; if (G3.dot(G3.cross(G3.sub(b, a), G3.sub(p, a)), n) < -1e-9) return false; }
+    return true; };
+  const edges = [], faceEdges = m.f.map(() => []);
+  for (const g of map.values()) {
+    let feat = false, f2 = -1;
+    if (g.faces.length === 2) { f2 = g.faces[1]; feat = G3.dot(normals[g.faces[0]], normals[f2]) < Math.cos(25 * Math.PI / 180); }
+    else if (g.faces.length === 1) {
+      const fi = g.faces[0], pl = planeOf(fi), dir = G3.unit(G3.cross(G3.sub(g.b, g.a), pl.n)), off = 1e-5 * (1 + G3.len(G3.sub(g.b, g.a)));
+      const internal = [0.2, 0.5, 0.8].some(t => { const probe = G3.add(G3.add(g.a, G3.mul(G3.sub(g.b, g.a), t)), G3.mul(dir, off));
+        return m.f.some((_, fj) => fj !== fi && Math.abs(G3.dot(normals[fj], normals[fi]) - 1) < 1e-6 && Math.abs(G3.dot(normals[fj], probe) - pl.w) < 1e-6 && inFace(fj, probe)); });
+      if (internal) continue; feat = true;
+    } else feat = true;
+    const idx = edges.length; edges.push({ a: g.a, b: g.b, f1: g.faces[0], f2, feat });
+    for (const fi of g.faces) faceEdges[fi].push(idx);
+  }
+  c = { V, normals, edges, faceEdges }; MESH_CACHE.set(m, c); return c;
+}
+const rgbOf = (e, e0 = e) => { const mt = MATS[e.mat] || MATS[e0.mat]; if (mt) return mt.c; const ci = e.color || e0.color || layerOf(e).color;
+  if (ci === 7 || !CAD.ACI[ci]) return [178, 186, 196]; // 흰색/검은색은 밝은 회색으로 음영
+  const hex = CAD.ACI[ci];
+  const h = hex.replace("#", ""); return h.length === 6 ? [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)] : [180, 180, 180]; };
+// 3D 객체 그리기 (깊이 정렬 · 표시 스타일)
+function drawSolids(list, style = visualStyle, lights = null) {
+  if (!list.length) return;
+  const V = viewDir(), L = G3.unit(camToWorld(-0.45, 0.55, 1)), filled = /숨김|음영|X-레이/.test(style), shade = /음영/.test(style), xray = style === "X-레이";
+  const edgeOK = (g, info) => g.feat || (g.f2 >= 0 && (G3.dot(info.normals[g.f1], V) > 1e-9) !== (G3.dot(info.normals[g.f2], V) > 1e-9));
+  const stroke = (a, b) => { const p = w2s(a), q = w2s(b); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); };
+  if (!filled) { // 와이어프레임: 특징 모서리 + 윤곽
+    for (const { e, e0, sel } of list) { const info = meshInfo(e.mesh);
+      ctx.strokeStyle = sel ? colors.sel : (CAD.ACI[e.color || e0.color || layerOf(e).color] || colors.ent); ctx.setLineDash(sel ? [6, 4] : []); ctx.beginPath();
+      for (const g of info.edges) if (edgeOK(g, info)) stroke(g.a, g.b); ctx.stroke(); }
+    ctx.setLineDash([]); return;
+  }
+  // 면 순서: BSP 트리를 뒤에서 앞으로 (겹친 면도 정확히). 트리는 보기 방향과 무관해 다시 씀
+  const keyArr = list.map(it => it.e.mesh);
+  if (!bspCache || bspCache.key.length !== keyArr.length || bspCache.key.some((m, i) => m !== keyArr[i])) {
+    const polys = [];
+    list.forEach((it, k) => { const info = meshInfo(it.e.mesh); it.e.mesh.f.forEach((f, fi) => { for (const pts of G3.planar(f.map(i => info.V[i]))) if (pts.length >= 3 && G3.len(G3.normalOf(pts)) > 0.5) polys.push(new G3.Poly(pts, null, { k, fi })); }); });
+    // 면이 많으면 BSP가 느려 깊이 정렬로 대신함
+    bspCache = { key: keyArr, polys, tree: polys.length && polys.length <= 3000 ? new G3.Node(polys) : null };
+  }
+  let order = [];
+  if (bspCache.tree) { const walk = node => { if (!node) return; const fr = G3.dot(node.plane.n, V) > 0; walk(fr ? node.back : node.front); order.push(...node.polys); walk(fr ? node.front : node.back); }; walk(bspCache.tree); }
+  else order = bspCache.polys.map(p => [p, p.v.reduce((s2, q) => s2 + cam(q).d, 0) / p.v.length]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+  const near = (p, a, b) => { const ab = G3.sub(b, a), L2 = G3.dot(ab, ab); if (!L2) return false; const t = G3.dot(G3.sub(p, a), ab) / L2; return t > -1e-6 && t < 1 + 1e-6 && G3.len(G3.sub(G3.add(a, G3.mul(ab, t)), p)) < 1e-6 * (1 + Math.sqrt(L2)); };
+  for (const poly of order) {
+    const it = list[poly.shared.k], info = meshInfo(it.e.mesh), fi = poly.shared.fi, n0 = info.normals[fi], front = G3.dot(n0, V) > 1e-9;
+    if (!front && !xray && it.e.sub !== "surface") continue;
+    const F = { pts: poly.v, n: front ? n0 : G3.mul(n0, -1), fi };
+    const mt = MATS[it.e.mat] || MATS[it.e0.mat];
+    ctx.beginPath(); F.pts.forEach((p, i) => { const q = w2s(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.closePath();
+    let fill;
+    if (shade || xray) { const c = rgbOf(it.e, it.e0); let k = 0.32 + 0.68 * Math.max(0, G3.dot(F.n, L)), spec = 0;
+      if (lights && lights.length) { k = 0.22; for (const lt of lights) { const Ld = lt.kind === "distant" ? G3.unit(G3.v3(lt.dx, lt.dy, lt.dz)) : G3.unit(G3.sub(G3.v3(lt.x, lt.y, lt.z || 0), F.pts[0]));
+        const ndl = Math.max(0, G3.dot(F.n, Ld)); k += ndl * (lt.intensity || 1) * 0.8; const H = G3.unit(G3.add(Ld, V)); spec += Math.pow(Math.max(0, G3.dot(F.n, H)), 40) * (mt ? mt.sh : 0.2) * (lt.intensity || 1); } }
+      else spec = Math.pow(Math.max(0, G3.dot(F.n, G3.unit(G3.add(L, V)))), 40) * (mt ? mt.sh : 0.2);
+      fill = c.map(v => Math.min(255, Math.round(v * k + 255 * spec)));
+      ctx.globalAlpha = xray ? 0.35 : (mt && mt.a) || 1; }
+    else fill = null;
+    ctx.fillStyle = fill ? `rgb(${fill.join(",")})` : colors.bg; ctx.fill();
+    if (fill && !xray) { ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 0.6; ctx.stroke(); ctx.lineWidth = 1.2; } // 면 사이 틈 메우기
+    ctx.globalAlpha = 1;
+    if (style !== "음영처리" || it.sel) { // 이 면의 특징 모서리 · 윤곽
+      ctx.strokeStyle = it.sel ? colors.sel : style === "모서리로 음영처리" ? "#222" : `rgb(${rgbOf(it.e, it.e0).join(",")})`;
+      ctx.setLineDash(it.sel ? [6, 4] : []); ctx.beginPath();
+      // 이 조각의 변 중 원래 면의 특징 모서리 위에 있는 것만
+      const fe = info.faceEdges[F.fi].map(gi => info.edges[gi]).filter(g => edgeOK(g, info));
+      for (let i = 0; i < F.pts.length; i++) { const a = F.pts[i], b = F.pts[(i + 1) % F.pts.length]; if (fe.some(g => near(a, g.a, g.b) && near(b, g.a, g.b))) stroke(a, b); }
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+}
+// 2D 곡선 → 단면 점들 (닫힘 여부)
+function profileOf(e, nCircle = 48) {
+  if (e.type === "circle") return { pts: G3.circlePts({ x: e.cx, y: e.cy }, e.r, nCircle), closed: true };
+  if (e.type === "ellipse") return { pts: CAD.TYPES.ellipse.poly(e).pts, closed: true };
+  if (e.type === "pline") { const p = e.pts.filter((q, i) => i === 0 || CAD.dist(q, e.pts[i - 1]) > 1e-12); return { pts: p, closed: !!e.closed || (p.length > 2 && CAD.dist(p[0], p[p.length - 1]) < 1e-9) }; }
+  if (e.type === "spline") { const p = CAD.splinePts(e); return { pts: e.closed ? p.slice(0, -1) : p, closed: !!e.closed }; }
+  if (e.type === "line") return { pts: [{ x: e.x1, y: e.y1 }, { x: e.x2, y: e.y2 }], closed: false };
+  if (e.type === "arc") return { pts: arcSample(e), closed: false };
+  if (e.type === "hatch") return e.loops && e.loops[0] ? { pts: e.loops[0], closed: true } : null;
+  return null;
+}
+function pathOf(e) {
+  if (e.type === "helix") return CAD.helixPts(e, 24).map(p => G3.v3(p.x, p.y, p.z));
+  if (e.type === "poly3d") return e.pts.map(p => G3.v3(p.x, p.y, p.z || 0));
+  if (e.type === "circle") { const p = G3.circlePts({ x: e.cx, y: e.cy }, e.r, 48); return [...p, p[0]].map(q => G3.v3(q.x, q.y, 0)); }
+  const pr = profileOf(e); if (!pr) return null;
+  return (pr.closed ? [...pr.pts, pr.pts[0]] : pr.pts).map(q => G3.v3(q.x, q.y, 0));
+}
+// 화면 거리 (3D 보기에서 고르기)
+function screenDist(e, sp) {
+  let best = Infinity;
+  for (const [a, b] of segs3(e)) { const p = w2s(a), q = w2s(b); best = Math.min(best, CAD.segDist(sp, p, q)); }
+  if (e.type === "solid3d" && /음영|숨김|X-레이/.test(visualStyle)) { const info = meshInfo(e.mesh); // 면 안을 클릭해도 선택
+    for (const f of e.mesh.f) { const pts = f.map(i => w2s(info.V[i])); if (CAD.inLoop(sp, pts)) return 0; } }
+  return best / view.scale;
+}
+function setView3(yaw, pitch, fit = true) {
+  view.yaw = yaw; view.pitch = pitch; MESH_CACHE_VIEW++;
+  $("viewcube") && $("viewcube").querySelectorAll("button[data-v]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === viewName())));
+  if (fit) zoomExtents(); else render();
+}
+let MESH_CACHE_VIEW = 0, bspCache = null;
+const VIEWS = { "위": [0, 0], "아래": [0, Math.PI], "앞": [0, Math.PI / 2], "뒤": [Math.PI, Math.PI / 2], "왼쪽": [-Math.PI / 2, Math.PI / 2], "오른쪽": [Math.PI / 2, Math.PI / 2],
+  "남서 등각": [-Math.PI / 4, Math.atan(Math.SQRT2)], "남동 등각": [Math.PI / 4, Math.atan(Math.SQRT2)], "북동 등각": [3 * Math.PI / 4, Math.atan(Math.SQRT2)], "북서 등각": [-3 * Math.PI / 4, Math.atan(Math.SQRT2)] };
+const viewName = () => Object.keys(VIEWS).find(k => Math.abs(VIEWS[k][0] - (view.yaw || 0)) < 1e-9 && Math.abs(VIEWS[k][1] - (view.pitch || 0)) < 1e-9) || "";
+function setVisualStyle(s) { if (!VSTYLES.includes(s)) return false; visualStyle = s; const sel = $("vstyle"); if (sel) sel.value = s; log(`표시 스타일: ${s}`); render(); return true; }
+function renderImage(scaleK = 2) { // 조명·재질을 반영한 렌더 이미지
+  const oc = document.createElement("canvas"); oc.width = Math.round(W * scaleK); oc.height = Math.round(H * scaleK);
+  const saved = { ctx, colors: { ...colors } }; ctx = oc.getContext("2d"); ctx.setTransform(scaleK, 0, 0, scaleK, 0, 0);
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#dfe7ef"); g.addColorStop(1, "#9aa8b6"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  colors.bg = "#cfd8e2";
+  try { const lights = entities.filter(e => e.type === "light" && isVisible(e)); drawSolids(entities.filter(e => e.type === "solid3d" && isVisible(e)).map(e => ({ e, e0: e, sel: false })), "음영처리", lights.length ? lights : null); }
+  finally { ctx = saved.ctx; colors = saved.colors; }
+  return oc;
+}
+
+/* 3D 객체 종류 등록 */
+const xy = p => ({ x: p.x, y: p.y });
+CAD.TYPES.solid3d = {
+  segs: e => meshInfo(e.mesh).edges.map(g => [xy(g.a), xy(g.b)]),
+  snaps: e => is3D() ? [] : [...new Map(meshInfo(e.mesh).edges.filter(g => g.feat).flatMap(g => [g.a, g.b]).map(p => [`${p.x},${p.y}`, { x: p.x, y: p.y, kind: "end" }])).values()],
+  box: e => e.mesh.v.map(([x, y]) => ({ x, y })),
+  dxf: (e, f) => { const out = []; for (const face of e.mesh.f) for (let i = 1; i + 1 < face.length; i++) { const q = [face[0], face[i], face[i + 1], face[i + 1]].map(k => e.mesh.v[k]);
+    out.push("0", "3DFACE", "8", "0", ...q.flatMap(([x, y, z], k) => [String(10 + k), f(x), String(20 + k), f(y), String(30 + k), f(z)])); } return out; },
+  svg: (e, X, Y) => `<path d="${meshInfo(e.mesh).edges.filter(g => g.feat).map(g => `M ${X(g.a.x)} ${Y(g.a.y)} L ${X(g.b.x)} ${Y(g.b.y)}`).join(" ")}"/>`,
+  valid: e => !!e.mesh && Array.isArray(e.mesh.v) && Array.isArray(e.mesh.f) && e.mesh.v.length >= 3 && e.mesh.f.length >= 1 && /^(solid|surface|mesh)$/.test(e.sub)
+    && e.mesh.v.every(v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)) && e.mesh.f.every(f => Array.isArray(f) && f.length >= 3 && f.every(i => Number.isInteger(i) && i >= 0 && i < e.mesh.v.length)),
+};
+CAD.TYPES.poly3d = {
+  segs: e => { const s = segs3(e); return s.map(([a, b]) => [xy(a), xy(b)]); },
+  snaps: e => is3D() ? [] : e.pts.map(p => ({ x: p.x, y: p.y, kind: "end" })),
+  box: e => e.pts.map(xy),
+  dxf: (e, f) => ["0", "POLYLINE", "8", "0", "66", 1, "10", 0, "20", 0, "30", 0, "70", 8 | (e.closed ? 1 : 0), ...e.pts.flatMap(p => ["0", "VERTEX", "8", "0", "10", f(p.x), "20", f(p.y), "30", f(p.z || 0), "70", 32]), "0", "SEQEND", "8", "0"],
+  svg: (e, X, Y) => `<polyline points="${(e.closed ? [...e.pts, e.pts[0]] : e.pts).map(p => `${X(p.x)},${Y(p.y)}`).join(" ")}"/>`,
+  valid: e => Array.isArray(e.pts) && e.pts.length >= 2 && e.pts.every(p => p && [p.x, p.y, p.z || 0].every(Number.isFinite)),
+};
+CAD.TYPES.light = {
+  segs: e => [[{ x: e.x - 1, y: e.y }, { x: e.x + 1, y: e.y }], [{ x: e.x, y: e.y - 1 }, { x: e.x, y: e.y + 1 }]],
+  snaps: e => [{ x: e.x, y: e.y, kind: "node" }],
+  box: e => [{ x: e.x, y: e.y }],
+  dxf: (e, f) => ["0", "POINT", "8", "0", "10", f(e.x), "20", f(e.y), "30", f(e.z || 0)],
+  svg: (e, X, Y) => `<circle cx="${X(e.x)}" cy="${Y(e.y)}" r="1"/>`,
+  valid: e => [e.x, e.y, e.z || 0].every(Number.isFinite) && (e.kind === "point" || e.kind === "distant"),
+};
+
 /* ===== 뷰 ===== */
-const w2s = p => ({ x: p.x * view.scale + view.ox, y: view.oy - p.y * view.scale });
-const s2w = s => ({ x: (s.x - view.ox) / view.scale, y: (view.oy - s.y) / view.scale });
+const w2s = p => { if (!view.yaw && !view.pitch) return { x: p.x * view.scale + view.ox, y: view.oy - p.y * view.scale };
+  const c = cam(p); return { x: c.x * view.scale + view.ox, y: view.oy - c.y * view.scale }; };
+// 화면 → 도면(XY 평면, z=0). 옆에서 보면 보는 면(카메라 평면) 위의 점
+const s2w = s => { const x2 = (s.x - view.ox) / view.scale, y2 = (view.oy - s.y) / view.scale;
+  if (!view.yaw && !view.pitch) return { x: x2, y: y2 };
+  const cp = Math.cos(view.pitch), sp = Math.sin(view.pitch), d = Math.abs(cp) > 0.08 ? -y2 * sp / cp : 0, w = camToWorld(x2, y2, d);
+  return { x: w.x, y: w.y }; };
 
 function zoomAt(s, f) {
-  const w = s2w(s);
+  const w = s2w(s), c = is3D() ? cam(w) : w;
   view.scale = Math.min(1e6, Math.max(1e-6, view.scale * f));
-  view.ox = s.x - w.x * view.scale;
-  view.oy = s.y + w.y * view.scale;
+  view.ox = s.x - c.x * view.scale;
+  view.oy = s.y + c.y * view.scale;
   render();
 }
 
 function zoomExtents() {
+  if (is3D() || entities.some(e => e.type === "solid3d" || e.type === "poly3d")) { // 카메라 좌표로 범위 맞추기
+    const P = entities.flatMap(pts3).map(cam);
+    if (!P.length) { view.scale = 1; view.ox = W / 2; view.oy = H / 2; render(); return; }
+    const x0 = Math.min(...P.map(p => p.x)), x1 = Math.max(...P.map(p => p.x)), y0 = Math.min(...P.map(p => p.y)), y1 = Math.max(...P.map(p => p.y));
+    const w = Math.max(x1 - x0, 1e-6), h = Math.max(y1 - y0, 1e-6);
+    view.scale = Math.min((W * 0.9) / w, (H * 0.9) / h); if (!isFinite(view.scale) || view.scale <= 0) view.scale = 1;
+    view.ox = W / 2 - (x0 + w / 2) * view.scale; view.oy = H / 2 + (y0 + h / 2) * view.scale; render(); return;
+  }
   const ex = CAD.extents(entities);
   if (!ex) { view.scale = 1; view.ox = 60; view.oy = H - 60; render(); return; }
   const w = Math.max(ex.maxX - ex.minX, 1e-6), h = Math.max(ex.maxY - ex.minY, 1e-6);
@@ -1687,6 +2251,11 @@ function drawAnnot(e) {
 }
 function drawEntity(e) {
   if (e.type === "insert") { for (const c of CAD.expand(e)) drawEntity(c); return; }
+  if (e.type === "solid3d") { drawSolids([{ e, e0: e, sel: false }], "와이어프레임"); return; }
+  if (e.type === "poly3d") { ctx.beginPath(); const p = e.closed ? [...e.pts, e.pts[0]] : e.pts; p.forEach((q, i) => { const s = w2s(q); i ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y); }); ctx.stroke(); return; }
+  if (e.type === "light") { const s = w2s(e); ctx.beginPath(); ctx.arc(s.x, s.y, 5, 0, Math.PI * 2); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; ctx.moveTo(s.x + 7 * Math.cos(a), s.y + 7 * Math.sin(a)); ctx.lineTo(s.x + 11 * Math.cos(a), s.y + 11 * Math.sin(a)); } ctx.stroke(); return; }
+  if (is3D() && ["circle", "arc", "ellipse", "donut"].includes(e.type)) { // 3D 보기: 곡선을 선분으로 투영
+    ctx.beginPath(); for (const [a, b] of CAD.segments(e)) { const p = w2s(a), q = w2s(b); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); } ctx.stroke(); return; }
   if (CAD.ANNOT.has(e.type)) return drawAnnot(e);
   ctx.beginPath();
   if (e.type === "line") {
@@ -1742,7 +2311,15 @@ function render() {
   let step = gridStep(); const tl = s2w({ x: 0, y: 0 }), br = s2w({ x: W, y: H });
   if (gridSpacing > 0) { step = gridSpacing; while (step * view.scale < 8) step *= 5; }
   ctx.lineWidth = 1;
-  if (gridOn && ucsIsWorld()) for (const pass of [0, 1]) {
+  if (gridOn && is3D()) { // 3D: XY 평면 모눈을 투영 (옆에서 볼 때는 생략)
+    if (Math.abs(Math.cos(view.pitch)) > 0.15) { const cs = [{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: H }, { x: 0, y: H }].map(s2w);
+      let x0 = Math.min(...cs.map(p => p.x)), x1 = Math.max(...cs.map(p => p.x)), y0 = Math.min(...cs.map(p => p.y)), y1 = Math.max(...cs.map(p => p.y)), st2 = step;
+      while ((x1 - x0) / st2 > 150 || (y1 - y0) / st2 > 150) st2 *= 5;
+      ctx.strokeStyle = colors.grid; ctx.beginPath();
+      for (let x = Math.floor(x0 / st2) * st2; x <= x1; x += st2) { const a = w2s({ x, y: y0 }), b = w2s({ x, y: y1 }); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
+      for (let y = Math.floor(y0 / st2) * st2; y <= y1; y += st2) { const a = w2s({ x: x0, y }), b = w2s({ x: x1, y }); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
+      ctx.stroke(); }
+  } else if (gridOn && ucsIsWorld()) for (const pass of [0, 1]) {
     ctx.strokeStyle = pass ? colors.grid2 : colors.grid;
     ctx.beginPath();
     for (let x = Math.floor(tl.x / step) * step; x <= br.x; x += step) {
@@ -1755,7 +2332,7 @@ function render() {
     }
     ctx.stroke();
   }
-  if (gridOn && !ucsIsWorld()) { // UCS 모눈: 회전된 격자
+  if (gridOn && !ucsIsWorld() && !is3D()) { // UCS 모눈: 회전된 격자
     const cs = [tl, br, { x: tl.x, y: br.y }, { x: br.x, y: tl.y }].map(toU), x0 = Math.min(...cs.map(p => p.x)), x1 = Math.max(...cs.map(p => p.x)), y0 = Math.min(...cs.map(p => p.y)), y1 = Math.max(...cs.map(p => p.y));
     for (const pass of [0, 1]) { ctx.strokeStyle = pass ? colors.grid2 : colors.grid; ctx.beginPath();
       for (let x = Math.floor(x0 / step) * step; x <= x1; x += step) { if ((Math.abs(Math.round(x / step)) % 5 === 0) !== !!pass) continue; const a = w2s(toW({ x, y: y0 })), b = w2s(toW({ x, y: y1 })); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
@@ -1764,14 +2341,19 @@ function render() {
   }
   // 축
   const o = w2s({ x: 0, y: 0 });
+  if (is3D()) { const R = Math.hypot(W, H) / view.scale * 2;
+    for (const [col, p, q] of [[colors.axisx, { x: -R, y: 0 }, { x: R, y: 0 }], [colors.axisy, { x: 0, y: -R }, { x: 0, y: R }]]) { const a = w2s(p), b = w2s(q); ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); } }
+  else {
   ctx.strokeStyle = colors.axisx; ctx.beginPath(); ctx.moveTo(0, o.y); ctx.lineTo(W, o.y); ctx.stroke();
   ctx.strokeStyle = colors.axisy; ctx.beginPath(); ctx.moveTo(o.x, 0); ctx.lineTo(o.x, H); ctx.stroke();
+  }
   drawEntities();
   syncLayerSelect();
   // 미리보기
   const ov = overlay();
   if (ov) { ctx.strokeStyle = colors.preview; ctx.setLineDash([4, 3]); ov.forEach(drawEntity); ctx.setLineDash([]); }
   drawMarks();
+  const vn = viewName(), vc = $("viewcube"); if (vc && vc.dataset.v !== vn) { vc.dataset.v = vn; vc.querySelectorAll("button[data-v]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === vn))); }
 }
 // 객체의 실제 선종류·선가중치·투명도 (객체 > 블록 > 도면층)
 function propsOf(e, e0 = e) {
@@ -1792,8 +2374,10 @@ function dashPx(lt, lts = 1) {
 // 도면 객체 (화면과 플롯이 함께 씀)
 function drawEntities() {
   ctx.lineWidth = 1.2;
+  const solids = [];
   for (const e0 of entities) {
     if (!isVisible(e0)) continue;
+    if (e0.type === "solid3d") { solids.push({ e: e0, e0, sel: selected.has(e0.id) }); continue; }
     const sel0 = selected.has(e0.id), isX = e0.type === "insert" && blocks[e0.name] && blocks[e0.name].xref;
     const clipOn = e0.type === "insert" && e0.clip && e0.clip.on !== false && e0.clip.pts.length >= 3;
     if (clipOn) { ctx.save(); ctx.beginPath(); e0.clip.pts.forEach((p, i) => { const q = w2s(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.closePath(); ctx.clip(); }
@@ -1814,6 +2398,7 @@ function drawEntities() {
   }
   ctx.globalAlpha = 1; ctx.lineWidth = 1.2; ctx.lineCap = "butt";
   ctx.setLineDash([]);
+  drawSolids(solids);
 }
 function drawMarks() {
   // 선택 상자: 왼→오 윈도우(실선, 파랑) / 오→왼 걸침(점선, 초록)
@@ -1860,7 +2445,13 @@ function drawMarks() {
     const q = w2s(mouse.track.p); ctx.strokeStyle = colors.snap; ctx.beginPath(); ctx.moveTo(q.x - 5, q.y - 5); ctx.lineTo(q.x + 5, q.y + 5); ctx.moveTo(q.x + 5, q.y - 5); ctx.lineTo(q.x - 5, q.y + 5); ctx.stroke();
   }
   // UCS 아이콘
-  if (ucsIconOn) {
+  if (ucsIconOn && is3D()) { // 3D: X·Y·Z 축 표시
+    const P = { x: 34, y: H - 34 }, L = 26, ax = [["X", { x: 1, y: 0, z: 0 }, colors.axisx], ["Y", { x: 0, y: 1, z: 0 }, colors.axisy], ["Z", { x: 0, y: 0, z: 1 }, "#3b82f6"]];
+    ctx.save(); ctx.lineWidth = 1.5; ctx.font = `10px ${FONT}`;
+    for (const [n, v, col] of ax) { const c = cam(v); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(P.x, P.y); ctx.lineTo(P.x + c.x * L, P.y - c.y * L); ctx.stroke(); ctx.fillText(n, P.x + c.x * (L + 8) - 3, P.y - c.y * (L + 8) + 3); }
+    ctx.restore();
+  }
+  if (ucsIconOn && !is3D()) {
     const o = w2s({ x: ucs.x, y: ucs.y }), inView = o.x > 10 && o.x < W - 50 && o.y > 50 && o.y < H - 10, P = inView ? o : { x: 18, y: H - 18 };
     const ax = { x: Math.cos(ucs.rot), y: -Math.sin(ucs.rot) }, ay = { x: -Math.sin(ucs.rot), y: -Math.cos(ucs.rot) }, L = 30;
     ctx.save(); ctx.lineWidth = 1.5;
@@ -1888,14 +2479,27 @@ cv.addEventListener("wheel", ev => {
   ev.preventDefault();
   zoomAt({ x: ev.offsetX, y: ev.offsetY }, ev.deltaY < 0 ? 1.2 : 1 / 1.2);
 }, { passive: false });
+let orbitDrag = null;
 cv.addEventListener("pointerdown", ev => {
+  if ((ev.button === 1 && ev.shiftKey) || (ev.button === 0 && cmd && cmd.orbit)) { // 3D 궤도
+    ev.preventDefault(); orbitDrag = { x: ev.clientX, y: ev.clientY }; cv.setPointerCapture(ev.pointerId); return; }
   if (ev.button === 1 || (ev.button === 0 && ev.shiftKey)) { ev.preventDefault(); pan = { x: ev.clientX, y: ev.clientY }; cv.setPointerCapture(ev.pointerId); }
 });
+function orbitBy(dx, dy) {
+  // 화면 가운데의 도면 점을 고정한 채 돌림
+  const P = entities.flatMap(pts3), c = P.length ? P.reduce((s, p) => ({ x: s.x + p.x / P.length, y: s.y + p.y / P.length, z: s.z + (p.z || 0) / P.length }), { x: 0, y: 0, z: 0 }) : { x: 0, y: 0, z: 0 };
+  const s0 = w2s(c);
+  view.yaw = (view.yaw || 0) - dx * 0.01; view.pitch = Math.max(0, Math.min(Math.PI, (view.pitch || 0) - dy * 0.01));
+  if (Math.abs(view.yaw) < 1e-12) view.yaw = 0;
+  const s1 = w2s(c); view.ox += s0.x - s1.x; view.oy += s0.y - s1.y;
+  setView3(view.yaw, view.pitch, false);
+}
 cv.addEventListener("mousedown", ev => { if (ev.button === 1) ev.preventDefault(); }); // 휠 클릭 자동 스크롤 방지
 cv.addEventListener("pointermove", ev => {
+  if (orbitDrag) { orbitBy(ev.clientX - orbitDrag.x, ev.clientY - orbitDrag.y); orbitDrag = { x: ev.clientX, y: ev.clientY }; return; }
   if (pan) { view.ox += ev.clientX - pan.x; view.oy += ev.clientY - pan.y; pan = { x: ev.clientX, y: ev.clientY }; }
 });
-const endPan = () => { pan = null; };
+const endPan = () => { pan = null; orbitDrag = null; };
 cv.addEventListener("pointerup", endPan);
 cv.addEventListener("pointercancel", endPan);
 cv.addEventListener("lostpointercapture", endPan);
@@ -1965,11 +2569,11 @@ const nextGroup = () => 1 + Math.max(0, ...entities.map(e => e.group || 0), ...(
 function addCopies(list) { regroup(list).forEach(e => addEntity({ ...e, _keepColor: true, color: e.color })); }
 
 function hitTest(raw, opt) {
-  const tol = 6 / view.scale;
+  const tol = 6 / view.scale, sp = is3D() ? w2s(raw) : null;
   let best = null, bd = tol;
   for (const e of entities) {
     if (!isPickable(e) && !(opt && opt.locked && isVisible(e))) continue;
-    const d = CAD.distTo(e, raw) + (e.type === "hatch" ? 1e-6 : 0); // 경계가 겹치면 해치보다 선을 먼저
+    const d = (sp || (e.type === "solid3d" && /음영|숨김|X-레이/.test(visualStyle)) ? screenDist(e, sp || w2s(raw)) : CAD.distTo(e, raw)) + (e.type === "hatch" ? 1e-6 : 0); // 경계가 겹치면 해치보다 선을 먼저
     if (d <= bd) { bd = d; best = e; }
   }
   return best;
@@ -3358,7 +3962,7 @@ const COMMANDS = {
         if (!src) { src = e; log(`현재 활성 설정: 도면층 ${src.layer || "0"}, 색상 ${src.color ? COLOR_NAMES[src.color] : "ByLayer"}`); return; }
         if (e.id === src.id) return;
         const s0 = src;
-        const P = ["color", "ltype", "lw", "transp", "ltscale"];
+        const P = ["color", "ltype", "lw", "transp", "ltscale", "mat"];
         change(() => { entities = entities.map(x => { if (x.id !== e.id) return x; const q = { ...x, layer: s0.layer }; for (const k of P) { if (s0[k] === undefined) delete q[k]; else q[k] = s0[k]; }
           if (CAD.ANNOT.has(x.type) && CAD.ANNOT.has(s0.type) && s0.h) q.h = s0.h; return q; }); });
       },
@@ -3895,9 +4499,421 @@ const COMMANDS = {
     };
   },
 };
-const ALIASES = { W: "WBLOCK", XA: "XATTACH", XR: "XREF", DOR: "DIMORDINATE", DAR: "DIMARC", DCO: "DIMCONTINUE", DBA: "DIMBASELINE", TOL: "TOLERANCE", CM: "CENTERMARK", LT: "LINETYPE", LTYPE: "LINETYPE", LW: "LWEIGHT", LTS: "LTSCALE", CETRANSPARENCY: "TRANSPARENCY", OS: "OSNAP", DS: "DSETTINGS", SE: "DSETTINGS", SN: "SNAP", AL: "ALIGN", PE: "PEDIT", MA: "MATCHPROP", G: "GROUP", DI: "DIST", AA: "AREA", DAL: "DIMALIGNED", DAN: "DIMANGULAR", DRA: "DIMRADIUS", DDI: "DIMDIAMETER", BR: "BREAK", J: "JOIN", LEN: "LENGTHEN", DR: "DRAWORDER", POL: "POLYGON", SPL: "SPLINE", XL: "XLINE", PO: "POINT", DO: "DONUT", DIV: "DIVIDE", ME: "MEASURE", RC: "REVCLOUD", NEW: "QNEW", SAVE: "QSAVE", PRINT: "PLOT", EXPORT: "SAVEAS", B: "BLOCK", I: "INSERT", BE: "BEDIT", ATT: "ATTDEF", DETECT: "DETECT", DT: "TEXT", T: "MTEXT", MT: "MTEXT", DLI: "DIMLINEAR", MLD: "MLEADER", LE: "MLEADER", TB: "TABLE", ED: "TEXTEDIT", DDEDIT: "TEXTEDIT", LA: "LAYER", L: "LINE", PL: "PLINE", C: "CIRCLE", A: "ARC", REC: "RECTANG", EL: "ELLIPSE", E: "ERASE", U: "UNDO", Z: "ZOOM",
+const ALIASES = { BOX: "BOX", CYL: "CYLINDER", EXT: "EXTRUDE", REV: "REVOLVE", UNI: "UNION", SU: "SUBTRACT", IN: "INTERSECT", SL: "SLICE", "3DO": "3DORBIT", ORBIT: "3DORBIT", VS: "VSCURRENT", MAT: "MATERIALS", RR: "RENDER", PRESS: "PRESSPULL", F3D: "FILLETEDGE", W: "WBLOCK", XA: "XATTACH", XR: "XREF", DOR: "DIMORDINATE", DAR: "DIMARC", DCO: "DIMCONTINUE", DBA: "DIMBASELINE", TOL: "TOLERANCE", CM: "CENTERMARK", LT: "LINETYPE", LTYPE: "LINETYPE", LW: "LWEIGHT", LTS: "LTSCALE", CETRANSPARENCY: "TRANSPARENCY", OS: "OSNAP", DS: "DSETTINGS", SE: "DSETTINGS", SN: "SNAP", AL: "ALIGN", PE: "PEDIT", MA: "MATCHPROP", G: "GROUP", DI: "DIST", AA: "AREA", DAL: "DIMALIGNED", DAN: "DIMANGULAR", DRA: "DIMRADIUS", DDI: "DIMDIAMETER", BR: "BREAK", J: "JOIN", LEN: "LENGTHEN", DR: "DRAWORDER", POL: "POLYGON", SPL: "SPLINE", XL: "XLINE", PO: "POINT", DO: "DONUT", DIV: "DIVIDE", ME: "MEASURE", RC: "REVCLOUD", NEW: "QNEW", SAVE: "QSAVE", PRINT: "PLOT", EXPORT: "SAVEAS", B: "BLOCK", I: "INSERT", BE: "BEDIT", ATT: "ATTDEF", DETECT: "DETECT", DT: "TEXT", T: "MTEXT", MT: "MTEXT", DLI: "DIMLINEAR", MLD: "MLEADER", LE: "MLEADER", TB: "TABLE", ED: "TEXTEDIT", DDEDIT: "TEXTEDIT", LA: "LAYER", L: "LINE", PL: "PLINE", C: "CIRCLE", A: "ARC", REC: "RECTANG", EL: "ELLIPSE", E: "ERASE", U: "UNDO", Z: "ZOOM",
   H: "HATCH", BH: "HATCH", F: "FILLET", CHA: "CHAMFER", S: "STRETCH", AR: "ARRAY",
   M: "MOVE", CO: "COPY", CP: "COPY", RO: "ROTATE", SC: "SCALE", MI: "MIRROR", O: "OFFSET", TR: "TRIM", EX: "EXTEND", X: "EXPLODE" };
+
+/* ===== 3D 명령 ===== */
+const solidOf = (mesh, sub = "solid", extra = {}) => ({ type: "solid3d", sub, mesh, ...extra });
+const isSolid = e => e && e.type === "solid3d";
+// 높이 묻기: 값 또는 점(기준점에서 거리)
+const heightStep = (prompt, base, done, preview) => ({ prompt, base, value: v => { if (!v) { log("0이 아닌 값을 입력하세요."); return false; } return done(v); },
+  point: q => { const d = CAD.dist(q, base()); if (!d) { log("0이 아닌 값을 입력하세요."); return false; } return done(d); }, preview, bad: "높이를 숫자로 입력하세요." });
+const add3 = (mesh, sub = "solid", label = "3D") => { const e = solidOf(mesh, meshMode ? "mesh" : sub); meshMode = false; change(() => addEntity(e), label); finish(); return true; };
+function prim3d(kind) {
+  let c = null, c2 = null, r = null, r1 = 0, d = false, sides = 4, cube = false;
+  const make = h => {
+    let m;
+    if (kind === "box") m = cube ? G3.box(c.x, c.y, 0, c2.x, c2.y, Math.sign(h) * Math.abs(c2.x - c.x)) : G3.box(c.x, c.y, 0, c2.x, c2.y, h);
+    else if (kind === "wedge") m = G3.wedge(c.x, c.y, c2.x, c2.y, h);
+    else if (kind === "cylinder") m = G3.cylinder(c, r, h);
+    else if (kind === "cone") m = G3.cone(c, r, h, r1);
+    else if (kind === "pyramid") m = G3.pyramid(c, r, h, sides, r1);
+    if (h < 0) m = G3.flip(m);
+    return m;
+  };
+  const prev = h => { try { return [solidOf(make(h || 1))]; } catch (err) { return null; } };
+  const hb = () => c;
+  const steps = [];
+  if (kind === "box" || kind === "wedge") steps.push(
+    { prompt: "첫 번째 구석 지정:", point: q => { c = q; return true; } },
+    { get prompt() { return kind === "box" ? "다른 구석 지정 또는 [정육면체(C)]:" : "다른 구석 지정:"; }, base: () => c,
+      opts: { C: () => { cube = true; log("정육면체: 한 변 끝점을 지정하세요."); } },
+      point: q => { if (q.x === c.x || (q.y === c.y && !cube)) { log("너비와 길이가 0이 아니어야 합니다."); return false; } c2 = cube ? { x: q.x, y: c.y + (q.x - c.x) } : q; if (cube) { add3(make(Math.abs(q.x - c.x)), "solid", "BOX"); return false; } return true; },
+      preview: () => [{ type: "pline", closed: true, pts: [c, { x: mouse.w.x, y: c.y }, mouse.w, { x: c.x, y: mouse.w.y }] }] },
+    heightStep("높이 지정:", hb, h => add3(make(h), "solid", kind.toUpperCase()), () => prev(CAD.dist(mouse.w, c))));
+  else {
+    steps.push({ prompt: "밑면의 중심점 지정:", point: q => { c = q; return true; } });
+    if (kind === "pyramid") steps.splice(0, 0, { get prompt() { return `면의 수 입력 <${sides}>:`; }, value: v => { if (Number.isInteger(v) && v >= 3 && v <= 32) { sides = v; return true; } log("3~32 정수를 입력하세요."); return false; }, enter: () => st.goto(1) });
+    steps.push({ get prompt() { return d ? "밑면 지름 지정:" : "밑면 반지름 지정 또는 [지름(D)]:"; }, base: () => c, opts: { D: () => { d = true; } },
+      value: v => { if (!(v > 0)) { log("0보다 커야 합니다."); return false; } r = d ? v / 2 : v; return true; }, point: q => { r = CAD.dist(q, c) / (d ? 2 : 1); return r > 0; },
+      preview: () => [{ type: "circle", cx: c.x, cy: c.y, r: CAD.dist(mouse.w, c) / (d ? 2 : 1) }] });
+    steps.push({ get prompt() { return kind === "cylinder" ? "높이 지정:" : `높이 지정 또는 [윗면 반지름(T)] <윗면 ${r1}>:`; }, base: hb,
+      opts: kind === "cylinder" ? {} : { T: () => { st.goto(steps.length - 1); return false; } },
+      value: v => { if (!v) { log("0이 아닌 값을 입력하세요."); return false; } return add3(make(v), "solid", kind.toUpperCase()); },
+      point: q => add3(make(CAD.dist(q, c)), "solid", kind.toUpperCase()), preview: () => prev(CAD.dist(mouse.w, c)) });
+    if (kind !== "cylinder") steps.push({ prompt: "윗면 반지름 지정 <0>:", value: v => { if (v < 0) return false; r1 = v; st.goto(steps.length - 2); return false; }, enter: () => st.goto(steps.length - 2) });
+  }
+  const st = stepper(steps);
+  return st;
+}
+function pickProfiles(promptText, then, opts = {}) {
+  return selectThen(() => {
+    const src = selEnts().map(e => ({ e, pr: profileOf(e) })).filter(o => o.pr && o.pr.pts.length >= 2);
+    if (!src.length) { log("선·폴리선·원·호·타원·스플라인을 선택하세요."); selected.clear(); return null; }
+    if (opts.closedOnly && !src.some(o => o.pr.closed)) { log("닫힌 객체(원·닫힌 폴리선 등)를 선택하세요."); selected.clear(); return null; }
+    return then(src);
+  }, promptText);
+}
+// 원본 2D 객체를 지우고 3D 객체를 더함 (DELOBJ=1처럼)
+function replaceWith3d(src, list, label) {
+  const ids = new Set(src.map(o => o.e.id));
+  change(() => { entities = entities.filter(e => !ids.has(e.id)); list.forEach(x => addEntity(x)); }, label);
+  selected.clear(); log(`${list.length}개의 3D 객체를 만들었습니다.`); finish(); return null;
+}
+function booleanCmd(op) {
+  if (op === "subtract") {
+    let A = null;
+    return selectThen(() => {
+      const a = selEnts().filter(isSolid); if (!a.length) { log("3D 솔리드를 선택하세요."); selected.clear(); return null; }
+      A = a; selected.clear(); render();
+      return selectThen(() => {
+        const B = selEnts().filter(e => isSolid(e) && !A.some(x => x.id === e.id));
+        if (!B.length) { log("뺄 솔리드를 선택하세요."); selected.clear(); return null; }
+        let m = A.length > 1 ? A.slice(1).reduce((acc, e) => G3.csg("union", acc, e.mesh), A[0].mesh) : A[0].mesh;
+        for (const b of B) m = G3.csg("subtract", m, b.mesh);
+        const rm = new Set([...A, ...B].map(e => e.id)), keep = A[0];
+        change(() => { entities = entities.filter(e => !rm.has(e.id)); addEntity({ ...keep, id: undefined, mesh: m, _keepColor: true }); }, "SUBTRACT");
+        log(m.f.length ? "솔리드를 뺐습니다." : "결과가 비어 있습니다."); selected.clear(); return null;
+      }, "빼낼 솔리드 선택 [엔터=완료]:");
+    }, "남길 솔리드 선택 [엔터=완료]:");
+  }
+  return selectThen(() => {
+    const S = selEnts().filter(isSolid); if (S.length < 2) { log("3D 솔리드를 두 개 이상 선택하세요."); selected.clear(); return null; }
+    const m = S.slice(1).reduce((acc, e) => G3.csg(op, acc, e.mesh), S[0].mesh), rm = new Set(S.map(e => e.id));
+    if (!m.f.length) { log("겹치는 부분이 없어 결과가 비어 있습니다."); selected.clear(); return null; }
+    change(() => { entities = entities.filter(e => !rm.has(e.id)); addEntity({ ...S[0], id: undefined, mesh: m, _keepColor: true }); }, op === "union" ? "UNION" : "INTERSECT");
+    log(op === "union" ? "솔리드를 합쳤습니다." : "겹치는 부분만 남겼습니다."); selected.clear(); return null;
+  }, "솔리드 선택 [엔터=완료]:");
+}
+// 화면에서 가장 가까운 솔리드 모서리 (특징 모서리만)
+function pickEdge(raw) {
+  const sp = w2s(raw); let best = null, bd = 8;
+  for (const e of entities) { if (!isSolid(e) || !isPickable(e)) continue; const info = meshInfo(e.mesh);
+    for (const g of info.edges) { if (!g.feat || g.f2 < 0) continue; const d = CAD.segDist(sp, w2s(g.a), w2s(g.b)); if (d < bd) { bd = d; best = { e, g, info }; } } }
+  return best;
+}
+function edgeCmd(kind) {
+  let r = kind === "fillet" ? filletR3 : chamD3, picks = [];
+  const st = {
+    prompt: () => `모서리 선택 또는 [${kind === "fillet" ? "반지름" : "거리"}(${kind === "fillet" ? "R" : "D"})] <현재 ${r}> [엔터=적용]:`,
+    pickOne(raw) { const h = pickEdge(raw); if (!h) return log("솔리드의 모서리를 선택하세요.");
+      if (picks.some(p => p.g === h.g)) return; picks.push(h); selected.add(h.e.id); render(); log(`모서리 ${picks.length}개 선택`); },
+    text(t) { const k = t.toUpperCase(); if (k === "R" || k === "D") { st.ask = true; return; }
+      if (st.ask || isNum(t)) { if (isNum(t) && +t > 0) { r = +t; if (kind === "fillet") filletR3 = r; else chamD3 = r; st.ask = false; } else log("0보다 큰 값을 입력하세요."); return; }
+      log("화면에서 모서리를 클릭하세요."); },
+    enter() {
+      if (!picks.length) { selected.clear(); return finish(); }
+      const byEnt = new Map(); for (const p of picks) { if (!byEnt.has(p.e.id)) byEnt.set(p.e.id, { e: p.e, list: [] }); byEnt.get(p.e.id).list.push(p); }
+      let failed = 0; const results = [];
+      for (const { e, list } of byEnt.values()) { let m = e.mesh;
+        for (const { g, info } of list) { const cut = G3.edgeCutter(g.a, g.b, info.normals[g.f1], info.normals[g.f2], kind, r); if (!cut || G3.dot(info.normals[g.f1], info.normals[g.f2]) < -0.999) { failed++; continue; }
+          // 오목 모서리는 건너뜀 (면 법선 방향으로 판단)
+          m = G3.csg("subtract", m, cut); }
+        results.push([e, m]); }
+      change(() => { const map = new Map(results.map(([e, m]) => [e.id, m])); entities = entities.map(x => map.has(x.id) ? { ...x, mesh: map.get(x.id) } : x); }, kind === "fillet" ? "FILLETEDGE" : "CHAMFEREDGE");
+      log(`${picks.length - failed}개의 모서리를 ${kind === "fillet" ? "모깎기" : "모따기"}했습니다.` + (failed ? ` ${failed}개는 할 수 없었습니다.` : ""));
+      selected.clear(); finish();
+    },
+  };
+  return st;
+}
+let filletR3 = 1, chamD3 = 1, defH3 = 10;
+Object.assign(COMMANDS, {
+  BOX() { return prim3d("box"); },
+  WEDGE() { return prim3d("wedge"); },
+  CYLINDER() { return prim3d("cylinder"); },
+  CONE() { return prim3d("cone"); },
+  PYRAMID() { return prim3d("pyramid"); },
+  SPHERE() {
+    let c = null;
+    return stepper([{ prompt: "중심점 지정:", point: q => { c = q; return true; } },
+      { prompt: "반지름 지정:", base: () => c, value: v => v > 0 && add3(G3.sphere(c, v), "solid", "SPHERE"), point: q => CAD.dist(q, c) > 0 && add3(G3.sphere(c, CAD.dist(q, c)), "solid", "SPHERE"),
+        preview: () => [{ type: "circle", cx: c.x, cy: c.y, r: CAD.dist(mouse.w, c) || 1e-9 }] }]);
+  },
+  TORUS() {
+    let c = null, R = null;
+    return stepper([{ prompt: "중심점 지정:", point: q => { c = q; return true; } },
+      { prompt: "반지름 지정:", base: () => c, value: v => { R = v; return v > 0; }, point: q => { R = CAD.dist(q, c); return R > 0; }, preview: () => [{ type: "circle", cx: c.x, cy: c.y, r: CAD.dist(mouse.w, c) || 1e-9 }] },
+      { prompt: "튜브 반지름 지정:", value: v => v > 0 && add3(G3.torus(c, R, v), "solid", "TORUS"), point: q => { const t = Math.abs(CAD.dist(q, c) - R); return t > 0 && add3(G3.torus(c, R, t), "solid", "TORUS"); } }]);
+  },
+  EXTRUDE(opt) {
+    const surf = opt === "surface";
+    return pickProfiles(surf ? "돌출할 곡선 선택 [엔터=완료]:" : "돌출할 객체 선택 [엔터=완료]:", src => {
+      let taper = 0, mode = "h";
+      const meshes = h => src.map(({ pr }) => {
+        if (!pr.closed || surf) return { m: G3.extrudeOpen(pr.closed ? [...pr.pts, pr.pts[0]] : pr.pts, 0, h), sub: "surface" };
+        let top = null;
+        if (taper) { const off = Math.tan(taper * Math.PI / 180) * h; const o = CAD.offsetEntity({ type: "pline", closed: true, pts: pr.pts }, Math.abs(off), off > 0 ? polyCentroid(pr.pts) : { x: 1e9, y: 1e9 });
+          if (o && o.pts.length === pr.pts.length) top = o.pts; }
+        return { m: G3.extrude(pr.pts, 0, h, top), sub: "solid" };
+      });
+      const make = h => replaceWith3d(src, meshes(h).map(({ m, sub }) => solidOf(m, sub)), "EXTRUDE");
+      return { prompt: () => mode === "t" ? "돌출 테이퍼 각도 지정 <0>:" : `돌출 높이 지정 또는 [경로(P)/테이퍼 각도(T)] <${defH3}>:`,
+        base: () => null,
+        text(t) { const k = t.toUpperCase();
+          if (mode === "t") { if (isNum(t) && Math.abs(+t) < 89) { taper = +t; mode = "h"; } else log("-89~89 사이 각도를 입력하세요."); return; }
+          if (k === "T") { mode = "t"; return; }
+          if (k === "P") { cmd = sweepPath(src, surf); return; }
+          if (isNum(t) && +t !== 0) { defH3 = +t; make(+t); return; } log("높이를 숫자로 입력하세요."); },
+        enter() { if (mode === "t") { mode = "h"; return; } make(defH3); },
+        preview: () => meshes(defH3).map(({ m, sub }) => solidOf(m, sub)) };
+    });
+  },
+  SURFEXTRUDE() { return COMMANDS.EXTRUDE("surface"); },
+  REVOLVE(opt) {
+    const surf = opt === "surface";
+    return pickProfiles("회전할 객체 선택 [엔터=완료]:", src => {
+      let a = null, b = null, step = "a";
+      const make = deg => replaceWith3d(src, src.map(({ pr }) => solidOf(G3.revolve(pr.pts, pr.closed && !surf, a, b, deg * Math.PI / 180), pr.closed && !surf ? "solid" : "surface")), "REVOLVE");
+      const st = {
+        prompt: () => step === "a" ? "축 시작점 지정 또는 [X축(X)/Y축(Y)]:" : step === "b" ? "축 끝점 지정:" : "회전 각도 지정 <360>:",
+        base: () => step === "b" ? a : null,
+        point(q) { lastPt = q; if (step === "a") { a = q; step = "b"; return; } if (step === "b") { if (!CAD.dist(q, a)) return log("두 점이 달라야 합니다."); b = q; step = "ang"; } },
+        text(t) { const k = t.toUpperCase();
+          if (step === "a" && (k === "X" || k === "Y")) { a = { x: 0, y: 0 }; b = k === "X" ? { x: 1, y: 0 } : { x: 0, y: 1 }; step = "ang"; return; }
+          if (step === "ang") { if (isNum(t) && +t !== 0 && Math.abs(+t) <= 360) return make(+t); return log("0이 아닌 360 이하 각도를 입력하세요."); }
+          const p = pointFromText(t, st.base()); if (p) st.point(p); else log("잘못된 입력입니다."); },
+        enter() { if (step === "ang") make(360); else { selected.clear(); finish(); } },
+        preview: () => step === "b" && CAD.dist(mouse.w, a) ? [{ type: "line", x1: a.x, y1: a.y, x2: mouse.w.x, y2: mouse.w.y }] : null,
+      };
+      return st;
+    });
+  },
+  SURFREVOLVE() { return COMMANDS.REVOLVE("surface"); },
+  SWEEP(opt) { return pickProfiles("스윕할 단면 선택 [엔터=완료]:", src => sweepPath(src, opt === "surface")); },
+  SURFSWEEP() { return COMMANDS.SWEEP("surface"); },
+  LOFT() {
+    return pickProfiles("로프트 단면을 순서대로 선택 [엔터=완료]:", src => {
+      if (src.length < 2) { log("단면을 두 개 이상 선택하세요."); selected.clear(); return null; }
+      const order = [...src].sort((p, q) => entities.indexOf(p.e) - entities.indexOf(q.e)); // 선택 순서 대신 그린 순서
+      const closed = order.every(o => o.pr.closed);
+      const make = gap => { const n = 48, secs = order.map((o, k) => G3.resample(o.pr.pts, n, closed).map(p => G3.v3(p.x, p.y, k * gap)));
+        return replaceWith3d(src, [solidOf(G3.loft(secs, closed), closed ? "solid" : "surface")], "LOFT"); };
+      return { prompt: () => `단면 사이 높이 지정 <${defH3}>:`, text(t) { if (isNum(t) && +t !== 0) { defH3 = +t; return make(+t); } log("숫자를 입력하세요."); }, enter() { make(defH3); } };
+    });
+  },
+  SURFBLEND() {
+    return pickProfiles("연결할 곡선 두 개 선택 [엔터=완료]:", src => {
+      if (src.length !== 2) { log("곡선을 두 개 선택하세요."); selected.clear(); return null; }
+      const closed = src.every(o => o.pr.closed);
+      const make = gap => { const n = 48, secs = src.map((o, k) => G3.resample(o.pr.pts, n, closed).map(p => G3.v3(p.x, p.y, k * gap)));
+        const m = G3.loft(secs, false); return replaceWith3d([], [solidOf(m, "surface")], "SURFBLEND"); };
+      return { prompt: () => `두 번째 곡선의 높이 <${defH3}>:`, text(t) { if (isNum(t)) { return make(+t); } log("숫자를 입력하세요."); }, enter() { make(defH3); } };
+    });
+  },
+  PRESSPULL() {
+    let target = null, face = null;
+    const st = {
+      prompt: () => target || face ? `돌출 높이 지정 <${defH3}>:` : "닫힌 영역 안이나 솔리드 윗면을 클릭:",
+      pickOne(raw) {
+        if (target || face) return;
+        const s = [...entities].reverse().find(e => isSolid(e) && isPickable(e) && e.sub === "solid" && e.mesh.f.some((f, fi) => { const info = meshInfo(e.mesh); return info.normals[fi].z > 0.999 && CAD.inLoop(raw, f.map(i => info.V[i])); }));
+        if (s) { const info = meshInfo(s.mesh); const zs = s.mesh.f.map((f, fi) => info.normals[fi].z > 0.999 && CAD.inLoop(raw, f.map(i => info.V[i])) ? info.V[f[0]].z : -Infinity); face = { e: s, z: Math.max(...zs) }; return; }
+        const b = CAD.findBoundary(raw, visEnts().filter(e => !isSolid(e) && e.type !== "hatch"));
+        if (!b) return log("닫힌 영역을 찾지 못했습니다.");
+        target = b; // [바깥 경계, ...섬]
+      },
+      text(t) { if (!(target || face)) return log("화면에서 영역을 클릭하세요."); if (isNum(t) && +t !== 0) { defH3 = +t; return st.make(+t); } log("높이를 숫자로 입력하세요."); },
+      enter() { if (target || face) return st.make(defH3); finish(); },
+      make(h) {
+        if (face) { // 윗면을 위로(아래로) 밀기: 그 높이의 정점만 이동
+          const z0 = face.z, m = { v: face.e.mesh.v.map(([x, y, z]) => Math.abs(z - z0) < 1e-9 ? [x, y, z + h] : [x, y, z]), f: face.e.mesh.f.map(f => f.slice()) };
+          if (G3.signedVolume(m) <= 0) return log("그만큼 밀 수 없습니다.");
+          const id = face.e.id; change(() => { entities = entities.map(e => e.id === id ? { ...e, mesh: m } : e); }, "PRESSPULL"); return finish();
+        }
+        let m = G3.extrude(target[0].L, 0, h);
+        for (const isl of target.slice(1)) m = G3.csg("subtract", m, G3.extrude(isl.L, Math.min(0, h) - Math.abs(h), Math.max(0, h) + Math.abs(h))); // 섬은 구멍
+        change(() => addEntity(solidOf(m)), "PRESSPULL"); finish();
+      },
+    };
+    return st;
+  },
+  UNION() { return booleanCmd("union"); },
+  SUBTRACT() { return booleanCmd("subtract"); },
+  INTERSECT() { return booleanCmd("intersect"); },
+  SLICE() {
+    return selectThen(() => {
+      const S = selEnts().filter(isSolid); if (!S.length) { log("3D 솔리드를 선택하세요."); selected.clear(); return null; }
+      let a = null, b = null, step = "a", zPlane = null;
+      const cut = keep => {
+        const n = zPlane !== null ? G3.v3(0, 0, 1) : G3.unit(G3.v3(-(b.y - a.y), b.x - a.x, 0)), p0 = zPlane !== null ? G3.v3(0, 0, zPlane) : G3.v3(a.x, a.y, 0);
+        const ex = S.flatMap(e => e.mesh.v), size = 10 * (1 + Math.max(...ex.map(v => Math.max(...v.map(Math.abs)))));
+        const out = [];
+        for (const e of S) {
+          const pos = G3.csg("intersect", e.mesh, G3.halfSpace(p0, n, size)), neg = G3.csg("intersect", e.mesh, G3.halfSpace(p0, G3.mul(n, -1), size));
+          const side = keep === "B" ? "B" : keep;
+          if ((side === "B" || side === "+") && pos.f.length) out.push([e, pos]); if ((side === "B" || side === "-") && neg.f.length) out.push([e, neg]);
+        }
+        const rm = new Set(S.map(e => e.id));
+        change(() => { entities = entities.filter(e => !rm.has(e.id)); out.forEach(([e, m]) => addEntity({ ...e, id: undefined, mesh: m, _keepColor: true })); }, "SLICE");
+        log(`${S.length}개의 솔리드를 잘랐습니다.`); selected.clear(); finish();
+      };
+      const st = {
+        prompt: () => step === "a" ? "자르기 평면의 첫 번째 점 지정 또는 [XY 평면(XY)]:" : step === "b" ? "평면의 두 번째 점 지정:" : step === "z" ? "XY 평면의 높이(Z) 지정 <0>:" : "남길 쪽의 점 지정 또는 [양쪽 유지(B)]:",
+        base: () => step === "b" ? a : null,
+        point(q) { lastPt = q;
+          if (step === "a") { a = q; step = "b"; return; } if (step === "b") { if (!CAD.dist(q, a)) return log("두 점이 달라야 합니다."); b = q; step = "side"; return; }
+          if (step === "side") { if (zPlane !== null) return log("위(+) 또는 아래(-)를 입력하세요."); const s2 = (q.x - a.x) * -(b.y - a.y) + (q.y - a.y) * (b.x - a.x); cut(s2 >= 0 ? "+" : "-"); } },
+        text(t) { const k = t.toUpperCase();
+          if (step === "a" && k === "XY") { step = "z"; return; }
+          if (step === "z") { if (isNum(t)) { zPlane = +t; step = "side"; } else log("숫자를 입력하세요."); return; }
+          if (step === "side") { if (k === "B") return cut("B"); if (zPlane !== null && (t === "+" || t === "-")) return cut(t); }
+          const p = pointFromText(t, st.base()); if (p) st.point(p); else log("잘못된 입력입니다."); },
+        enter() { if (step === "z") { zPlane = 0; step = "side"; return; } if (step === "side") return cut("B"); selected.clear(); finish(); },
+        preview: () => step === "b" ? [{ type: "line", x1: a.x, y1: a.y, x2: mouse.w.x, y2: mouse.w.y }] : null,
+      };
+      return st;
+    }, "자를 솔리드 선택 [엔터=완료]:");
+  },
+  FILLETEDGE() { return edgeCmd("fillet"); },
+  CHAMFEREDGE() { return edgeCmd("chamfer"); },
+  MESH() {
+    const st = { prompt: () => "메시 기본체 [상자(B)/원뿔(C)/원통(CY)/피라미드(P)/구(S)/쐐기(W)/토러스(T)] <상자>:",
+      text(t) { const k = t.toUpperCase(), map = { B: "BOX", C: "CONE", CY: "CYLINDER", P: "PYRAMID", S: "SPHERE", W: "WEDGE", T: "TORUS" };
+        if (!map[k]) return log("목록의 문자를 입력하세요."); meshMode = true; cmd = COMMANDS[map[k]](); activeName = map[k]; },
+      enter() { meshMode = true; cmd = COMMANDS.BOX(); activeName = "BOX"; } };
+    return st;
+  },
+  MESHSMOOTH() {
+    return selectThen(() => {
+      const S = selEnts().filter(isSolid); if (!S.length) { log("3D 객체를 선택하세요."); selected.clear(); return null; }
+      const ids = new Set(S.map(e => e.id));
+      change(() => { entities = entities.map(e => ids.has(e.id) ? { ...e, sub: "mesh", mesh: G3.smooth(e.mesh) } : e); }, "MESHSMOOTH");
+      log(`${S.length}개를 메시로 바꾸고 부드럽게 했습니다.`); selected.clear(); return null;
+    }, "부드럽게 할 객체 선택 [엔터=완료]:");
+  },
+  MESHREFINE() {
+    return selectThen(() => {
+      const S = selEnts().filter(e => isSolid(e) && e.sub === "mesh"); if (!S.length) { log("메시 객체를 선택하세요. (MESHSMOOTH로 메시로 바꿀 수 있습니다)"); selected.clear(); return null; }
+      const ids = new Set(S.map(e => e.id));
+      change(() => { entities = entities.map(e => ids.has(e.id) ? { ...e, mesh: G3.refine(e.mesh) } : e); }, "MESHREFINE");
+      log(`${S.length}개 메시의 면을 세분화했습니다.`); selected.clear(); return null;
+    }, "세분화할 메시 선택 [엔터=완료]:");
+  },
+  THICKEN() {
+    return selectThen(() => {
+      const S = selEnts().filter(e => isSolid(e) && e.sub === "surface"); if (!S.length) { log("표면을 선택하세요."); selected.clear(); return null; }
+      return { prompt: () => "두께 지정 <1>:", text(t) { if (isNum(t) && +t !== 0) return mk(+t); log("0이 아닌 숫자를 입력하세요."); }, enter() { mk(1); } };
+      function mk(t) { const ids = new Set(S.map(e => e.id)); change(() => { entities = entities.map(e => ids.has(e.id) ? { ...e, sub: "solid", mesh: G3.thicken(e.mesh, t) } : e); }, "THICKEN");
+        log(`${S.length}개의 표면에 두께를 주었습니다.`); selected.clear(); finish(); }
+    }, "두께를 줄 표면 선택 [엔터=완료]:");
+  },
+  CONVTOSOLID() {
+    return selectThen(() => {
+      const S = selEnts().filter(e => isSolid(e) && e.sub !== "solid"); let ok = 0;
+      const ids = new Set(S.filter(e => G3.isClosedMesh(e.mesh)).map(e => e.id)); ok = ids.size;
+      if (ok) change(() => { entities = entities.map(e => ids.has(e.id) ? { ...e, sub: "solid", mesh: G3.signedVolume(e.mesh) < 0 ? G3.flip(e.mesh) : e.mesh } : e); }, "CONVTOSOLID");
+      log(`${ok}개를 솔리드로 바꿨습니다.` + (S.length - ok ? ` ${S.length - ok}개는 닫혀 있지 않아 바꿀 수 없습니다.` : "")); selected.clear(); return null;
+    }, "솔리드로 바꿀 메시·표면 선택 [엔터=완료]:");
+  },
+  SECTIONPLANE() {
+    let a = null;
+    return stepper([{ prompt: "단면 평면의 첫 번째 점 지정 (위에서 본 선):", point: q => { a = q; return true; } },
+      { prompt: "두 번째 점 지정:", base: () => a, preview: () => [{ type: "line", x1: a.x, y1: a.y, x2: mouse.w.x, y2: mouse.w.y }],
+        point: q => { if (!CAD.dist(q, a)) { log("두 점이 달라야 합니다."); return false; }
+          const n = G3.unit(G3.v3(-(q.y - a.y), q.x - a.x, 0)), p0 = G3.v3(a.x, a.y, 0), out = [];
+          for (const e of entities) if (isSolid(e) && isVisible(e)) for (const s of G3.section(e.mesh, p0, n)) if (s.pts.length >= 2) out.push({ type: "poly3d", closed: s.closed, pts: s.pts.map(p => ({ x: p.x, y: p.y, z: p.z })), color: 1 });
+          const L = CAD.dist(a, q), u = { x: (q.x - a.x) / L, y: (q.y - a.y) / L };
+          change(() => { addEntity({ type: "line", x1: a.x - u.x * L * 0.1, y1: a.y - u.y * L * 0.1, x2: q.x + u.x * L * 0.1, y2: q.y + u.y * L * 0.1, ltype: "PHANTOM", color: 1 }); out.forEach(o => addEntity(o)); }, "SECTIONPLANE");
+          log(`단면선 ${out.length}개를 만들었습니다. 3D 보기에서 확인하세요.`); finish(); return true; } }]);
+  },
+  "3DORBIT"() {
+    if (!is3D()) setView3(VIEWS["남서 등각"][0], VIEWS["남서 등각"][1], true);
+    log("3D 궤도: 도면을 끌어서 돌리세요. 엔터나 Esc로 끝냅니다. (Shift+휠 버튼 끌기로도 돌릴 수 있습니다)");
+    return { orbit: true, prompt: () => "끌어서 돌리기 [엔터=종료]:", text() {}, enter() { finish(); } };
+  },
+  PLAN() { setView3(0, 0, true); log("평면 보기"); return null; },
+  VSCURRENT() {
+    return { prompt: () => `표시 스타일 [2D 와이어프레임(2)/와이어프레임(W)/숨김(H)/음영처리(S)/모서리로 음영처리(E)/X-레이(X)] <${visualStyle}>:`,
+      text(t) { const k = t.toUpperCase(), m = { 2: "2D 와이어프레임", W: "와이어프레임", H: "숨김", S: "음영처리", E: "모서리로 음영처리", X: "X-레이" }; if (!m[k]) return log("목록의 문자를 입력하세요."); setVisualStyle(m[k]); finish(); },
+      enter() { finish(); } };
+  },
+  VISUALSTYLES() { return COMMANDS.VSCURRENT(); },
+  "-VIEW"() {
+    const names = Object.keys(VIEWS);
+    return { raw: () => true, prompt: () => `시점 이름 [${names.join("/")}]:`, text(t) { const v = VIEWS[t.trim()]; if (!v) return log("목록의 이름을 입력하세요."); setView3(v[0], v[1], true); finish(); }, enter() { finish(); } };
+  },
+  MATERIALS() { openMaterials(); return null; },
+  LIGHT() {
+    let kind = null, at = null;
+    return { prompt: () => !kind ? "조명 종류 [점(P)/원거리(D)] <점>:" : !at ? "광원 위치 지정:" : "높이(Z) 지정 <20>:",
+      text(t) { const k = t.toUpperCase(); if (!kind) { if (k === "P" || k === "D") { kind = k === "P" ? "point" : "distant"; return; } return log("P 또는 D를 입력하세요."); }
+        if (at) { if (isNum(t)) return this.make(+t); return log("숫자를 입력하세요."); }
+        const p = parsePt(t, lastPt); if (p) this.point(p); else log("잘못된 점 입력입니다."); },
+      point(p) { if (!kind) kind = "point"; if (!at) { at = p; lastPt = p; } },
+      enter() { if (!kind) { kind = "point"; return; } if (at) return this.make(20); finish(); },
+      make(z) { const e = kind === "distant" ? { type: "light", kind, x: at.x, y: at.y, z, dx: at.x, dy: at.y, dz: z, intensity: 1 } : { type: "light", kind, x: at.x, y: at.y, z, intensity: 1 };
+        if (kind === "distant") { const L = Math.hypot(at.x, at.y, z) || 1; e.dx = at.x / L; e.dy = at.y / L; e.dz = z / L; }
+        change(() => addEntity(e), "LIGHT"); log("조명을 추가했습니다. RENDER로 확인하세요."); finish(); } };
+  },
+  RENDER() { openRender(); return null; },
+  "3DROTATE"() {
+    return selectThen(() => {
+      let base = null, axis = null;
+      const rot = (e, a) => { if (!isSolid(e) && e.type !== "poly3d") return e;
+        const fn = p => { const d = G3.sub(p, base), c = Math.cos(a), s = Math.sin(a);
+          if (axis === "X") return G3.add(base, G3.v3(d.x, d.y * c - d.z * s, d.y * s + d.z * c));
+          if (axis === "Y") return G3.add(base, G3.v3(d.x * c + d.z * s, d.y, -d.x * s + d.z * c));
+          return G3.add(base, G3.v3(d.x * c - d.y * s, d.x * s + d.y * c, d.z)); };
+        return isSolid(e) ? { ...e, mesh: G3.transformMesh(e.mesh, fn) } : { ...e, pts: e.pts.map(p => fn(G3.v3(p.x, p.y, p.z || 0))) }; };
+      const s3 = stepper([{ prompt: "기준점 지정:", point: q => { base = G3.v3(q.x, q.y, 0); return true; } },
+        { prompt: "회전축 [X축(X)/Y축(Y)/Z축(Z)] <Z>:", opts: { X: () => { axis = "X"; return true; }, Y: () => { axis = "Y"; return true; }, Z: () => { axis = "Z"; return true; } }, enter: () => { axis = "Z"; s3.goto(2); } },
+        { prompt: "회전 각도 지정:", value: v => { const ids = new Set(selected), a = v * Math.PI / 180; change(() => { entities = entities.map(e => ids.has(e.id) ? rot(e, a) : e); }, "3DROTATE"); selected.clear(); finish(); return true; } }]);
+      return s3;
+    }, "회전할 3D 객체 선택 [엔터=완료]:");
+  },
+  "3DMOVE"() {
+    return selectThen(() => ({ prompt: () => "이동 거리 입력 x,y,z:",
+      text(t) { const m = t.split(",").map(s => s.trim()); if (m.length !== 3 || !m.every(isNum)) return log("x,y,z 형식으로 입력하세요. 예: 0,0,10");
+        const [dx, dy, dz] = m.map(Number), ids = new Set(selected);
+        change(() => { entities = entities.map(e => { if (!ids.has(e.id)) return e;
+          if (isSolid(e)) return { ...e, mesh: G3.transformMesh(e.mesh, p => G3.v3(p.x + dx, p.y + dy, p.z + dz)) };
+          if (e.type === "poly3d") return { ...e, pts: e.pts.map(p => ({ x: p.x + dx, y: p.y + dy, z: (p.z || 0) + dz })) };
+          if (e.type === "light") return { ...e, x: e.x + dx, y: e.y + dy, z: (e.z || 0) + dz };
+          return dz ? e : CAD.transform(e, CAD.XF.move(dx, dy)); }); }, "3DMOVE");
+        selected.clear(); finish(); }, enter() { selected.clear(); finish(); } }), "이동할 객체 선택 [엔터=완료]:");
+  },
+  MASSPROP() {
+    return selectThen(() => {
+      const S = selEnts().filter(e => isSolid(e) && e.sub === "solid"); if (!S.length) { log("3D 솔리드를 선택하세요."); selected.clear(); return null; }
+      for (const e of S) { const b = G3.bounds(e.mesh), vol = G3.volume(e.mesh);
+        let area = 0; for (const f of G3.polysOf(e.mesh)) { let n = G3.v3(0, 0, 0); for (let i = 1; i + 1 < f.length; i++) n = G3.add(n, G3.cross(G3.sub(f[i], f[0]), G3.sub(f[i + 1], f[0]))); area += G3.len(n) / 2; }
+        log(`솔리드 — 부피: ${+vol.toFixed(4)}  표면적: ${+area.toFixed(4)}  경계 상자: X ${+b.min.x.toFixed(4)}~${+b.max.x.toFixed(4)}, Y ${+b.min.y.toFixed(4)}~${+b.max.y.toFixed(4)}, Z ${+b.min.z.toFixed(4)}~${+b.max.z.toFixed(4)}`); }
+      selected.clear(); return null;
+    }, "솔리드 선택 [엔터=완료]:");
+  },
+});
+let meshMode = false;
+function polyCentroid(p) { return { x: p.reduce((s, q) => s + q.x, 0) / p.length, y: p.reduce((s, q) => s + q.y, 0) / p.length }; }
+function sweepPath(src, surf) {
+  return { prompt: () => "스윕 경로 선택:",
+    pickOne(raw) { const e = hitTest(raw); if (!e || src.some(o => o.e.id === e.id)) return log("단면이 아닌 경로(선·폴리선·호·나선 등)를 선택하세요.");
+      const path = pathOf(e); if (!path || path.length < 2) return log("경로로 쓸 수 없는 객체입니다.");
+      const list = src.map(({ e: s0, pr }) => { if (s0.type === "circle") pr = profileOf(s0, 20); const m = G3.sweep(pr.pts, pr.closed && !surf, path); return m ? solidOf(m, pr.closed && !surf ? "solid" : "surface") : null; }).filter(Boolean);
+      replaceWith3d(src, list, "SWEEP"); },
+    text() { log("화면에서 경로를 클릭하세요."); }, enter() { selected.clear(); finish(); } };
+}
+function openMaterials() {
+  const d = $("mats"), body = $("mats-body");
+  body.replaceChildren(...Object.entries(MATS).map(([n, m]) => { const b = el("button", { type: "button", "data-mat": n, text: n });
+    const sw = el("span", { class: "sw" }); sw.style.background = m ? `rgb(${m.c.join(",")})` : "var(--ent)";
+    b.prepend(sw); b.addEventListener("click", () => applyMat(n)); return el("li", {}, [b]); }));
+  d.hidden = false; body.querySelector("button").focus();
+}
+function applyMat(n) {
+  const S = selEnts().filter(isSolid);
+  if (!S.length) { log("먼저 3D 객체를 선택한 뒤 재질을 고르세요."); return; }
+  const ids = new Set(S.map(e => e.id));
+  change(() => { entities = entities.map(e => ids.has(e.id) ? (n === "기본" ? (({ mat, ...r }) => r)(e) : { ...e, mat: n }) : e); }, "재질");
+  log(`${S.length}개 객체에 재질 "${n}"을(를) 적용했습니다.`); render();
+}
+function openRender() {
+  if (!entities.some(isSolid)) return log("렌더링할 3D 객체가 없습니다.");
+  const oc = renderImage(2), box = $("render-out"); box.replaceChildren(oc); oc.style.width = "100%"; oc.style.height = "auto";
+  $("render").hidden = false; $("render-save").focus(); $("render").dataset.ready = "1";
+  log("렌더링을 마쳤습니다.");
+}
 
 /* 아직 없는 명령: 이름, 단계 */
 const TODO = {
@@ -4569,7 +5585,10 @@ function boxSelectScreen(a, b) {
   const r = { minX: Math.min(wa.x, wb.x), minY: Math.min(wa.y, wb.y), maxX: Math.max(wa.x, wb.x), maxY: Math.max(wa.y, wb.y) };
   let n = 0;
   lastWindow = { r, mode };
-  for (const e of entities) if (isPickable(e) && CAD.inRect(e, r, mode)) for (const m of groupOf(e)) { if (!selected.has(m.id)) n++; selected.add(m.id); }
+  const sr = { minX: Math.min(a.x, b.x), maxX: Math.max(a.x, b.x), minY: Math.min(a.y, b.y), maxY: Math.max(a.y, b.y) };
+  const in3 = e => { const P = pts3(e).map(w2s), inside = p => p.x >= sr.minX && p.x <= sr.maxX && p.y >= sr.minY && p.y <= sr.maxY;
+    return mode === "window" ? P.length && P.every(inside) : P.some(inside) || segs3(e).some(([p, q]) => { const A = w2s(p), B = w2s(q); return CAD.segDist({ x: (sr.minX + sr.maxX) / 2, y: (sr.minY + sr.maxY) / 2 }, A, B) <= Math.hypot(sr.maxX - sr.minX, sr.maxY - sr.minY) / 2 && [A, B].some(inside); }); };
+  for (const e of entities) if (isPickable(e) && (is3D() || e.type === "solid3d" ? in3(e) : CAD.inRect(e, r, mode))) for (const m of groupOf(e)) { if (!selected.has(m.id)) n++; selected.add(m.id); }
   selBox = null;
   if (cmd && cmd.pick) log(`${n}개를 찾음`);
   render();
@@ -4641,7 +5660,7 @@ function click(raw) {
 
 function esc() {
   if (cmd) { cmd = null; log("*취소*"); }
-  selBox = null; closeMenus(); osnapOnce = null; showDyn();
+  selBox = null; closeMenus(); osnapOnce = null; meshMode = false; showDyn();
   selected.clear(); setPrompt(IDLE); syncRibbon(); render();
 }
 
@@ -4665,7 +5684,7 @@ cv.addEventListener("pointermove", ev => {
   render();
 });
 cv.addEventListener("pointerdown", ev => {
-  if (ev.button !== 0 || ev.shiftKey) return;
+  if (ev.button !== 0 || ev.shiftKey || (cmd && cmd.orbit)) return;
   ev.preventDefault();
   closeMenus();
   const raw = updateMouse(ev);
@@ -4739,6 +5758,18 @@ function syncDS() {
 })();
 function openDS(focusModes) { syncDS(); $("dsettings").hidden = false; (focusModes ? $("ds-osnap") : $("ds-gsnap")).focus(); }
 function closeDS() { $("dsettings").hidden = true; cmdInput.focus(); }
+// 뷰 큐브 · 표시 스타일 · 재질 · 렌더 창
+(() => {
+  const vs = $("vstyle"); vs.replaceChildren(...VSTYLES.map(v => el("option", { value: v, text: v }))); vs.value = visualStyle;
+  vs.addEventListener("change", () => { setVisualStyle(vs.value); cmdInput.focus(); });
+  $("viewcube").addEventListener("click", ev => { const b = ev.target.closest("button[data-v]"); if (!b) return; const v = VIEWS[b.dataset.v]; log(`시점: ${b.dataset.v}`); setView3(v[0], v[1], true); cmdInput.focus(); });
+  $("vc-orbit").addEventListener("click", () => { if (cmd) esc(); log(`${IDLE} 3DORBIT`); start("3DORBIT"); cmdInput.focus(); });
+  $("mats-close").addEventListener("click", () => { $("mats").hidden = true; cmdInput.focus(); });
+  $("mats").addEventListener("keydown", ev => { if (ev.key === "Escape") { ev.stopPropagation(); $("mats").hidden = true; cmdInput.focus(); } });
+  $("render-close").addEventListener("click", () => { $("render").hidden = true; cmdInput.focus(); });
+  $("render").addEventListener("keydown", ev => { if (ev.key === "Escape") { ev.stopPropagation(); $("render").hidden = true; cmdInput.focus(); } });
+  $("render-save").addEventListener("click", () => { const c = $("render-out").querySelector("canvas"); if (c) c.toBlob(b => b && download(docName() + "-렌더.png", b, "image/png"), "image/png"); });
+})();
 function saveSettings() { try { localStorage.setItem("minicad.settings", JSON.stringify({ osnap: [...osnapModes], polarInc, snapSpacing, gridSpacing, ltscale })); } catch (e) { /* 저장 불가 */ } }
 try { const st = JSON.parse(localStorage.getItem("minicad.settings") || "null");
   if (st) { if (Array.isArray(st.osnap)) osnapModes = new Set(st.osnap.filter(k => OSNAP_NAME[k])); if (+st.polarInc > 0) polarInc = +st.polarInc; if (+st.snapSpacing > 0) snapSpacing = +st.snapSpacing; if (+st.gridSpacing >= 0) gridSpacing = +st.gridSpacing; if (+st.ltscale > 0) ltscale = +st.ltscale; } } catch (e) { /* 무시 */ }
@@ -4849,6 +5880,17 @@ const ICON = {
   tol: '<rect x="2" y="8" width="20" height="8"/><path d="M8 8v8M15 8v8"/><circle cx="5" cy="12" r="1.6"/>',
   cmark: '<circle cx="12" cy="12" r="8"/><path d="M9 12h6M12 9v6M2 12h4M18 12h4M12 2v4M12 18v4"/>',
   cline: '<path d="M4 4h16M4 20h16" /><path d="M2 12h3M7 12h6M15 12h2M19 12h3"/>',
+  box3: '<path d="M4 8l8-4 8 4v9l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v9"/>',
+  cyl3: '<ellipse cx="12" cy="6" rx="7" ry="2.6"/><path d="M5 6v12c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6V6"/>',
+  cone3: '<path d="M12 3 5 18M12 3l7 15"/><ellipse cx="12" cy="18" rx="7" ry="2.6"/>',
+  sph3: '<circle cx="12" cy="12" r="8"/><ellipse cx="12" cy="12" rx="8" ry="3"/>',
+  tor3: '<ellipse cx="12" cy="12" rx="9" ry="5"/><ellipse cx="12" cy="12" rx="4" ry="1.8"/>',
+  wedge3: '<path d="M4 18h16L4 6z"/><path d="M4 6l4-2v12M20 18l4-2"/>',
+  ext3: '<path d="M5 15h10l4-3H9z"/><path d="M5 15V7M15 15V7M19 12V4M9 12V4M5 7h10l4-3H9z"/>',
+  rev3: '<path d="M12 3v18"/><path d="M12 6c5 0 8 2.7 8 6s-3 6-8 6"/><path d="m17 16 3 2-3 2"/>',
+  union3: '<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/>',
+  sub3: '<path d="M15 6a6 6 0 1 0 0 12 6 6 0 0 1 0-12z"/><circle cx="15" cy="12" r="6" stroke-dasharray="2 2"/>',
+  int3: '<circle cx="9" cy="12" r="6" stroke-dasharray="2 2"/><circle cx="15" cy="12" r="6" stroke-dasharray="2 2"/><path d="M12 7a6 6 0 0 1 0 10 6 6 0 0 1 0-10z"/>',
   align: '<path d="M4 18 10 6M14 18h7M14 18l3-3M14 18l3 3"/><circle cx="4" cy="18" r="1.4"/><circle cx="10" cy="6" r="1.4"/>',
   pedit: '<path d="M3 18 8 8l5 6 4-9"/><path d="m15 20 6-6-2-2-6 6v2z"/>',
   helix: '<path d="M12 12m-1 0a1 1 0 1 0 2 0a3 3 0 1 0-6 0a5 5 0 1 0 10 0a7 7 0 1 0-14 0"/>',
@@ -4994,10 +6036,33 @@ const TABS = {
   ],
   "뷰": [
     { title: "탐색", large: [{ cmd: "ZOOM_E", label: "전체 보기", icon: "zoomext" }], small: [{ cmd: "ZOOMIN", label: "확대", icon: "zoomin" }, { cmd: "ZOOMOUT", label: "축소", icon: "zoomout" }] },
+    { title: "3D 뷰", large: [{ cmd: "3DORBIT", label: "궤도", icon: "rotate" }], small: [{ cmd: "PLAN", label: "평면", icon: "rect" }, { cmd: "-VIEW", label: "표준 시점", icon: "zoomext" }, { cmd: "VSCURRENT", label: "표시 스타일", icon: "sph3" }] },
     { title: "팔레트", large: [{ cmd: "LAYER", label: "도면층 특성", icon: "layer", key: "LA" }, { cmd: "DETECT", label: "탐지", icon: "detect" }] },
   ],
   "관리": [
     { title: "정리", large: [{ cmd: "OVERKILL", label: "겹치는 객체 삭제", icon: "overkill" }], small: [{ cmd: "UNDO", label: "명령 취소", icon: "undo" }, { cmd: "REDO", label: "명령 복구", icon: "redo" }] },
+  ],
+  "솔리드": [
+    { title: "기본체", large: [{ cmd: "BOX", label: "상자", icon: "box3" }, { cmd: "CYLINDER", label: "원통", icon: "cyl3" }],
+      small: [{ cmd: "CONE", label: "원뿔", icon: "cone3" }, { cmd: "SPHERE", label: "구", icon: "sph3" }, { cmd: "TORUS", label: "토러스", icon: "tor3" }, { cmd: "WEDGE", label: "쐐기", icon: "wedge3" }, { cmd: "PYRAMID", label: "피라미드", icon: "cone3" }] },
+    { title: "솔리드", large: [{ cmd: "EXTRUDE", label: "돌출", icon: "ext3" }, { cmd: "PRESSPULL", label: "눌러 당기기", icon: "ext3" }],
+      small: [{ cmd: "REVOLVE", label: "회전", icon: "rev3" }, { cmd: "SWEEP", label: "스윕", icon: "spline" }, { cmd: "LOFT", label: "로프트", icon: "cone3" }] },
+    { title: "부울 값", small: [{ cmd: "UNION", label: "합집합", icon: "union3" }, { cmd: "SUBTRACT", label: "차집합", icon: "sub3" }, { cmd: "INTERSECT", label: "교집합", icon: "int3" }] },
+    { title: "솔리드 편집", small: [{ cmd: "SLICE", label: "슬라이스", icon: "trim" }, { cmd: "FILLETEDGE", label: "모서리 모깎기", icon: "fillet" }, { cmd: "CHAMFEREDGE", label: "모서리 모따기", icon: "fillet" },
+      { cmd: "SECTIONPLANE", label: "단면 평면", icon: "cline" }, { cmd: "3DROTATE", label: "3D 회전", icon: "rotate" }, { cmd: "3DMOVE", label: "3D 이동", icon: "move" }, { cmd: "MASSPROP", label: "물성", icon: "measuregeom" }] },
+  ],
+  "표면": [
+    { title: "작성", small: [{ cmd: "SURFEXTRUDE", label: "돌출 표면", icon: "ext3" }, { cmd: "SURFREVOLVE", label: "회전 표면", icon: "rev3" }, { cmd: "SURFSWEEP", label: "스윕 표면", icon: "spline" }, { cmd: "SURFBLEND", label: "혼합", icon: "cone3" }] },
+    { title: "변환", small: [{ cmd: "THICKEN", label: "두껍게", icon: "box3" }, { cmd: "CONVTOSOLID", label: "솔리드로 변환", icon: "box3" }] },
+  ],
+  "메시": [
+    { title: "기본체", large: [{ cmd: "MESH", label: "메시 기본체", icon: "box3" }] },
+    { title: "메시", small: [{ cmd: "MESHSMOOTH", label: "부드럽게", icon: "sph3" }, { cmd: "MESHREFINE", label: "세분화", icon: "array" }, { cmd: "CONVTOSOLID", label: "솔리드로 변환", icon: "box3" }] },
+  ],
+  "시각화": [
+    { title: "뷰", large: [{ cmd: "3DORBIT", label: "궤도", icon: "rotate" }, { cmd: "PLAN", label: "평면", icon: "rect" }], small: [{ cmd: "-VIEW", label: "표준 시점", icon: "zoomext" }, { cmd: "VSCURRENT", label: "표시 스타일", icon: "sph3" }] },
+    { title: "재질 · 조명", large: [{ cmd: "MATERIALS", label: "재질", icon: "sph3" }, { cmd: "LIGHT", label: "조명", icon: "pointid" }] },
+    { title: "렌더", large: [{ cmd: "RENDER", label: "렌더", icon: "plot" }] },
   ],
   "출력": [
     { title: "플롯", large: [{ cmd: "PLOT", label: "플롯", icon: "plot" }] },
@@ -5523,7 +6588,7 @@ if (entities.length) zoomExtents();
 log("위쪽 홈 리본 버튼을 누르거나 명령을 입력하세요. 예: L(선), PL(폴리선), C(원), A(호), REC(직사각형), EL(타원). 빈 곳을 드래그하면 선택됩니다.");
 
 Object.assign(CAD, {
-  view, w2s, s2w, zoomAt, zoomExtents, render, run, click, esc, start,
+  view, w2s, s2w, zoomAt, zoomExtents, render, run, click, esc, start, clickScreen: sp => click(s2w(sp)),
   log: () => logLines.slice(), prompt: () => promptEl.textContent,
   entities: () => JSON.parse(JSON.stringify(entities)),
   selected: () => [...selected].sort((a, b) => a - b),
