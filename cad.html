@@ -246,11 +246,11 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
     <h2>그리기</h2>
     <dl>
       <dt>L / LINE</dt><dd>선. 점을 계속 찍으면 이어서 그립니다. 엔터로 종료.</dd>
-      <dt>PL / PLINE</dt><dd>폴리선. C=닫기, U=마지막 점 취소, 엔터=종료.</dd>
-      <dt>C / CIRCLE</dt><dd>원. 중심점 → 반지름(D=지름). 3P / 2P 옵션.</dd>
-      <dt>A / ARC</dt><dd>호. 3점, 또는 C로 중심점을 지정(시작점·중심점·끝점). 반시계 방향.</dd>
-      <dt>REC / RECTANG</dt><dd>직사각형. 두 구석점 (예: 0,0 → @100,50).</dd>
-      <dt>EL / ELLIPSE</dt><dd>타원. 축의 양 끝점 → 다른 축 거리. C=중심부터.</dd>
+      <dt>PL / PLINE</dt><dd>폴리선. A=호(CE=중심, S=두 번째 점, CL=호로 닫기, L=선으로), L=길이, W=폭, C=닫기, U=마지막 구간 취소, 엔터=종료.</dd>
+      <dt>C / CIRCLE</dt><dd>원. 중심점 → 반지름(D=지름). 3P / 2P / T(접선 접선 반지름) 옵션, 리본 ▾에 접선 접선 접선.</dd>
+      <dt>A / ARC</dt><dd>호. 3점, 또는 C로 중심점을 지정(시작점·중심점·끝점). 반시계 방향. 첫 질문에서 엔터 = 마지막 선·호에 이어서.</dd>
+      <dt>REC / RECTANG</dt><dd>직사각형. 두 구석점 (예: 0,0 → @100,50). C=모따기, F=모깎기, W=폭, N=기본값, 두 번째 점에서 D=치수, A=면적, R=회전.</dd>
+      <dt>EL / ELLIPSE</dt><dd>타원. 축의 양 끝점 → 다른 축 거리. C=중심부터, A=타원형 호(시작·끝 각도).</dd>
     </dl>
     <h2>수정</h2>
     <dl>
@@ -285,7 +285,7 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
     <dl>
       <dt>POL / SPL / XL / RAY</dt><dd>폴리곤 / 스플라인 / 구성선(H·V) / 광선</dd>
       <dt>PO / DIV / ME</dt><dd>다중 점 / 등분할 / 길이 분할</dd>
-      <dt>DO / REVCLOUD</dt><dd>도넛 / 구름형 리비전</dd>
+      <dt>DO / REVCLOUD / HELIX</dt><dd>도넛 / 구름형 리비전 / 나선(T=회전수, H=회전 높이, W=비틀기)</dd>
       <dt>BR / BREAKATPOINT / J</dt><dd>끊기 / 점에서 끊기 / 결합</dd>
       <dt>LEN / REVERSE / OVERKILL / DR</dt><dd>길이 조정(DE·T) / 반전 / 겹치는 객체 삭제 / 그리기 순서</dd>
       <dt>DAL / DAN / DRA / DDI</dt><dd>정렬 / 각도 / 반지름 / 지름 치수</dd>
@@ -428,7 +428,7 @@ const TYPES = {
     snaps: e => [...e.pts.map(p => ({ x: p.x, y: p.y, kind: "end" })),
                  ...segments(e).map(([a, b]) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, kind: "mid" }))],
     box: e => e.pts,
-    dxf: (e, f) => ["0", "POLYLINE", "8", "0", "66", 1, "10", 0, "20", 0, "30", 0, "70", e.closed ? 1 : 0,
+    dxf: (e, f) => ["0", "POLYLINE", "8", "0", "66", 1, "10", 0, "20", 0, "30", 0, "70", e.closed ? 1 : 0, ...(e.width > 0 ? ["40", f(e.width), "41", f(e.width)] : []),
                     ...e.pts.flatMap(p => ["0", "VERTEX", "8", "0", "10", f(p.x), "20", f(p.y), "30", 0]), "0", "SEQEND", "8", "0"],
     svg: (e, X, Y) => { const pts = e.pts.map(p => `${X(p.x)},${Y(p.y)}`).join(" "); return e.closed ? `<polygon points="${pts}"/>` : `<polyline points="${pts}"/>`; },
     valid: e => Array.isArray(e.pts) && e.pts.length >= 2 && e.pts.every(p => p && Number.isFinite(p.x) && Number.isFinite(p.y)),
@@ -819,6 +819,21 @@ TYPES.spline = {
   svg: (e, X, Y) => `<polyline points="${splinePts(e).map(p => `${X(p.x)},${Y(p.y)}`).join(" ")}"/>`,
   valid: e => Array.isArray(e.fit) && e.fit.length >= 2 && e.fit.every(p => p && Number.isFinite(p.x) && Number.isFinite(p.y)),
 };
+// 나선: 평면에서는 바닥 반지름 r0 → 맨 위 반지름 r1 으로 감기는 나선형 (h = 높이, 3D 뷰에서 z로 사용)
+function helixPts(e, per = 48) {
+  const T = Math.max(e.turns, 1e-6), n = Math.max(8, Math.ceil(T * per)), sg = e.cw ? -1 : 1, out = [];
+  for (let k = 0; k <= n; k++) { const u = k / n, a = (e.a0 || 0) + sg * u * T * TAU, r = e.r0 + (e.r1 - e.r0) * u;
+    out.push({ x: e.cx + r * Math.cos(a), y: e.cy + r * Math.sin(a), z: (e.cz || 0) + e.h * u }); }
+  return out;
+}
+TYPES.helix = {
+  segs: e => { const p = helixPts(e); return p.slice(1).map((q, i) => [p[i], q]); },
+  snaps: e => { const p = helixPts(e); return [{ x: e.cx, y: e.cy, kind: "center" }, { ...p[0], kind: "end" }, { ...p[p.length - 1], kind: "end" }]; },
+  box: e => helixPts(e),
+  dxf: (e, f) => TYPES.pline.dxf({ pts: helixPts(e), closed: false }, f),
+  svg: (e, X, Y) => `<polyline points="${helixPts(e).map(p => `${X(p.x)},${Y(p.y)}`).join(" ")}"/>`,
+  valid: e => fin0(e.cx, e.cy, e.r0, e.r1, e.h, e.turns) && e.r0 >= 0 && e.r1 >= 0 && e.r0 + e.r1 > 0 && e.turns > 0 && e.turns <= 500,
+};
 TYPES.donut = {
   segs: e => [e.ro, e.ri].filter(r => r > 0).flatMap(r => { const p = TYPES.circle.poly({ cx: e.cx, cy: e.cy, r }).pts; return p.map((q, i) => [q, p[(i + 1) % p.length]]); }),
   snaps: e => [{ x: e.cx, y: e.cy, kind: "center" }],
@@ -843,6 +858,7 @@ function pointAlong(e, d) {
   for (const [a, b] of segments(e)) { const L = dist(a, b); if (d <= L + 1e-12) { const t = L ? d / L : 0; return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }; } d -= L; }
   const s = segments(e); return s.length ? s[s.length - 1][1] : null;
 }
+const fin0 = (...v) => v.every(Number.isFinite);
 const isClosedEnt = e => e.type === "circle" || e.type === "ellipse" || (e.type === "pline" && e.closed) || (e.type === "spline" && e.closed);
 
 // 폴리선의 선분 목록 (닫힌 폴리선은 마지막→첫 점 포함)
@@ -979,6 +995,9 @@ function transform(e, f) {
     q.fit = e.fit.map(p => f.pt(p));
   } else if (e.type === "donut") {
     const c = P(e.cx, e.cy); Object.assign(q, { cx: c.x, cy: c.y, ri: e.ri * f.s, ro: e.ro * f.s });
+  } else if (e.type === "helix") {
+    const c = P(e.cx, e.cy); Object.assign(q, { cx: c.x, cy: c.y, r0: e.r0 * f.s, r1: e.r1 * f.s, h: e.h * f.s });
+    if (f.mir !== null) { q.a0 = 2 * f.mir - (e.a0 || 0); q.cw = !e.cw; } else q.a0 = (e.a0 || 0) + f.rot;
   } else if (e.type === "insert") {
     const p = P(e.x, e.y); q.x = p.x; q.y = p.y;
     if (f.mir !== null) { q.sy = -e.sy; q.rot = 2 * f.mir - (e.rot || 0); } else q.rot = (e.rot || 0) + f.rot;
@@ -1093,7 +1112,7 @@ function cutsOn(e, others) {
 // 자르기: 성공 시 남는 조각 배열, 실패 시 문자열(이유)
 const ANNOT = new Set(["text", "mtext", "dim", "leader", "table", "attdef"]);
 function trimAt(e, p, others) {
-  if (["xline", "ray", "spline", "donut", "point"].includes(e.type)) return "이 객체는 아직 자를 수 없습니다.";
+  if (["xline", "ray", "spline", "donut", "point", "helix"].includes(e.type)) return "이 객체는 아직 자를 수 없습니다.";
   if (e.type === "insert") return "블록은 자를 수 없습니다. 분해(X) 후 사용하세요.";
   if (ANNOT.has(e.type)) return "주석 객체는 자를 수 없습니다.";
   if (e.type === "ellipse") return "타원은 아직 자를 수 없습니다.";
@@ -1395,7 +1414,7 @@ function parseDXF(text) {
         const xs = r.g.filter(p => p[0] === 10).map(p => +p[1]), ys = r.g.filter(p => p[0] === 20).map(p => +p[1]);
         push({ type: "pline", pts: xs.map((x, k) => ({ x, y: ys[k] || 0 })), closed: !!(num(r, 70) & 1), layer }); break;
       }
-      case "POLYLINE": poly = { pts: [], closed: !!(num(r, 70) & 1), layer }; break;
+      case "POLYLINE": poly = { pts: [], closed: !!(num(r, 70) & 1), layer, ...(num(r, 40) > 0 ? { width: num(r, 40) } : {}) }; break;
       case "ELLIPSE": {
         const s0 = num(r, 41, 0), s1 = num(r, 42, TAU);
         if (Math.abs(s1 - s0 - TAU) > 1e-6) { skipped++; break; }
@@ -1437,7 +1456,7 @@ function hangulToKeys(str) {
   });
 }
 
-return { TYPES, TAU, norm, ang, dist, parsePoint, hangulToKeys, segments, snapCandidates, nearestSnap, ortho, extents,
+return { TYPES, TAU, norm, ang, dist, parsePoint, helixPts, hangulToKeys, segments, snapCandidates, nearestSnap, ortho, extents,
          segDist, distTo, inRect, circle3p, arc3p, arcFrom, ellipsePoint, toDXF, toSVG,
          breakAt, joinEnts, lengthenAt, overkill, lengthOf, pointAlong, isClosedEnt, splinePts, parseDXF, expand, attdefsOf, refersTo, hasBlock, detectMatches, setBlocks: b => { BLOCKS = b; }, GEOM, ANNOT, dimValue, dimText: dimValue, textCorners, setMeasure: fn => { measure = fn; }, ACI, PATTERNS, hatchLines, findBoundary, inLoop, filletLines, chamferLines, XF, transform, prims, lineHits, circleHits, cutsOn, trimAt, extendAt, offsetEntity };
 })();
@@ -1548,6 +1567,9 @@ function drawEntity(e) {
   } else if (e.type === "pline") {
     e.pts.forEach((p, i) => { const q = w2s(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); });
     if (e.closed) ctx.closePath();
+    if (e.width > 0) { ctx.save(); ctx.lineWidth = Math.max(ctx.lineWidth, e.width * view.scale); ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.stroke(); ctx.restore(); return; }
+  } else if (e.type === "helix") {
+    CAD.helixPts(e).forEach((p, i) => { const q = w2s(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); });
   } else if (e.type === "spline") {
     CAD.splinePts(e).forEach((p, i) => { const q = w2s(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); });
   } else if (e.type === "xline" || e.type === "ray") {
@@ -1681,6 +1703,9 @@ const logLines = [];
 let cmd = null, lastCmd = null, lastPt = null, snapOn = true, orthoOn = false, offsetDist = null;
 let filletR = 0, chamD = [0, 0], lastWindow = null, textH = 2.5, lastBlock = null, isoPrev = null;
 let polySides = 4, donutD = [0.5, 1], cloudArc = 0;
+let plineW = 0, ttrR = 1;
+const rectDef = { mode: null, c1: 0, c2: 0, f: 0, w: 0, rot: 0 };
+const helixDef = { r0: 1, r1: 1, h: 1, turns: 3, cw: false };
 const lenVal = { DE: 0, T: 1 };
 let dimH = 2.5, curColor = 0;
 const TAU0 = Math.PI * 2;
@@ -1772,6 +1797,81 @@ function stepper(steps, extra = {}) {
   return st;
 }
 
+/* ===== 그리기 보조: 접선 호 · 접원 ===== */
+// P에서 방향 t로 접하며 Q에서 끝나는 호 (직선이면 null). rev = P가 a1 쪽
+function tangentArc(P, t, Q) {
+  const L = Math.hypot(t.x, t.y); if (!L) return null;
+  const u = { x: t.x / L, y: t.y / L }, n = { x: -u.y, y: u.x }, d = { x: Q.x - P.x, y: Q.y - P.y }, dn = d.x * n.x + d.y * n.y;
+  if (Math.abs(dn) < 1e-12 * Math.max(1, Math.hypot(d.x, d.y))) return null;
+  const sgn = (d.x * d.x + d.y * d.y) / (2 * dn), C = { x: P.x + n.x * sgn, y: P.y + n.y * sgn }, r = Math.abs(sgn);
+  const a0 = CAD.ang(C, P), a1 = CAD.ang(C, Q);
+  return sgn > 0 ? CAD.arcFrom(C, r, a0, a1) : { ...CAD.arcFrom(C, r, a1, a0), rev: true };
+}
+// 호를 점 목록으로
+function arcSample(a, fromStart = true, per = 64) {
+  const sw = a.a1 - a.a0, n = Math.max(4, Math.ceil(Math.abs(sw) / CAD.TAU * per)), out = [];
+  for (let k = 0; k <= n; k++) { const t = a.a0 + sw * k / n; out.push({ x: a.cx + a.r * Math.cos(t), y: a.cy + a.r * Math.sin(t) }); }
+  return fromStart ? out : out.reverse();
+}
+// 접할 대상: 선(무한) 또는 원(호 포함)
+function tanTarget(e) {
+  if (!e) return null;
+  if (e.type === "line") { const L = Math.hypot(e.x2 - e.x1, e.y2 - e.y1) || 1; return { kind: "L", p: { x: e.x1, y: e.y1 }, u: { x: (e.x2 - e.x1) / L, y: (e.y2 - e.y1) / L } }; }
+  if (e.type === "xline" || e.type === "ray") return { kind: "L", p: { x: e.x, y: e.y }, u: { x: e.dx, y: e.dy } };
+  if (e.type === "circle" || e.type === "arc") return { kind: "C", c: { x: e.cx, y: e.cy }, r: e.r };
+  return null;
+}
+function tanPoint(T, C) {
+  if (T.kind === "L") { const k = (C.x - T.p.x) * T.u.x + (C.y - T.p.y) * T.u.y; return { x: T.p.x + T.u.x * k, y: T.p.y + T.u.y * k }; }
+  const d = CAD.dist(C, T.c); return d ? { x: T.c.x + (C.x - T.c.x) / d * T.r, y: T.c.y + (C.y - T.c.y) / d * T.r } : null;
+}
+// 반지름 r로 두 대상에 접하는 원의 중심 후보
+function ttrCenters(A, B, r) {
+  const offs = T => T.kind === "L" ? [1, -1].map(s => ({ kind: "L", p: { x: T.p.x - T.u.y * r * s, y: T.p.y + T.u.x * r * s }, u: T.u }))
+    : [T.r + r, Math.abs(T.r - r)].filter(R => R > 1e-12).map(R => ({ kind: "C", c: T.c, r: R }));
+  const out = [];
+  for (const a of offs(A)) for (const b of offs(B)) {
+    if (a.kind === "L" && b.kind === "L") { const den = a.u.x * b.u.y - a.u.y * b.u.x; if (Math.abs(den) < 1e-12) continue;
+      const t = ((b.p.x - a.p.x) * b.u.y - (b.p.y - a.p.y) * b.u.x) / den; out.push({ x: a.p.x + a.u.x * t, y: a.p.y + a.u.y * t }); }
+    else if (a.kind === "C" && b.kind === "C") { const d = CAD.dist(a.c, b.c); if (d < 1e-12 || d > a.r + b.r + 1e-9 || d < Math.abs(a.r - b.r) - 1e-9) continue;
+      const x = (d * d + a.r * a.r - b.r * b.r) / (2 * d), h = Math.sqrt(Math.max(0, a.r * a.r - x * x)), ux = (b.c.x - a.c.x) / d, uy = (b.c.y - a.c.y) / d;
+      for (const sg of [1, -1]) out.push({ x: a.c.x + ux * x - uy * h * sg, y: a.c.y + uy * x + ux * h * sg }); }
+    else { const Lq = a.kind === "L" ? a : b, Cq = a.kind === "L" ? b : a;
+      const k = (Cq.c.x - Lq.p.x) * Lq.u.x + (Cq.c.y - Lq.p.y) * Lq.u.y, F = { x: Lq.p.x + Lq.u.x * k, y: Lq.p.y + Lq.u.y * k }, dd = CAD.dist(F, Cq.c);
+      if (dd > Cq.r + 1e-9) continue; const h = Math.sqrt(Math.max(0, Cq.r * Cq.r - dd * dd));
+      for (const sg of [1, -1]) out.push({ x: F.x + Lq.u.x * h * sg, y: F.y + Lq.u.y * h * sg }); }
+  }
+  return out;
+}
+// 세 대상에 접하는 원 (뉴턴법, 처음 값 = 세 선택점을 지나는 원)
+function tttCircle(Ts, picks) {
+  const g = CAD.circle3p(picks[0], picks[1], picks[2]); if (!g) return null;
+  let x = g.cx, y = g.cy, r = g.r;
+  const sgn = Ts.map(T => T.kind === "C" ? (CAD.dist({ x, y }, T.c) > T.r ? 1 : -1) : 0);
+  const res = (X, Y, R) => Ts.map((T, i) => T.kind === "L" ? Math.abs((X - T.p.x) * -T.u.y + (Y - T.p.y) * T.u.x) - R
+    : sgn[i] > 0 ? CAD.dist({ x: X, y: Y }, T.c) - T.r - R : Math.abs(T.r - CAD.dist({ x: X, y: Y }, T.c)) - R);
+  const det = m => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+  for (let it = 0; it < 80; it++) {
+    const f = res(x, y, r), h = 1e-7 * Math.max(1, Math.abs(r));
+    const cols = [res(x + h, y, r), res(x, y + h, r), res(x, y, r + h)].map(f2 => f2.map((v, i) => (v - f[i]) / h));
+    const M = [0, 1, 2].map(i => [cols[0][i], cols[1][i], cols[2][i]]), D = det(M);
+    if (Math.abs(D) < 1e-15) break;
+    const sol = [0, 1, 2].map(k => det(M.map((row, i) => row.map((v, j) => j === k ? -f[i] : v))) / D);
+    x += sol[0]; y += sol[1]; r += sol[2];
+    if (Math.hypot(...sol) < 1e-12 * Math.max(1, Math.abs(r))) break;
+  }
+  return r > 0 && res(x, y, r).every(v => Math.abs(v) < 1e-6 * Math.max(1, r)) ? { cx: x, cy: y, r } : null;
+}
+// 마지막으로 그린 선·호·열린 폴리선의 끝점과 끝 방향 (호 이어 그리기)
+function lastEndTangent() {
+  const e = entities[entities.length - 1];
+  if (!e) return null;
+  if (e.type === "line") return { p: { x: e.x2, y: e.y2 }, t: { x: e.x2 - e.x1, y: e.y2 - e.y1 } };
+  if (e.type === "arc") { const a = e.a1; return { p: { x: e.cx + e.r * Math.cos(a), y: e.cy + e.r * Math.sin(a) }, t: { x: -Math.sin(a), y: Math.cos(a) } }; }
+  if (e.type === "pline" && !e.closed && e.pts.length >= 2) { const n = e.pts.length, a = e.pts[n - 2], b = e.pts[n - 1]; return { p: b, t: { x: b.x - a.x, y: b.y - a.y } }; }
+  return null;
+}
+
 const COMMANDS = {
   LINE() {
     let start = null;
@@ -1792,31 +1892,81 @@ const COMMANDS = {
     return st;
   },
   PLINE() {
-    const pts = [];
+    const pts = [], segs = []; // segs: 구간마다 더한 점 개수 (점 취소용)
+    let mode = "L", back = "L", arcStep = null, aux = null, width = plineW;
     const last = () => pts[pts.length - 1] || null;
+    const dirAt = () => { const n = pts.length; return n >= 2 ? { x: pts[n - 1].x - pts[n - 2].x, y: pts[n - 1].y - pts[n - 2].y } : { x: 1, y: 0 }; };
     const done = closed => {
-      if (pts.length >= 2) { const list = pts.map(p => ({ x: p.x, y: p.y })); change(() => addEntity({ type: "pline", pts: list, closed })); }
+      if (pts.length >= 2) { const list = pts.map(p => ({ x: p.x, y: p.y })), w = width;
+        change(() => addEntity({ type: "pline", pts: list, closed, ...(w > 0 ? { width: w } : {}) })); }
       finish();
     };
+    const push = list => { const l = last(); const add = list.filter((p, i) => !(i === 0 && l && CAD.dist(p, l) < 1e-12)); pts.push(...add); segs.push(add.length); };
+    const addArc = a => { if (!a || !(a.r > 0)) return log("호를 만들 수 없습니다."); push(arcSample(a, !a.rev).slice(1)); };
+    // 시작점이 P인 방향으로 맞춘 3점 호
+    const arcThrough = (P, M, Q) => { const a = CAD.arc3p(P, M, Q); if (!a) return null;
+      const s0 = { x: a.cx + a.r * Math.cos(a.a0), y: a.cy + a.r * Math.sin(a.a0) }; return CAD.dist(s0, P) < 1e-9 * Math.max(1, a.r) ? a : { ...a, rev: true }; };
+    const arcByAngle = (C, P, deg) => { const r = CAD.dist(C, P), a0 = CAD.ang(C, P), a = deg * Math.PI / 180;
+      return a > 0 ? CAD.arcFrom(C, r, a0, a0 + a) : { ...CAD.arcFrom(C, r, a0 + a, a0), rev: true }; };
+    const arcTo = Q => { const P = last(); const a = tangentArc(P, dirAt(), Q); if (!a) push([Q]); else addArc(a); };
+    const arcPrev = () => { const P = last();
+      if (arcStep === "S2") { const a = CAD.arc3p(P, aux, mouse.w); return a ? [a] : null; }
+      if (arcStep === "CE2") return [CAD.arcFrom(aux, CAD.dist(aux, P), CAD.ang(aux, P), CAD.ang(aux, mouse.w))];
+      if (arcStep) return null;
+      const a = tangentArc(P, dirAt(), mouse.w); return a ? [a] : [{ type: "line", x1: P.x, y1: P.y, x2: mouse.w.x, y2: mouse.w.y }]; };
     const st = {
-      prompt: () => pts.length ? "다음 점 지정 또는 [닫기(C)/점 취소(U)/엔터=종료]:" : "시작점 지정:",
-      base: last,
+      prompt: () => {
+        if (!pts.length) return "시작점 지정:";
+        if (mode === "W") return `폭 지정 <${width}>:`;
+        if (mode === "LEN") return "선의 길이 지정:";
+        if (mode === "A") return { S: "호 위의 두 번째 점 지정:", S2: "호의 끝점 지정:", CE: "호의 중심점 지정:", CE2: "호의 끝점 지정 또는 [각도(A)]:", ANG: "사이각 지정 (+=시계 반대):" }[arcStep]
+          || "호의 끝점 지정 또는 [중심(CE)/닫기(CL)/선(L)/두 번째 점(S)/폭(W)/점 취소(U)]:";
+        return "다음 점 지정 또는 [호(A)/닫기(C)/길이(L)/점 취소(U)/폭(W)/엔터=종료]:";
+      },
+      base: () => mode === "A" && arcStep === "CE2" ? aux : last(),
       point(p) {
         lastPt = p;
         const l = last();
-        if (l && p.x === l.x && p.y === l.y) return log("같은 점은 건너뜁니다.");
-        pts.push(p);
+        if (!l) { pts.push(p); segs.push(1); return; }
+        if (mode === "W" || mode === "LEN") return log("값을 입력하세요.");
+        if (mode === "A") {
+          if (arcStep === "S") { aux = p; arcStep = "S2"; return; }
+          if (arcStep === "S2") { addArc(arcThrough(l, aux, p)); arcStep = null; return; }
+          if (arcStep === "CE") { if (CAD.dist(p, l) === 0) return log("중심은 시작점과 달라야 합니다."); aux = p; arcStep = "CE2"; return; }
+          if (arcStep === "CE2") { addArc(CAD.arcFrom(aux, CAD.dist(aux, l), CAD.ang(aux, l), CAD.ang(aux, p))); arcStep = null; return; }
+          if (CAD.dist(p, l) === 0) return log("같은 점은 건너뜁니다.");
+          return arcTo(p);
+        }
+        if (CAD.dist(p, l) === 0) return log("같은 점은 건너뜁니다.");
+        push([p]);
       },
       text(t) {
         const k = t.toUpperCase();
-        if (pts.length && k === "C") { if (pts.length < 3) return log("닫으려면 점이 3개 이상 필요합니다."); return done(true); }
-        if (pts.length && k === "U") { pts.pop(); lastPt = last(); return; }
-        const p = pointFromText(t, last());
+        if (mode === "W") { if (isNum(t) && +t >= 0) { width = plineW = +t; mode = back; } else log("0 이상의 폭을 입력하세요."); return; }
+        if (mode === "LEN") { if (isNum(t) && +t > 0) { const d = dirAt(), L = Math.hypot(d.x, d.y) || 1, l = last(); push([{ x: l.x + d.x / L * +t, y: l.y + d.y / L * +t }]); mode = "L"; } else log("0보다 큰 길이를 입력하세요."); return; }
+        if (pts.length && k === "W") { back = mode; mode = "W"; return; }
+        if (pts.length && k === "U") { const n = segs.pop() || 0; pts.splice(pts.length - n, n); lastPt = last(); arcStep = null; return; }
+        if (mode === "A") {
+          if (arcStep === "ANG") { if (!isNum(t) || +t === 0 || Math.abs(+t) >= 360) return log("0이 아니고 360보다 작은 각도를 입력하세요."); addArc(arcByAngle(aux, last(), +t)); arcStep = null; return; }
+          if (arcStep === "CE2" && k === "A") { arcStep = "ANG"; return; }
+          if (!arcStep) {
+            if (k === "L") { mode = "L"; return; }
+            if (k === "S") { arcStep = "S"; return; }
+            if (k === "CE") { arcStep = "CE"; return; }
+            if (k === "CL") { if (pts.length < 2) return log("닫으려면 점이 2개 이상 필요합니다."); arcTo(pts[0]); pts.pop(); return done(true); }
+          }
+        } else if (pts.length) {
+          if (k === "A") { mode = "A"; arcStep = null; return; }
+          if (k === "C") { if (pts.length < 3) return log("닫으려면 점이 3개 이상 필요합니다."); return done(true); }
+          if (k === "L") { mode = "LEN"; return; }
+        }
+        const p = pointFromText(t, st.base());
         if (!p) return log("잘못된 점 입력입니다.");
         st.point(p);
       },
-      enter() { done(false); },
-      preview: () => pts.length ? [{ type: "pline", pts: [...pts, mouse.w], closed: false }] : null,
+      enter() { if (mode === "W") { mode = back; return; } if (mode === "LEN") { mode = "L"; return; } if (arcStep) { arcStep = null; return; } done(false); },
+      preview: () => !pts.length ? null : mode === "A" ? [{ type: "pline", pts: [...pts], closed: false }, ...(arcPrev() || [])]
+        : [{ type: "pline", pts: [...pts, mouse.w], closed: false }],
     };
     return st;
   },
@@ -1832,8 +1982,8 @@ const COMMANDS = {
     const fromCircle = o => { if (!o) { log("세 점이 한 직선 위에 있어 원을 만들 수 없습니다."); return false; } c = { x: o.cx, y: o.cy }; return make(o.r); };
     let st;
     const centerSteps = [
-      { prompt: "원의 중심점 지정 또는 [3점(3P)/2점(2P)]:", point: q => { c = q; return true; },
-        opts: { "3P": () => { st = three(); cmd = st; }, "2P": () => { st = two(); cmd = st; } } },
+      { prompt: "원의 중심점 지정 또는 [3점(3P)/2점(2P)/Ttr - 접선 접선 반지름(T)]:", point: q => { c = q; return true; },
+        opts: { "3P": () => { st = three(); cmd = st; }, "2P": () => { st = two(); cmd = st; }, T: () => { st = ttr(); cmd = st; }, TTR: () => { st = ttr(); cmd = st; } } },
       { get prompt() { return diam ? "원의 지름 지정:" : "원의 반지름 지정 또는 [지름(D)]:"; }, base: () => c,
         point: q => make(CAD.dist(q, c) / (diam ? 2 : 1)), value: v => make(diam ? v / 2 : v),
         opts: { D: () => { diam = true; } }, bad: "반지름 값이나 점을 입력하세요.",
@@ -1851,7 +2001,24 @@ const COMMANDS = {
       { prompt: "원 위의 세 번째 점 지정:", base: () => p[1], point: q => fromCircle(CAD.circle3p(p[0], p[1], q)),
         preview: () => { const o = CAD.circle3p(p[0], p[1], mouse.w); return o ? [{ type: "circle", ...o }] : null; } },
     ]);
-    st = opt === "2p" ? two() : opt === "3p" ? three() : stepper(centerSteps);
+    const tp = [], tt = [];
+    const pickTan = (q, n) => { const T = tanTarget(hitTest(q)); if (!T) { log("선·원·호를 선택하세요."); return false; } tt[n] = T; tp[n] = q; return true; };
+    const ttrMake = r => {
+      if (!(r > 0)) { log("반지름은 0보다 커야 합니다."); return false; }
+      const cs = ttrCenters(tt[0], tt[1], r);
+      if (!cs.length) { log("원이 존재하지 않습니다."); return false; }
+      const score = C => { const a = tanPoint(tt[0], C), b = tanPoint(tt[1], C); return (a ? CAD.dist(a, tp[0]) : 1e99) + (b ? CAD.dist(b, tp[1]) : 1e99); };
+      cs.sort((A, B) => score(A) - score(B)); c = cs[0]; ttrR = r; return make(r);
+    };
+    const ttr = () => stepper([
+      { prompt: "원의 첫 번째 접점에 대한 객체 위의 점 지정:", point: q => pickTan(q, 0) },
+      { prompt: "원의 두 번째 접점에 대한 객체 위의 점 지정:", point: q => pickTan(q, 1) },
+      { get prompt() { return `원의 반지름 지정 <${ttrR}>:`; }, value: v => ttrMake(v), point: q => ttrMake(CAD.dist(q, tp[1])), enter: () => ttrMake(ttrR), bad: "반지름 값을 입력하세요." },
+    ]);
+    const ttt = () => stepper([0, 1, 2].map(n => ({ prompt: `원의 ${["첫", "두", "세"][n]} 번째 접점에 대한 객체 위의 점 지정:`,
+      point: q => { if (!pickTan(q, n)) return false; if (n < 2) return true;
+        const o = tttCircle(tt, tp); if (!o) { log("세 객체에 접하는 원을 찾지 못했습니다."); return false; } c = { x: o.cx, y: o.cy }; return make(o.r); } })));
+    st = opt === "2p" ? two() : opt === "3p" ? three() : opt === "ttr" ? ttr() : opt === "ttt" ? ttt() : stepper(centerSteps);
     return st;
   },
   ARC(opt) {
@@ -1874,27 +2041,94 @@ const COMMANDS = {
       { prompt: "호의 끝점 지정:", base: () => c, point: q => byCenter(q), preview: previewCenter },
     ]);
     const three = stepper([
-      { prompt: "호의 시작점 지정 또는 [중심(C)]:", point: q => { s = q; return true; }, opts: { C: () => { st = cse(); cmd = st; } } },
+      { prompt: "호의 시작점 지정 또는 [중심(C)] <엔터=이어서 그리기>:", point: q => { s = q; return true; }, opts: { C: () => { st = cse(); cmd = st; } },
+        enter: () => { const c2 = cont(); if (c2) { st = c2; cmd = st; } } },
       { prompt: "호의 두 번째 점 지정 또는 [중심(C)]:", base: () => s, point: q => { m = q; return true; },
         opts: { C: () => { st = sce(true); cmd = st; } },
         preview: () => [{ type: "line", x1: s.x, y1: s.y, x2: mouse.w.x, y2: mouse.w.y }] },
       { prompt: "호의 끝점 지정:", base: () => m, point: q => make(CAD.arc3p(s, m, q)),
         preview: () => { const a = CAD.arc3p(s, m, mouse.w); return a ? [a] : null; } },
     ]);
-    st = opt === "sce" ? sce(false) : opt === "cse" ? cse() : three;
+    const cont = () => { const lt = lastEndTangent(); if (!lt) { log("이어서 그릴 선이나 호가 없습니다."); return null; }
+      return stepper([{ prompt: "호의 끝점 지정 (이어서 그리기):", base: () => lt.p,
+        point: q => { const a = tangentArc(lt.p, lt.t, q); if (!a) { log("직선 방향으로는 호를 만들 수 없습니다."); return false; } const { rev, ...r } = a; return make(r); },
+        preview: () => { const a = tangentArc(lt.p, lt.t, mouse.w); return a ? [a] : null; } }]); };
+    st = opt === "sce" ? sce(false) : opt === "cse" ? cse() : opt === "cont" ? cont() : three;
     return st;
   },
   RECTANG() {
-    let a = null;
-    const rect = (p, q) => ({ type: "pline", closed: true, pts: [{ x: p.x, y: p.y }, { x: q.x, y: p.y }, { x: q.x, y: q.y }, { x: p.x, y: q.y }] });
-    return stepper([
-      { prompt: "첫 번째 구석점 지정:", point: q => { a = q; return true; } },
-      { prompt: "다른 구석점 지정:", base: () => a, preview: () => [rect(a, mouse.w)],
-        point: q => {
-          if (q.x === a.x || q.y === a.y) { log("너비와 높이가 0이 아니어야 합니다."); return false; }
-          change(() => addEntity(rect(a, q))); finish(); return true;
-        } },
-    ]);
+    const R = rectDef; let a = null, step = "a", dimL = null, dimW = null, area = null;
+    // 회전 R.rot 기준 사각형 (구석 모따기·모깎기 반영)
+    const rect = (p, q) => {
+      const u = { x: Math.cos(R.rot), y: Math.sin(R.rot) }, v = { x: -u.y, y: u.x };
+      const dx = (q.x - p.x) * u.x + (q.y - p.y) * u.y, dy = (q.x - p.x) * v.x + (q.y - p.y) * v.y;
+      const at = (i, j) => ({ x: p.x + u.x * i + v.x * j, y: p.y + u.y * i + v.y * j });
+      const cs = [at(0, 0), at(dx, 0), at(dx, dy), at(0, dy)], pts = [];
+      const minSide = Math.min(Math.abs(dx), Math.abs(dy));
+      const useF = R.mode === "F" && R.f > 0 && R.f * 2 <= minSide + 1e-12, useC = R.mode === "C" && (R.c1 > 0 || R.c2 > 0) && R.c1 + R.c2 <= minSide + 1e-12;
+      cs.forEach((C, i) => {
+        const P = cs[(i + 3) % 4], N = cs[(i + 1) % 4], dp = CAD.dist(C, P), dn = CAD.dist(C, N);
+        const toP = { x: (P.x - C.x) / dp, y: (P.y - C.y) / dp }, toN = { x: (N.x - C.x) / dn, y: (N.y - C.y) / dn };
+        if (useC) { pts.push({ x: C.x + toP.x * R.c1, y: C.y + toP.y * R.c1 }, { x: C.x + toN.x * R.c2, y: C.y + toN.y * R.c2 }); return; }
+        if (useF) { const A = { x: C.x + toP.x * R.f, y: C.y + toP.y * R.f }, B = { x: C.x + toN.x * R.f, y: C.y + toN.y * R.f };
+          const O = { x: C.x + (toP.x + toN.x) * R.f, y: C.y + (toP.y + toN.y) * R.f }, a0 = CAD.ang(O, A);
+          let d = CAD.ang(O, B) - a0; while (d > Math.PI) d -= CAD.TAU; while (d < -Math.PI) d += CAD.TAU;
+          for (let k = 0; k <= 8; k++) pts.push({ x: O.x + R.f * Math.cos(a0 + d * k / 8), y: O.y + R.f * Math.sin(a0 + d * k / 8) }); return; }
+        pts.push(C);
+      });
+      return { type: "pline", closed: true, pts, ...(R.w > 0 ? { width: R.w } : {}) };
+    };
+    const make = q => { const u = { x: Math.cos(R.rot), y: Math.sin(R.rot) }, v = { x: -u.y, y: u.x };
+      const dx = (q.x - a.x) * u.x + (q.y - a.y) * u.y, dy = (q.x - a.x) * v.x + (q.y - a.y) * v.y;
+      if (Math.abs(dx) < 1e-12 || Math.abs(dy) < 1e-12) return log("너비와 높이가 0이 아니어야 합니다.");
+      const e = rect(a, q); change(() => addEntity(e)); finish(); };
+    const cornerFrom = (L, Wd, toward) => { const u = { x: Math.cos(R.rot), y: Math.sin(R.rot) }, v = { x: -u.y, y: u.x };
+      const sx = ((toward.x - a.x) * u.x + (toward.y - a.y) * u.y) < 0 ? -1 : 1, sy = ((toward.x - a.x) * v.x + (toward.y - a.y) * v.y) < 0 ? -1 : 1;
+      return { x: a.x + u.x * L * sx + v.x * Wd * sy, y: a.y + u.y * L * sx + v.y * Wd * sy }; };
+    const P = {
+      a: () => `첫 번째 구석점 지정 또는 [모따기(C)/모깎기(F)/폭(W)/기본(N)]${R.mode === "F" ? ` <모깎기 ${R.f}>` : R.mode === "C" ? ` <모따기 ${R.c1},${R.c2}>` : ""}:`,
+      b: () => "다른 구석점 지정 또는 [면적(A)/치수(D)/회전(R)]:",
+      c1: () => `직사각형의 첫 번째 모따기 거리 지정 <${R.c1}>:`, c2: () => `직사각형의 두 번째 모따기 거리 지정 <${R.c1}>:`,
+      f: () => `직사각형의 모깎기 반지름 지정 <${R.f}>:`, w: () => `직사각형의 선 폭 지정 <${R.w}>:`,
+      dl: () => `직사각형의 길이 지정 <${dimL ?? 10}>:`, dw: () => `직사각형의 폭 지정 <${dimW ?? 10}>:`, dside: () => "다른 구석점 방향 지정:",
+      area: () => "현재 단위로 직사각형 면적 입력:", areaK: () => "[길이(L)/폭(W)] 중 기준이 되는 값 선택 <L>:", areaV: () => "직사각형의 길이(또는 폭) 입력:",
+      rot: () => `회전 각도 지정 <${(R.rot * 180 / Math.PI).toFixed(4).replace(/\.?0+$/, "")}>:`,
+    };
+    let areaKey = "L";
+    const st = {
+      prompt: () => P[step](),
+      base: () => step === "b" || step === "dside" || step === "rot" ? a : null,
+      point(p) { lastPt = p;
+        if (step === "a") { a = p; step = "b"; return; }
+        if (step === "b") return make(p);
+        if (step === "dside") return make(cornerFrom(dimL, dimW, p));
+        if (step === "rot") { R.rot = CAD.ang(a, p); step = "b"; return; }
+        log("값을 입력하세요."); },
+      text(t) { const k = t.toUpperCase(), n = isNum(t) ? +t : NaN;
+        if (step === "a") { if (k === "C") { step = "c1"; return; } if (k === "F") { step = "f"; return; } if (k === "W") { step = "w"; return; } if (k === "N") { R.mode = null; R.w = 0; return; } }
+        else if (step === "b") { if (k === "D") { step = "dl"; return; } if (k === "A") { step = "area"; return; } if (k === "R") { step = "rot"; return; } }
+        else if (step === "c1") { if (n >= 0) { R.c1 = n; step = "c2"; } else log("0 이상의 값을 입력하세요."); return; }
+        else if (step === "c2") { if (n >= 0) { R.c2 = n; R.mode = "C"; step = "a"; } else log("0 이상의 값을 입력하세요."); return; }
+        else if (step === "f") { if (n >= 0) { R.f = n; R.mode = n > 0 ? "F" : null; step = "a"; } else log("0 이상의 값을 입력하세요."); return; }
+        else if (step === "w") { if (n >= 0) { R.w = n; step = "a"; } else log("0 이상의 값을 입력하세요."); return; }
+        else if (step === "dl") { if (n > 0) { dimL = n; step = "dw"; } else log("0보다 큰 값을 입력하세요."); return; }
+        else if (step === "dw") { if (n > 0) { dimW = n; step = "dside"; } else log("0보다 큰 값을 입력하세요."); return; }
+        else if (step === "area") { if (n > 0) { area = n; step = "areaK"; } else log("0보다 큰 값을 입력하세요."); return; }
+        else if (step === "areaK") { if (k === "L" || k === "W") { areaKey = k; step = "areaV"; } else log("L 또는 W를 입력하세요."); return; }
+        else if (step === "areaV") { if (n > 0) { const o = area / n; return make(cornerFrom(areaKey === "L" ? n : o, areaKey === "L" ? o : n, { x: a.x + 1e9 * Math.cos(R.rot + Math.PI / 4), y: a.y + 1e9 * Math.sin(R.rot + Math.PI / 4) })); } return log("0보다 큰 값을 입력하세요."); }
+        else if (step === "rot") { if (isNum(t)) { R.rot = n * Math.PI / 180; step = "b"; } else log("각도를 입력하세요."); return; }
+        const p = pointFromText(t, st.base()); if (p) st.point(p); else log("잘못된 입력입니다."); },
+      enter() {
+        const dflt = { c1: () => { step = "c2"; }, c2: () => { R.c2 = R.c1; R.mode = "C"; step = "a"; }, f: () => { R.mode = R.f > 0 ? "F" : null; step = "a"; }, w: () => { step = "a"; },
+          dl: () => { dimL = dimL ?? 10; step = "dw"; }, dw: () => { dimW = dimW ?? 10; step = "dside"; }, areaK: () => { areaKey = "L"; step = "areaV"; }, rot: () => { step = "b"; } }[step];
+        if (dflt) dflt(); else finish(); },
+      preview: () => {
+        if (step === "b") { const e = rect(a, mouse.w); return CAD.dist(a, mouse.w) > 0 ? [e] : null; }
+        if (step === "dside") return [rect(a, cornerFrom(dimL, dimW, mouse.w))];
+        if (step === "rot") return [{ type: "line", x1: a.x, y1: a.y, x2: mouse.w.x, y2: mouse.w.y }];
+        return null; },
+    };
+    return st;
   },
   ELLIPSE(opt) {
     let c = null, p1 = null, mv = null;
@@ -1904,6 +2138,7 @@ const COMMANDS = {
       let e;
       if (d <= L) e = { type: "ellipse", cx: c.x, cy: c.y, mx: mv.x, my: mv.y, ratio: d / L };
       else e = { type: "ellipse", cx: c.x, cy: c.y, mx: -mv.y / L * d, my: mv.x / L * d, ratio: L / d }; // 긴 쪽이 주축
+      if (arcMode) { st = ellArc(e); cmd = st; return false; }
       change(() => addEntity(e)); finish(); return true;
     };
     const prev = () => { const L = Math.hypot(mv.x, mv.y), d = CAD.dist(mouse.w, c); return L && d && d <= L ? [{ type: "ellipse", cx: c.x, cy: c.y, mx: mv.x, my: mv.y, ratio: d / L }] : null; };
@@ -1915,14 +2150,33 @@ const COMMANDS = {
         preview: () => [{ type: "line", x1: c.x, y1: c.y, x2: mouse.w.x, y2: mouse.w.y }] },
       dStep,
     ]);
+    let arcMode = opt === "arc";
+    // 타원형 호: 주축 기준 시작·끝 각도 → 폴리선
+    const ellArc = e => {
+      let t0 = null;
+      const maj = Math.atan2(e.my, e.mx), L = Math.hypot(e.mx, e.my);
+      const par = th => Math.atan2(Math.sin(th) / e.ratio, Math.cos(th));
+      const fromPt = q => par(CAD.ang({ x: e.cx, y: e.cy }, q) - maj);
+      const pts = (a, b) => { let sw = b - a; while (sw <= 1e-12) sw += CAD.TAU; const n = Math.max(8, Math.ceil(sw / CAD.TAU * 96)), out = [];
+        for (let k = 0; k <= n; k++) { const t = a + sw * k / n, x = L * Math.cos(t), y = L * e.ratio * Math.sin(t);
+          out.push({ x: e.cx + x * Math.cos(maj) - y * Math.sin(maj), y: e.cy + x * Math.sin(maj) + y * Math.cos(maj) }); } return out; };
+      const done = t1 => { const pl = { type: "pline", closed: false, pts: pts(t0, t1) }; change(() => addEntity(pl)); finish(); return true; };
+      return stepper([
+        { prompt: "시작 각도 지정 (주축 기준):", base: () => ({ x: e.cx, y: e.cy }), point: q => { t0 = fromPt(q); return true; }, value: v => { t0 = par(v * Math.PI / 180); return true; },
+          preview: () => [e, { type: "line", x1: e.cx, y1: e.cy, x2: mouse.w.x, y2: mouse.w.y }] },
+        { prompt: "끝 각도 지정:", base: () => ({ x: e.cx, y: e.cy }), point: q => done(fromPt(q)), value: v => done(par(v * Math.PI / 180)),
+          preview: () => [{ type: "pline", closed: false, pts: pts(t0, fromPt(mouse.w)) }] },
+      ]);
+    };
     const axis = stepper([
-      { prompt: "타원의 축 끝점 지정 또는 [중심(C)]:", point: q => { p1 = q; return true; }, opts: { C: () => { st = center(); cmd = st; } } },
+      { prompt: "타원의 축 끝점 지정 또는 [호(A)/중심(C)]:", point: q => { p1 = q; return true; }, opts: { C: () => { st = center(); cmd = st; }, A: () => { arcMode = true; } } },
       { prompt: "축의 다른 끝점 지정:", base: () => p1,
         point: q => { if (CAD.dist(q, p1) === 0) { log("두 끝점이 달라야 합니다."); return false; } c = { x: (p1.x + q.x) / 2, y: (p1.y + q.y) / 2 }; mv = { x: q.x - c.x, y: q.y - c.y }; return true; },
         preview: () => [{ type: "line", x1: p1.x, y1: p1.y, x2: mouse.w.x, y2: mouse.w.y }] },
       dStep,
     ]);
     st = opt === "center" ? center() : axis;
+    if (arcMode) log("타원형 호를 그립니다.");
     return st;
   },
   ERASE() {
@@ -1937,12 +2191,13 @@ const COMMANDS = {
   EXTEND() { return pickEach("연장할 객체 선택 [엔터=종료]:", (e, p, o) => CAD.extendAt(e, p, o)); },
   EXPLODE() {
     return selectThen(() => {
-      const src = selEnts(), pl = src.filter(e => e.type === "pline" || e.type === "hatch" || e.type === "insert");
+      const src = selEnts(), pl = src.filter(e => e.type === "pline" || e.type === "hatch" || e.type === "insert" || e.type === "helix");
       if (pl.length) change(() => {
         const ids = new Set(pl.map(e => e.id));
         entities = entities.filter(e => !ids.has(e.id));
         for (const e of pl) if (e.type === "insert") for (const c of CAD.expand({ ...e })) addEntity({ ...c, id: undefined });
-        for (const e of pl.filter(e => e.type !== "insert")) for (const [a, b] of (e.type === "hatch" ? CAD.hatchLines(e) || [] : CAD.segments(e))) addEntity({ type: "line", x1: a.x, y1: a.y, x2: b.x, y2: b.y, layer: e.layer });
+        for (const e of pl.filter(e => e.type === "helix")) addEntity({ type: "pline", closed: false, pts: CAD.helixPts(e).map(p => ({ x: p.x, y: p.y })), layer: e.layer, color: e.color, _keepColor: true });
+        for (const e of pl.filter(e => e.type !== "insert" && e.type !== "helix")) for (const [a, b] of (e.type === "hatch" ? CAD.hatchLines(e) || [] : CAD.segments(e))) addEntity({ type: "line", x1: a.x, y1: a.y, x2: b.x, y2: b.y, layer: e.layer });
       });
       const rest = src.length - pl.length;
       log(`${pl.length}개를 분해했습니다.` + (rest ? ` ${rest}개는 분해할 수 없는 객체입니다.` : ""));
@@ -2057,6 +2312,42 @@ const COMMANDS = {
       point(p) { if (step !== "c") return; lastPt = p; change(() => addEntity({ type: "donut", cx: p.x, cy: p.y, ri: donutD[0] / 2, ro: donutD[1] / 2 })); },
       enter() { if (step === "in") step = "out"; else if (step === "out") { if (donutD[1] <= donutD[0]) return log("외부 지름은 내부 지름보다 커야 합니다."); step = "c"; } else finish(); },
       preview: () => step === "c" ? [{ type: "donut", cx: mouse.w.x, cy: mouse.w.y, ri: donutD[0] / 2, ro: donutD[1] / 2 }] : null,
+    };
+    return st;
+  },
+  HELIX() {
+    const H = helixDef; let c = null, r0 = null, r1 = null, step = "c", diam = false;
+    const mk = h => ({ type: "helix", cx: c.x, cy: c.y, r0, r1: r1 === null ? r0 : r1, h, turns: H.turns, a0: 0, cw: H.cw });
+    const make = h => { const e = mk(h); if (!CAD.TYPES.helix.valid(e)) return log("나선을 만들 수 없는 값입니다."); H.r0 = r0; H.r1 = e.r1; H.h = h; change(() => addEntity(e)); finish(); };
+    const st = {
+      prompt: () => ({ c: "바닥 중심점 지정:", r0: `바닥 ${diam ? "지름" : "반지름"} 지정 또는 [지름(D)] <${diam ? H.r0 * 2 : H.r0}>:`,
+        r1: `맨 위 ${diam ? "지름" : "반지름"} 지정 또는 [지름(D)] <${diam ? r0 * 2 : r0}>:`, h: `나선 높이 지정 또는 [회전수(T)/회전 높이(H)/비틀기(W)] <${H.h}>:`,
+        t: `회전수 입력 <${H.turns}>:`, th: "회전 사이의 거리 지정:", w: `나선의 비틀기 방향 입력 [시계 방향(CW)/시계 반대 방향(CCW)] <${H.cw ? "CW" : "CCW"}>:` }[step]),
+      base: () => step === "r0" || step === "r1" ? c : null,
+      point(p) { lastPt = p;
+        if (step === "c") { c = p; step = "r0"; log(`회전수 = ${H.turns}  비틀기 = ${H.cw ? "CW" : "CCW"}`); return; }
+        if (step === "r0") { r0 = CAD.dist(c, p); diam = false; step = "r1"; return; }
+        if (step === "r1") { r1 = CAD.dist(c, p); diam = false; step = "h"; return; }
+        if (step === "h") return make(CAD.dist(c, p));
+        log("값을 입력하세요."); },
+      text(t) { const k = t.toUpperCase();
+        if ((step === "r0" || step === "r1") && k === "D") { diam = true; return; }
+        if (step === "h" && k === "T") { step = "t"; return; }
+        if (step === "h" && k === "H") { step = "th"; return; }
+        if (step === "h" && k === "W") { step = "w"; return; }
+        if (step === "w") { if (k === "CW" || k === "CCW") { H.cw = k === "CW"; step = "h"; } else log("CW 또는 CCW를 입력하세요."); return; }
+        if (step === "t") { if (isNum(t) && +t > 0 && +t <= 500) { H.turns = +t; step = "h"; } else log("0보다 크고 500 이하인 회전수를 입력하세요."); return; }
+        if (step === "th") { if (isNum(t) && +t > 0) return make(+t * H.turns); return log("0보다 큰 거리를 입력하세요."); }
+        if (step !== "c" && isNum(t)) { const v = +t / (diam && step !== "h" ? 2 : 1);
+          if (v < 0) return log("0 이상의 값을 입력하세요.");
+          if (step === "r0") { if (v === 0) return log("바닥 반지름은 0보다 커야 합니다."); r0 = v; diam = false; step = "r1"; return; }
+          if (step === "r1") { r1 = v; diam = false; step = "h"; return; }
+          if (step === "h") return make(v); }
+        const p = pointFromText(t, st.base()); if (p) st.point(p); else log("잘못된 입력입니다."); },
+      enter() { if (step === "r0") { r0 = H.r0; step = "r1"; } else if (step === "r1") { r1 = r0; step = "h"; } else if (step === "h") make(H.h);
+        else if (step === "t" || step === "w") step = "h"; else finish(); },
+      preview: () => step === "r0" && CAD.dist(c, mouse.w) > 0 ? [{ type: "circle", cx: c.x, cy: c.y, r: CAD.dist(c, mouse.w) }]
+        : step === "r1" ? [{ ...mk(1), r1: CAD.dist(c, mouse.w) }] : step === "h" ? [mk(H.h)] : null,
     };
     return st;
   },
@@ -3413,6 +3704,7 @@ const ICON = {
   lockopen: '<rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>',
   layiso: '<path d="m12 4 8 4-8 4-8-4z"/><path d="M4 14l8 4 8-4" stroke-dasharray="2 2"/>',
   layuniso: '<path d="m12 4 8 4-8 4-8-4z"/><path d="M4 14l8 4 8-4"/>',
+  helix: '<path d="M12 12m-1 0a1 1 0 1 0 2 0a3 3 0 1 0-6 0a5 5 0 1 0 10 0a7 7 0 1 0-14 0"/>',
   spline: '<path d="M3 17c4-12 8 4 12-6s4-4 6-5"/><circle cx="3" cy="17" r="1.3"/><circle cx="21" cy="6" r="1.3"/>',
   xline: '<path d="M2 20 22 4"/><circle cx="12" cy="12" r="1.6"/>',
   ray: '<path d="M4 18 22 6"/><circle cx="4" cy="18" r="1.8"/>',
@@ -3449,17 +3741,17 @@ const RIBBON_HOME = [
   { title: "그리기", large: [
       { cmd: "LINE", label: "선", icon: "line", key: "L" },
       { cmd: "PLINE", label: "폴리선", icon: "pline", key: "PL" },
-      { cmd: "CIRCLE", label: "원", icon: "circle", key: "C", menu: [["cr", "중심점, 반지름"], ["cd", "중심점, 지름"], ["2p", "2점"], ["3p", "3점"]] },
-      { cmd: "ARC", label: "호", icon: "arc", key: "A", menu: [["3p", "3점"], ["sce", "시작점, 중심점, 끝점"], ["cse", "중심점, 시작점, 끝점"]] }],
+      { cmd: "CIRCLE", label: "원", icon: "circle", key: "C", menu: [["cr", "중심점, 반지름"], ["cd", "중심점, 지름"], ["2p", "2점"], ["3p", "3점"], ["ttr", "접선, 접선, 반지름"], ["ttt", "접선, 접선, 접선"]] },
+      { cmd: "ARC", label: "호", icon: "arc", key: "A", menu: [["3p", "3점"], ["sce", "시작점, 중심점, 끝점"], ["cse", "중심점, 시작점, 끝점"], ["cont", "연속"]] }],
     small: [
       { cmd: "RECTANG", label: "직사각형", icon: "rect", key: "REC", menu: [["RECTANG", "직사각형"], ["POLYGON", "폴리곤"]] },
-      { cmd: "ELLIPSE", label: "타원", icon: "ellipse", key: "EL", menu: [["center", "중심"], ["axis", "축, 끝점"]] },
+      { cmd: "ELLIPSE", label: "타원", icon: "ellipse", key: "EL", menu: [["center", "중심"], ["axis", "축, 끝점"], ["arc", "타원형 호"]] },
       { cmd: "HATCH", label: "해치", icon: "hatch", key: "H" }],
     more: [{ cmd: "SPLINE", label: "스플라인 맞춤", icon: "spline", key: "SPL" }, { cmd: "XLINE", label: "구성선", icon: "xline", key: "XL" },
       { cmd: "RAY", label: "광선", icon: "ray" }, { cmd: "POINT", label: "다중 점", icon: "point", key: "PO" },
       { cmd: "DIVIDE", label: "등분할", icon: "divide", key: "DIV" }, { cmd: "MEASURE", label: "길이 분할", icon: "measure", key: "ME" },
       { cmd: "DONUT", label: "도넛", icon: "donut", key: "DO" }, { cmd: "REVCLOUD", label: "구름형 리비전", icon: "revcloud" },
-      { cmd: "POLYGON", label: "폴리곤", icon: "polygon", key: "POL" }] },
+      { cmd: "POLYGON", label: "폴리곤", icon: "polygon", key: "POL" }, { cmd: "HELIX", label: "나선", icon: "helix" }] },
   { title: "수정", small: [
       { cmd: "MOVE", label: "이동", icon: "move", key: "M" }, { cmd: "COPY", label: "복사", icon: "copy", key: "CO" }, { cmd: "STRETCH", label: "신축", icon: "stretch", key: "S" },
       { cmd: "ROTATE", label: "회전", icon: "rotate", key: "RO" }, { cmd: "MIRROR", label: "대칭", icon: "mirror", key: "MI" }, { cmd: "SCALE", label: "축척", icon: "scale", key: "SC" },
@@ -4047,7 +4339,7 @@ if (entities.length) zoomExtents();
 log("위쪽 홈 리본 버튼을 누르거나 명령을 입력하세요. 예: L(선), PL(폴리선), C(원), A(호), REC(직사각형), EL(타원). 빈 곳을 드래그하면 선택됩니다.");
 
 Object.assign(CAD, {
-  view, w2s, s2w, zoomAt, zoomExtents, render, run, click, esc,
+  view, w2s, s2w, zoomAt, zoomExtents, render, run, click, esc, start,
   log: () => logLines.slice(), prompt: () => promptEl.textContent,
   entities: () => JSON.parse(JSON.stringify(entities)),
   selected: () => [...selected].sort((a, b) => a - b),
