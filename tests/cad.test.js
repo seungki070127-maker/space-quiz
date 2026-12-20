@@ -829,6 +829,46 @@ const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
   ok(await page.isVisible('#menu-RECTANG >> text=폴리곤'), 'rectangle dropdown has polygon');
   await page.keyboard.press('Escape');
 
+  console.log('Modify extras');
+  await set([L0]);
+  ents = await go(['BR', { pick: { x: 3, y: 0 } }, '6,0']);
+  ok(ents.length === 2 && has(ents, 3, 0) && has(ents, 6, 0) && has(ents, 0, 0) && has(ents, 10, 0), 'BREAK line');
+  await set([{ id: 1, type: 'circle', cx: 0, cy: 0, r: 5 }]);
+  ents = await go(['BR', { pick: { x: 5, y: 0 } }, '0,5']);
+  ok(ents[0].type === 'arc' && near(ents[0].a0, Math.PI / 2) && near(ents[0].a1, 2 * Math.PI), 'BREAK circle (CCW part removed)');
+  await set([L0]);
+  ents = await go(['BREAKATPOINT', { pick: { x: 3, y: 0 } }, '4,0']);
+  ok(ents.length === 2 && has(ents, 4, 0), 'BREAKATPOINT');
+  await set([L0, { id: 2, type: 'line', x1: 10, y1: 0, x2: 10, y2: 10 }]);
+  ents = await go(['J', { x: 5, y: 0 }, { x: 10, y: 5 }, '']);
+  ok(ents.length === 1 && ents[0].type === 'pline' && ents[0].pts.length === 3, 'JOIN lines → polyline');
+  await set([{ id: 1, type: 'line', x1: 0, y1: 0, x2: 5, y2: 0 }, { id: 2, type: 'line', x1: 5, y1: 0, x2: 10, y2: 0 }]);
+  ents = await go(['J', { x: 2, y: 0 }, { x: 8, y: 0 }, '']);
+  ok(ents.length === 1 && ents[0].type === 'line' && has(ents, 0, 0) && has(ents, 10, 0), 'JOIN collinear lines → line');
+  await set([{ id: 1, type: 'line', x1: 0, y1: 0, x2: 5, y2: 0 }, { id: 2, type: 'line', x1: 5, y1: 0, x2: 5, y2: 5 }, { id: 3, type: 'line', x1: 5, y1: 5, x2: 0, y2: 0 }]);
+  ents = await ev(() => { CAD.run('J'); CAD.boxSelect({ x: 9, y: 9 }, { x: -1, y: -1 }); CAD.run(''); return CAD.entities(); });
+  ok(ents.length === 1 && ents[0].closed === true, 'JOIN closes loop');
+  await set([L0]);
+  ents = await go(['LEN', 'DE', '5', { pick: { x: 9, y: 0 } }, '']);
+  ok(near(Math.max(ents[0].x1, ents[0].x2), 15), 'LENGTHEN delta');
+  ents = await go(['LEN', 'T', '20', { pick: { x: 1, y: 0 } }, '']);
+  ok(near(Math.hypot(ents[0].x2 - ents[0].x1, 0), 20) && near(Math.min(ents[0].x1, ents[0].x2), -5), 'LENGTHEN total at picked end');
+  await set([{ id: 1, type: 'pline', closed: false, pts: [{ x: 0, y: 0 }, { x: 5, y: 0 }, { x: 5, y: 5 }] }]);
+  ents = await go(['REVERSE', { x: 2, y: 0 }, '']);
+  ok(ents[0].pts[0].y === 5, 'REVERSE');
+  await set([L0, { ...L0, id: 2 }, { id: 3, type: 'line', x1: 2, y1: 0, x2: 4, y2: 0 }, { id: 4, type: 'circle', cx: 0, cy: 9, r: 1 }]);
+  ents = await ev(() => { CAD.run('OVERKILL'); CAD.boxSelect({ x: 20, y: 20 }, { x: -5, y: -5 }); CAD.run(''); return CAD.entities(); });
+  ok(ents.length === 2, 'OVERKILL removes duplicates and overlapped lines');
+  await set([{ id: 1, type: 'line', x1: 0, y1: 0, x2: 1, y2: 0 }, { id: 2, type: 'line', x1: 0, y1: 1, x2: 1, y2: 1 }]);
+  ents = await go(['DR', { x: 0.5, y: 0 }, '', 'F']);
+  ok(ents[1].id === 1, 'DRAWORDER front');
+  ents = await go(['DR', { x: 0.5, y: 0 }, '', 'B']);
+  ok(ents[0].id === 1, 'DRAWORDER back');
+  await page.click('#ribbon .ptitle[data-panel="수정"]');
+  for (const c of ['BREAK', 'BREAKATPOINT', 'JOIN', 'LENGTHEN', 'REVERSE', 'OVERKILL', 'DRAWORDER'])
+    if (!(await page.isVisible(`#slide-수정 [data-cmd="${c}"] >> nth=0`))) ok(false, 'modify slideout ' + c);
+  await page.click('#ribbon .ptitle[data-panel="수정"]');
+
   finish();
   function finish() {
     ok(errors.length === 0, 'no page errors ' + errors.join(' | '));

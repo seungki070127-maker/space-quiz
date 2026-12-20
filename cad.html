@@ -1137,6 +1137,118 @@ function chamferLines(l1, p1, l2, p2, d1, d2) {
   return { a: lineE(P1, s1.far), b: lineE(P2, s2.far), extra: d1 > 0 || d2 > 0 ? lineE(P1, P2) : null };
 }
 
+/* ===== 끊기 / 결합 / 길이 조정 / 겹침 정리 ===== */
+function breakAt(e, p1, p2) {
+  if (!["line", "pline", "arc", "circle"].includes(e.type)) return "선, 폴리선, 호, 원만 끊을 수 있습니다.";
+  const L = paramLen(e), t1 = paramOf(e, p1), t2 = paramOf(e, p2), eps = 1e-9;
+  const cyclic = e.type === "circle" || (e.type === "pline" && e.closed);
+  if (cyclic) {
+    if (Math.abs(t1 - t2) < eps) return "닫힌 객체는 한 점에서 끊을 수 없습니다.";
+    // 첫 점에서 반시계(진행 방향)로 둘째 점까지를 지움 → 둘째 점부터 첫 점까지 남김
+    return [piece(e, t2, t1 < t2 ? t1 + L : t1)];
+  }
+  const lo = Math.min(t1, t2), hi = Math.max(t1, t2), out = [];
+  if (lo > eps) out.push(piece(e, 0, lo));
+  if (hi < L - eps) out.push(piece(e, hi, L));
+  return out;
+}
+function joinEnts(list, tol) {
+  const remove = new Set(), add = [];
+  let lines = list.filter(e => e.type === "line").map(e => ({ ...e, src: [e.id] }));
+  // 1) 한 직선 위에서 맞닿거나 겹치는 선 → 한 선
+  let merged = true;
+  while (merged) {
+    merged = false;
+    outer: for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) {
+      const a = lines[i], b = lines[j], A = { x: a.x1, y: a.y1 }, d = sub({ x: a.x2, y: a.y2 }, A), La = Math.hypot(d.x, d.y);
+      if (!La) continue;
+      const u = { x: d.x / La, y: d.y / La }, off = q => Math.abs(cross(u, sub(q, A))), t = q => (q.x - A.x) * u.x + (q.y - A.y) * u.y;
+      const B1 = { x: b.x1, y: b.y1 }, B2 = { x: b.x2, y: b.y2 };
+      if (off(B1) > tol || off(B2) > tol) continue;
+      const lo = Math.min(0, t(B1), t(B2)), hi = Math.max(La, t(B1), t(B2));
+      if (Math.min(t(B1), t(B2)) > La + tol || Math.max(t(B1), t(B2)) < -tol) continue;
+      lines[i] = { ...a, x1: A.x + u.x * lo, y1: A.y + u.y * lo, x2: A.x + u.x * hi, y2: A.y + u.y * hi, src: [...a.src, ...b.src] };
+      lines.splice(j, 1); merged = true; break outer;
+    }
+  }
+  // 2) 끝점이 맞닿는 선·열린 폴리선 → 폴리선
+  let chains = [...lines.map(l => ({ pts: [{ x: l.x1, y: l.y1 }, { x: l.x2, y: l.y2 }], src: l.src, line: l })),
+    ...list.filter(e => e.type === "pline" && !e.closed).map(e => ({ pts: e.pts.slice(), src: [e.id] }))];
+  const same = (p, q) => Math.abs(p.x - q.x) <= tol && Math.abs(p.y - q.y) <= tol;
+  merged = true;
+  while (merged) {
+    merged = false;
+    outer2: for (let i = 0; i < chains.length; i++) for (let j = i + 1; j < chains.length; j++) {
+      const a = chains[i].pts, b = chains[j].pts, ae = a[a.length - 1], as = a[0], be = b[b.length - 1], bs = b[0];
+      let r = null;
+      if (same(ae, bs)) r = [...a, ...b.slice(1)];
+      else if (same(ae, be)) r = [...a, ...b.slice().reverse().slice(1)];
+      else if (same(as, be)) r = [...b, ...a.slice(1)];
+      else if (same(as, bs)) r = [...a.slice().reverse(), ...b.slice(1)];
+      if (!r) continue;
+      chains[i] = { pts: r, src: [...chains[i].src, ...chains[j].src] }; chains.splice(j, 1); merged = true; break outer2;
+    }
+  }
+  const byId = new Map(list.map(e => [e.id, e]));
+  for (const c of chains) {
+    if (c.src.length < 2) continue;
+    c.src.forEach(i => remove.add(i));
+    const layer = byId.get(c.src[0]).layer;
+    if (c.line && c.pts.length === 2) { add.push({ type: "line", x1: c.pts[0].x, y1: c.pts[0].y, x2: c.pts[1].x, y2: c.pts[1].y, layer }); continue; }
+    let pts = c.pts, closed = false;
+    if (pts.length > 3 && same(pts[0], pts[pts.length - 1])) { pts = pts.slice(0, -1); closed = true; }
+    add.push({ type: "pline", pts, closed, layer });
+  }
+  // 3) 같은 원 위에서 이어지는 호 → 한 호 (한 바퀴면 원)
+  let arcs = list.filter(e => e.type === "arc").map(e => ({ ...e, src: [e.id] }));
+  merged = true;
+  while (merged) {
+    merged = false;
+    outer3: for (let i = 0; i < arcs.length; i++) for (let j = 0; j < arcs.length; j++) {
+      if (i === j) continue;
+      const a = arcs[i], b = arcs[j];
+      if (Math.abs(a.cx - b.cx) > tol || Math.abs(a.cy - b.cy) > tol || Math.abs(a.r - b.r) > tol) continue;
+      if (Math.abs(norm(a.a1) - norm(b.a0)) > 1e-9 && Math.abs(Math.abs(norm(a.a1) - norm(b.a0)) - TAU) > 1e-9) continue;
+      const sw = (a.a1 - a.a0) + (b.a1 - b.a0);
+      const m = sw >= TAU - 1e-9 ? { type: "circle", cx: a.cx, cy: a.cy, r: a.r } : { type: "arc", cx: a.cx, cy: a.cy, r: a.r, a0: a.a0, a1: a.a0 + sw };
+      arcs[i] = { ...m, layer: a.layer, src: [...a.src, ...b.src] }; arcs.splice(j, 1); merged = true; break outer3;
+    }
+  }
+  for (const a of arcs) if (a.src.length > 1) { a.src.forEach(i => remove.add(i)); const { src, ...rest } = a; delete rest.id; add.push(rest); }
+  return { remove: [...remove], add };
+}
+function lengthenAt(e, p, mode, v) {
+  const atEnd = paramOf(e, p) > paramLen(e) / 2;
+  if (e.type === "arc") {
+    const cur = (e.a1 - e.a0) * e.r, d = mode === "T" ? v - cur : v, da = d / e.r, sw = e.a1 - e.a0 + da;
+    if (!(sw > 1e-9) || sw >= TAU) return "길이를 그만큼 바꿀 수 없습니다.";
+    return atEnd ? { ...e, a1: e.a1 + da } : { ...e, a0: e.a0 - da };
+  }
+  if (e.type === "line" || (e.type === "pline" && !e.closed)) {
+    const pts = e.type === "line" ? [{ x: e.x1, y: e.y1 }, { x: e.x2, y: e.y2 }] : e.pts.map(q => ({ ...q }));
+    const total = segments(e).reduce((s, [a, b]) => s + dist(a, b), 0), d = mode === "T" ? v - total : v;
+    const i = atEnd ? pts.length - 1 : 0, j = atEnd ? pts.length - 2 : 1, L = dist(pts[i], pts[j]);
+    if (!(L + d > 1e-9)) return "길이를 그만큼 줄일 수 없습니다.";
+    const u = { x: (pts[i].x - pts[j].x) / L, y: (pts[i].y - pts[j].y) / L };
+    pts[i] = { x: pts[i].x + u.x * d, y: pts[i].y + u.y * d };
+    return e.type === "line" ? { ...e, x1: pts[0].x, y1: pts[0].y, x2: pts[1].x, y2: pts[1].y } : { ...e, pts };
+  }
+  return "선, 열린 폴리선, 호만 길이를 바꿀 수 있습니다.";
+}
+// 겹치는 객체: 완전히 같은 것 + 다른 선 안에 들어가는 선
+function overkill(list, tol) {
+  const kill = new Set();
+  list.forEach((a, i) => { if (!kill.has(a.id)) for (let j = i + 1; j < list.length; j++) if (!kill.has(list[j].id) && sameGeom(a, list[j], tol)) kill.add(list[j].id); });
+  const lines = list.filter(e => e.type === "line" && !kill.has(e.id));
+  for (const a of lines) for (const b of lines) {
+    if (a === b || kill.has(a.id) || kill.has(b.id)) continue;
+    const A = { x: b.x1, y: b.y1 }, d = sub({ x: b.x2, y: b.y2 }, A), Lb = Math.hypot(d.x, d.y); if (!Lb) continue;
+    const u = { x: d.x / Lb, y: d.y / Lb }, ins = q => Math.abs(cross(u, sub(q, A))) <= tol && ((q.x - A.x) * u.x + (q.y - A.y) * u.y) >= -tol && ((q.x - A.x) * u.x + (q.y - A.y) * u.y) <= Lb + tol;
+    if (ins({ x: a.x1, y: a.y1 }) && ins({ x: a.x2, y: a.y2 })) kill.add(a.id);
+  }
+  return [...kill];
+}
+
 /* ===== 간격띄우기 ===== */
 function lineX(p1, d1, p2, d2) {
   const den = cross(d1, d2);
@@ -1270,7 +1382,7 @@ function hangulToKeys(str) {
 
 return { TYPES, TAU, norm, ang, dist, parsePoint, hangulToKeys, segments, snapCandidates, nearestSnap, ortho, extents,
          segDist, distTo, inRect, circle3p, arc3p, arcFrom, ellipsePoint, toDXF, toSVG,
-         lengthOf, pointAlong, isClosedEnt, splinePts, parseDXF, expand, attdefsOf, refersTo, hasBlock, detectMatches, setBlocks: b => { BLOCKS = b; }, GEOM, ANNOT, dimValue, dimText: dimValue, textCorners, setMeasure: fn => { measure = fn; }, ACI, PATTERNS, hatchLines, findBoundary, inLoop, filletLines, chamferLines, XF, transform, prims, lineHits, circleHits, cutsOn, trimAt, extendAt, offsetEntity };
+         breakAt, joinEnts, lengthenAt, overkill, lengthOf, pointAlong, isClosedEnt, splinePts, parseDXF, expand, attdefsOf, refersTo, hasBlock, detectMatches, setBlocks: b => { BLOCKS = b; }, GEOM, ANNOT, dimValue, dimText: dimValue, textCorners, setMeasure: fn => { measure = fn; }, ACI, PATTERNS, hatchLines, findBoundary, inLoop, filletLines, chamferLines, XF, transform, prims, lineHits, circleHits, cutsOn, trimAt, extendAt, offsetEntity };
 })();
 
 /* ===== 앱 상태 ===== */
@@ -1511,6 +1623,7 @@ const logLines = [];
 let cmd = null, lastCmd = null, lastPt = null, snapOn = true, orthoOn = false, offsetDist = null;
 let filletR = 0, chamD = [0, 0], lastWindow = null, textH = 2.5, lastBlock = null, isoPrev = null;
 let polySides = 4, donutD = [0.5, 1], cloudArc = 0;
+const lenVal = { DE: 0, T: 1 };
 const TAU0 = Math.PI * 2;
 const hatchDef = { pattern: "ANSI31", scale: null, angle: 0 };
 const undoStack = [], redoStack = [];
@@ -1908,6 +2021,82 @@ const COMMANDS = {
       preview: () => a && mouse.w.x !== a.x && mouse.w.y !== a.y ? [cloud(a, mouse.w)] : null,
     };
     return st;
+  },
+  BREAK() { return breakCmd(false); },
+  BREAKATPOINT() { return breakCmd(true); },
+  JOIN() {
+    return selectThen(() => {
+      const src = selEnts(), ex = CAD.extents(src), tol = ex ? Math.max(ex.maxX - ex.minX, ex.maxY - ex.minY, 1) * 1e-7 : 1e-7;
+      const r = CAD.joinEnts(src, tol);
+      if (!r.add.length) { log("결합할 수 있는 객체가 없습니다. 끝점이 맞닿은 선·폴리선·호를 고르세요."); selected.clear(); return null; }
+      const rm = new Set(r.remove);
+      change(() => { entities = entities.filter(e => !rm.has(e.id)); r.add.forEach(e => addEntity(e)); });
+      log(`${r.remove.length}개 객체를 ${r.add.length}개로 결합했습니다.`); selected.clear(); render(); return null;
+    }, "결합할 객체 선택 [엔터=완료]:");
+  },
+  LENGTHEN() {
+    let mode = null, ask = null;
+    const st = {
+      prompt: () => ask ? ask : mode ? "변경할 객체 선택 [엔터=종료]:" : "객체 선택 또는 [증분(DE)/전체(T)]:",
+      text(t) {
+        const k = t.toUpperCase();
+        if (ask) { if (!isNum(t)) return log("숫자를 입력하세요."); if (mode === "T" && +t <= 0) return log("전체 길이는 0보다 커야 합니다."); lenVal[mode] = +t; ask = null; return; }
+        if (k === "DE") { mode = "DE"; ask = `증분 길이 입력 <${lenVal.DE}>:`; return; }
+        if (k === "T") { mode = "T"; ask = `전체 길이 지정 <${lenVal.T}>:`; return; }
+        log("DE 또는 T를 입력하거나 객체를 클릭하세요.");
+      },
+      pickOne(raw) {
+        if (ask) return;
+        const e = hitTest(raw); if (!e) return log("객체를 찾지 못했습니다.");
+        if (!mode) { log(`현재 길이: ${+CAD.lengthOf(e).toFixed(4)}`); return; }
+        const r = CAD.lengthenAt(e, raw, mode, lenVal[mode]);
+        if (typeof r === "string") return log(r);
+        replaceEntity(e, r);
+      },
+      enter() { if (ask) { ask = null; return; } finish(); },
+    };
+    return st;
+  },
+  REVERSE() {
+    return selectThen(() => {
+      let n = 0;
+      const ids = new Set(selected);
+      change(() => { entities = entities.map(e => {
+        if (!ids.has(e.id)) return e;
+        if (e.type === "line") { n++; return { ...e, x1: e.x2, y1: e.y2, x2: e.x1, y2: e.y1 }; }
+        if (e.type === "pline") { n++; return { ...e, pts: e.pts.slice().reverse() }; }
+        if (e.type === "spline") { n++; return { ...e, fit: e.fit.slice().reverse() }; }
+        return e; }); });
+      log(`${n}개 객체의 방향을 반전했습니다.`); selected.clear(); render(); return null;
+    }, "반전할 객체 선택 [엔터=완료]:");
+  },
+  OVERKILL() {
+    return selectThen(() => {
+      const src = selEnts(), ex = CAD.extents(src), tol = ex ? Math.max(ex.maxX - ex.minX, ex.maxY - ex.minY, 1) * 1e-7 : 1e-7;
+      const kill = new Set(CAD.overkill(src, tol));
+      if (kill.size) change(() => { entities = entities.filter(e => !kill.has(e.id)); });
+      log(`겹치는 객체 ${kill.size}개를 삭제했습니다.`); selected.clear(); render(); return null;
+    }, "겹치는 객체를 정리할 범위 선택 [엔터=완료]:");
+  },
+  DRAWORDER(opt) {
+    return selectThen(() => {
+      const ids = new Set(selected);
+      const apply = (k, ref) => {
+        const sel = entities.filter(e => ids.has(e.id)), rest = entities.filter(e => !ids.has(e.id));
+        let out;
+        if (k === "F") out = [...rest, ...sel]; else if (k === "B") out = [...sel, ...rest];
+        else { const i = rest.findIndex(e => e.id === ref.id) + (k === "A" ? 1 : 0); out = [...rest.slice(0, i), ...sel, ...rest.slice(i)]; }
+        change(() => { entities = out; });
+        log(k === "F" ? "맨 앞으로 가져왔습니다." : k === "B" ? "맨 뒤로 보냈습니다." : k === "A" ? "기준 객체 위로 옮겼습니다." : "기준 객체 아래로 옮겼습니다.");
+        selected.clear(); render(); finish();
+      };
+      if (opt === "F" || opt === "B") { apply(opt); return null; }
+      let refMode = null;
+      return { prompt: () => refMode ? "기준 객체 선택:" : "옵션 입력 [객체 위로(A)/객체 아래로(U)/맨 앞으로(F)/맨 뒤로(B)] <맨 뒤로>:",
+        text(t) { const k = t.toUpperCase(); if (k === "F" || k === "B") apply(k); else if (k === "A" || k === "U") refMode = k; else log("A, U, F, B 중에서 입력하세요."); },
+        pickOne(raw) { if (!refMode) return; const r = hitTest(raw); if (!r || ids.has(r.id)) return log("선택하지 않은 다른 객체를 고르세요."); apply(refMode, r); },
+        enter() { if (!refMode) apply("B"); else finish(); } };
+    }, "순서를 바꿀 객체 선택 [엔터=완료]:");
   },
   DIVIDE() { return alongCmd("divide"); },
   MEASURE() { return alongCmd("measure"); },
@@ -2415,7 +2604,7 @@ const COMMANDS = {
     };
   },
 };
-const ALIASES = { POL: "POLYGON", SPL: "SPLINE", XL: "XLINE", PO: "POINT", DO: "DONUT", DIV: "DIVIDE", ME: "MEASURE", RC: "REVCLOUD", NEW: "QNEW", SAVE: "QSAVE", PRINT: "PLOT", EXPORT: "SAVEAS", B: "BLOCK", I: "INSERT", BE: "BEDIT", ATT: "ATTDEF", DETECT: "DETECT", DT: "TEXT", T: "MTEXT", MT: "MTEXT", DLI: "DIMLINEAR", MLD: "MLEADER", LE: "MLEADER", TB: "TABLE", ED: "TEXTEDIT", DDEDIT: "TEXTEDIT", LA: "LAYER", L: "LINE", PL: "PLINE", C: "CIRCLE", A: "ARC", REC: "RECTANG", EL: "ELLIPSE", E: "ERASE", U: "UNDO", Z: "ZOOM",
+const ALIASES = { BR: "BREAK", J: "JOIN", LEN: "LENGTHEN", DR: "DRAWORDER", POL: "POLYGON", SPL: "SPLINE", XL: "XLINE", PO: "POINT", DO: "DONUT", DIV: "DIVIDE", ME: "MEASURE", RC: "REVCLOUD", NEW: "QNEW", SAVE: "QSAVE", PRINT: "PLOT", EXPORT: "SAVEAS", B: "BLOCK", I: "INSERT", BE: "BEDIT", ATT: "ATTDEF", DETECT: "DETECT", DT: "TEXT", T: "MTEXT", MT: "MTEXT", DLI: "DIMLINEAR", MLD: "MLEADER", LE: "MLEADER", TB: "TABLE", ED: "TEXTEDIT", DDEDIT: "TEXTEDIT", LA: "LAYER", L: "LINE", PL: "PLINE", C: "CIRCLE", A: "ARC", REC: "RECTANG", EL: "ELLIPSE", E: "ERASE", U: "UNDO", Z: "ZOOM",
   H: "HATCH", BH: "HATCH", F: "FILLET", CHA: "CHAMFER", S: "STRETCH", AR: "ARRAY",
   M: "MOVE", CO: "COPY", CP: "COPY", RO: "ROTATE", SC: "SCALE", MI: "MIRROR", O: "OFFSET", TR: "TRIM", EX: "EXTEND", X: "EXPLODE" };
 
@@ -2530,6 +2719,27 @@ function dimCmd(smart) {
       return p1 ? [{ type: "line", x1: p1.x, y1: p1.y, x2: mouse.w.x, y2: mouse.w.y }] : null;
     },
   };
+  return st;
+}
+
+/* 끊기: 객체를 고른 점이 첫 끊기점, 다음 점까지 지움 (점에서 끊기는 한 점에서 둘로) */
+function breakCmd(atPoint) {
+  let e = null, p1 = null, askFirst = false;
+  const doBreak = p2 => { const r = CAD.breakAt(e, p1, p2); if (typeof r === "string") return log(r); replaceEntity(e, r); selected.clear(); finish(); };
+  const st = {
+    prompt: () => !e ? "객체 선택:" : askFirst ? "첫 번째 끊기점 지정:" : atPoint ? "끊기점 지정:" : "두 번째 끊기점 지정 또는 [첫 번째 점(F)]:",
+    pickOne(raw) {
+      if (!e) { const h = hitTest(raw); if (!h) return log("객체를 찾지 못했습니다."); e = h; p1 = raw; selected.clear(); selected.add(h.id); render(); return; }
+      st.point(resolve(raw));
+    },
+    point(p) { lastPt = p; if (!e) return; if (askFirst) { p1 = p; askFirst = false; return; } doBreak(atPoint ? p : p); if (atPoint) return; },
+    text(t) {
+      if (e && !atPoint && !askFirst && t.toUpperCase() === "F") { askFirst = true; return; }
+      const p = CAD.parsePoint(t, lastPt); if (p && e) { if (atPoint) { p1 = p; doBreak(p); } else st.point(p); } else log(e ? "잘못된 점 입력입니다." : "화면에서 객체를 클릭하세요.");
+    },
+    enter() { selected.clear(); finish(); },
+  };
+  if (atPoint) st.point = p => { if (!e) return; lastPt = p; p1 = p; doBreak(p); };
   return st;
 }
 
@@ -2668,6 +2878,15 @@ function arrayPolar() {
   return st;
 }
 
+// 객체 하나를 결과 객체(들)로 바꿈 (첫 조각이 원래 id를 이어받음)
+function replaceEntity(e, r) {
+  change(() => {
+    const i = entities.findIndex(o => o.id === e.id), list = Array.isArray(r) ? r : [r];
+    const repl = list.map((q, k) => ({ ...q, id: k === 0 ? e.id : nextId++, layer: e.layer }));
+    entities.splice(i, 1, ...repl);
+  });
+}
+
 /* 한 객체씩 골라 처리하는 명령(자르기/연장) */
 function pickEach(promptText, fn) {
   return {
@@ -2677,11 +2896,7 @@ function pickEach(promptText, fn) {
       if (!e) return log("객체를 찾지 못했습니다.");
       const others = entities.filter(o => o.id !== e.id && o.type !== "hatch" && isVisible(o)), r = fn(e, raw, others);
       if (typeof r === "string") return log(r);
-      change(() => {
-        const i = entities.findIndex(o => o.id === e.id), list = Array.isArray(r) ? r : [r];
-        const repl = list.map((q, k) => ({ ...q, id: k === 0 ? e.id : nextId++, layer: e.layer }));
-        entities.splice(i, 1, ...repl);
-      });
+      replaceEntity(e, r);
     },
     text() { log("화면에서 객체를 클릭하세요."); },
     enter() { finish(); },
@@ -2914,6 +3129,14 @@ const ICON = {
   donut: '<circle cx="12" cy="12" r="8" fill="currentColor" fill-opacity=".35"/><circle cx="12" cy="12" r="3"/>',
   revcloud: '<path d="M5 15a3 3 0 0 1 1-6 4 4 0 0 1 7-2 3.5 3.5 0 0 1 6 3 3 3 0 0 1-1 6H6a3 3 0 0 1-1-1z"/>',
   polygon: '<path d="m12 3 8.5 6-3.2 10H6.7L3.5 9z"/>',
+  brk: '<path d="M3 12h6M15 12h6"/><path d="M9 9v6M15 9v6"/>',
+  brkpt: '<path d="M3 12h18"/><path d="M12 8v8"/>',
+  join: '<path d="M3 16h7l4-8h7"/><circle cx="10" cy="16" r="1.5"/><circle cx="14" cy="8" r="1.5"/>',
+  lengthen: '<path d="M3 12h12" /><path d="M15 12h6" stroke-dasharray="2 2"/><path d="m18 9 3 3-3 3"/>',
+  reverse: '<path d="M4 8h14l-3-3M20 16H6l3 3"/>',
+  overkill: '<path d="M4 9h16M4 13h16" /><path d="m15 4 4 14" stroke-dasharray="2 2"/>',
+  front: '<rect x="3" y="3" width="11" height="11"/><rect x="10" y="10" width="11" height="11" fill="currentColor" fill-opacity=".4"/>',
+  back: '<rect x="10" y="10" width="11" height="11"/><rect x="3" y="3" width="11" height="11" fill="currentColor" fill-opacity=".4"/>',
   pin: '<path d="M9 3h6l-1 6 3 3H7l3-3zM12 12v9"/>',
   attedit: '<path d="M4 6h10M4 11h7M4 16h5"/><path d="m14 20 6-6-2-2-6 6v2z"/>',
 };
@@ -2938,7 +3161,11 @@ const RIBBON_HOME = [
       { cmd: "TRIM", label: "자르기", icon: "trim", key: "TR", menu: [["TRIM", "자르기"], ["EXTEND", "연장"]] },
       { cmd: "FILLET", label: "모깎기", icon: "fillet", key: "F", menu: [["FILLET", "모깎기"], ["CHAMFER", "모따기"]] },
       { cmd: "ARRAY", label: "배열", icon: "array", key: "AR", menu: [["ARRAYRECT", "직사각형 배열"], ["ARRAYPOLAR", "원형 배열"]] },
-      { cmd: "ERASE", label: "지우기", icon: "erase", key: "E" }, { cmd: "EXPLODE", label: "분해", icon: "explode", key: "X" }, { cmd: "OFFSET", label: "간격띄우기", icon: "offset", key: "O" }] },
+      { cmd: "ERASE", label: "지우기", icon: "erase", key: "E" }, { cmd: "EXPLODE", label: "분해", icon: "explode", key: "X" }, { cmd: "OFFSET", label: "간격띄우기", icon: "offset", key: "O" }],
+    more: [{ cmd: "BREAK", label: "끊기", icon: "brk", key: "BR" }, { cmd: "BREAKATPOINT", label: "점에서 끊기", icon: "brkpt" },
+      { cmd: "JOIN", label: "결합", icon: "join", key: "J" }, { cmd: "LENGTHEN", label: "길이 조정", icon: "lengthen", key: "LEN" },
+      { cmd: "REVERSE", label: "반전", icon: "reverse" }, { cmd: "OVERKILL", label: "겹치는 객체 삭제", icon: "overkill" },
+      { cmd: "DRAWORDER", opt: "F", label: "맨 앞으로 가져오기", icon: "front" }, { cmd: "DRAWORDER", opt: "B", label: "맨 뒤로 보내기", icon: "back" }] },
   { title: "주석", large: [
       { cmd: "TEXT", label: "문자", icon: "text", key: "DT", menu: [["TEXT", "단일 행 문자"], ["MTEXT", "여러 줄 문자"]] },
       { cmd: "DIM", label: "치수", icon: "dim", key: "DIM" }],
@@ -2974,6 +3201,7 @@ function iconEl(name) {
 function buildButton(it, size) {
   const wrap = el("div", { class: size === "L" ? "big" : "sm" });
   const attrs = { type: "button", class: "main" + (TODO[it.cmd] ? " todo" : ""), "data-cmd": it.cmd, title: it.label + (it.key ? ` (${it.key})` : "") };
+  if (it.opt) attrs["data-opt"] = it.opt;
   if (!TODO[it.cmd]) attrs["aria-pressed"] = "false";
   if (it.iconOnly) { attrs["aria-label"] = it.label; attrs.class += " icoonly"; }
   const b = el("button", attrs, it.iconOnly ? [iconEl(it.icon)] : [iconEl(it.icon), el("span", { text: it.label })]);
@@ -3009,7 +3237,7 @@ const TABS = {
     { title: "팔레트", large: [{ cmd: "LAYER", label: "도면층 특성", icon: "layer", key: "LA" }, { cmd: "DETECT", label: "탐지", icon: "detect" }] },
   ],
   "관리": [
-    { title: "정리", large: [{ cmd: "UNDO", label: "명령 취소", icon: "undo" }, { cmd: "REDO", label: "명령 복구", icon: "redo" }] },
+    { title: "정리", large: [{ cmd: "OVERKILL", label: "겹치는 객체 삭제", icon: "overkill" }], small: [{ cmd: "UNDO", label: "명령 취소", icon: "undo" }, { cmd: "REDO", label: "명령 복구", icon: "redo" }] },
   ],
   "출력": [
     { title: "플롯", large: [{ cmd: "PLOT", label: "플롯", icon: "plot" }] },
@@ -3125,7 +3353,7 @@ document.addEventListener("click", ev => {
   const mi = ev.target.closest("[data-mcmd]");
   if (mi) { runFromUI(mi.dataset.mcmd, mi.dataset.opt); return; }
   const b = ev.target.closest("[data-cmd]");
-  if (b) { runFromUI(b.dataset.cmd); return; }
+  if (b) { runFromUI(b.dataset.cmd, b.dataset.opt); return; }
   if (!ev.target.closest(".menu")) closeMenus();
   if (!ev.target.closest(".slide, .ptitle")) closeSlides(false);
 });
