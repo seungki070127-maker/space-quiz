@@ -416,7 +416,7 @@ const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
   await page.selectOption('#layers tr[data-name="벽"] select.lcolor', '1');
   ok((await ev(() => CAD.layers().find(l => l.name === '벽').color)) === 1, 'layer color');
   await page.click('#layers tr[data-name="벽"] button.lcur');
-  ok((await ev(() => CAD.currentLayer())) === '벽' && (await page.inputValue('#layer-select')) === '벽', 'set current from manager + ribbon select synced');
+  ok((await ev(() => CAD.currentLayer())) === '벽' && (await page.textContent('#layer-dd .nm')) === '벽', 'set current from manager + ribbon select synced');
   ents = await go(['L', '0,10', '10,10', '']);
   ok(ents[1].layer === '벽', 'draw on new current layer');
   ok((await page.getAttribute('#layers tr[data-name="0"] input.lname', 'readonly')) !== null, 'layer 0 name is read-only');
@@ -435,10 +435,10 @@ const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
   await page.click('#layers-close');
   ok(!(await page.isVisible('#layers')), 'layer manager closes');
   // 리본 목록: 선택 없이 → 현재 도면층, 선택 있으면 → 객체 이동
-  await page.selectOption('#layer-select', '0');
+  await page.click('#layer-dd'); await page.click('#menu-LAYERS [data-layer="0"] .nm');
   ok((await ev(() => CAD.currentLayer())) === '0', 'ribbon select sets current');
   await ev(() => CAD.click({ x: 5, y: 10 }));
-  await page.selectOption('#layer-select', '0');
+  await page.click('#layer-dd'); await page.click('#menu-LAYERS [data-layer="0"] .nm');
   ok((await ev(() => CAD.entities()))[1].layer === '0' && (await ev(() => CAD.currentLayer())) === '0', 'ribbon select moves selected objects');
   ok((await go(['U']))[1].layer === '벽', 'undo layer change');
   // 현재로 설정 / 도면층 일치
@@ -739,6 +739,49 @@ const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
   await page.click('.doctab.active .close');
   await ev(() => { if (/닫을까요/.test(CAD.prompt())) CAD.run('Y'); });
   ok((await page.$$('.doctab[data-doc]')).length === nDocs - 1, 'close tab');
+
+  console.log('Layer panel');
+  const mkL = (id, layer, x) => ({ id, type: 'line', x1: x, y1: 0, x2: x + 5, y2: 0, layer });
+  const setLayers = names => ev(n => { CAD._setEntities([]); n.forEach(x => CAD._addLayer(x)); }, names);
+  await setLayers(['A', 'B']);
+  await ev(l => CAD._setEntitiesKeep(l), [mkL(1, '0', 0), mkL(2, 'A', 10), mkL(3, 'B', 20)]);
+  // 목록의 아이콘으로 끄기/켜기
+  await page.click('#layer-dd');
+  await page.click('#menu-LAYERS [data-layer="A"] .lon');
+  ok((await ev(() => CAD.layers().find(l => l.name === 'A').on)) === false, 'layer dropdown bulb turns layer off');
+  await page.click('#menu-LAYERS [data-layer="A"] .lon');
+  await page.keyboard.press('Escape');
+  for (const c of ['LAYOFF', 'LAYISO', 'LAYFRZ', 'LAYLCK', 'LAYON', 'LAYUNISO', 'LAYTHW', 'LAYULK', 'LAYMCUR', 'LAYMCH'])
+    if (!(await page.$(`#ribbon [data-cmd="${c}"]`))) ok(false, 'layer panel button ' + c);
+  await go(['LAYOFF', { pick: { x: 12, y: 0 } }, '']);
+  ok(!(await ev(() => CAD.layers().find(l => l.name === 'A').on)), 'LAYOFF');
+  await go(['LAYON']);
+  ok(await ev(() => CAD.layers().every(l => l.on)), 'LAYON');
+  await go(['LAYISO', { x: 22, y: 0 }, '']);
+  ok(JSON.stringify(await ev(() => CAD.layers().filter(l => l.on).map(l => l.name))) === '["B"]' && (await ev(() => CAD.currentLayer())) === 'B', 'LAYISO');
+  await go(['LAYUNISO']);
+  ok(await ev(() => CAD.layers().every(l => l.on)), 'LAYUNISO');
+  await go(['LAYFRZ', { pick: { x: 12, y: 0 } }, '']);
+  ok(await ev(() => CAD.layers().find(l => l.name === 'A').frozen), 'LAYFRZ');
+  await go(['LAYTHW']);
+  ok(await ev(() => !CAD.layers().some(l => l.frozen)), 'LAYTHW');
+  await go(['LAYLCK', { pick: { x: 12, y: 0 } }, '']);
+  ok(await ev(() => CAD.layers().find(l => l.name === 'A').locked), 'LAYLCK');
+  await go(['LAYULK', { pick: { x: 12, y: 0 } }, '']);
+  ok(await ev(() => !CAD.layers().find(l => l.name === 'A').locked), 'LAYULK picks locked object');
+  await go(['LAYOFF', { pick: { x: 12, y: 0 } }, '', 'LAYERP']);
+  ok(await ev(() => CAD.layers().find(l => l.name === 'A').on), 'LAYERP restores previous layer state');
+  await ev(() => CAD.run('LAYMCUR')); await ev(() => CAD.click({ x: 2, y: 0 }));
+  ents = await go(['LAYCUR', { x: 22, y: 0 }, '']);
+  ok(ents.find(e => e.id === 3).layer === '0', 'LAYCUR moves to current layer');
+  ents = await go(['LAYMRG', { pick: { x: 12, y: 0 } }, { pick: { x: 2, y: 0 } }]);
+  ok(ents.find(e => e.id === 2).layer === '0' && !(await ev(() => CAD.layers().some(l => l.name === 'A'))), 'LAYMRG');
+  await ev(l => CAD._setEntitiesKeep(l), [mkL(1, '0', 0), mkL(3, 'B', 20)]);
+  ents = await go(['LAYDEL', { pick: { x: 22, y: 0 } }, 'Y']);
+  ok(ents.length === 1 && !(await ev(() => CAD.layers().some(l => l.name === 'B'))), 'LAYDEL removes layer and its objects');
+  await page.click('#ribbon .ptitle[data-panel="도면층"]');
+  ok(await page.isVisible('#slide-도면층 [data-cmd="LAYDEL"]'), 'layer slideout tools');
+  await page.click('#ribbon .ptitle[data-panel="도면층"]');
 
   finish();
   function finish() {

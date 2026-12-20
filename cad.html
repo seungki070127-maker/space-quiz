@@ -106,6 +106,22 @@ button.ptitle[aria-expanded="true"]{background:var(--accent);color:#fff}
 .menu[hidden]{display:none}
 .menu button{text-align:left;border-color:transparent;padding:.4rem .6rem;min-height:36px}
 .menu button:hover,.menu button:focus-visible{background:var(--accent);color:#fff}
+.lpanel{display:flex;flex-direction:column;gap:.1rem}
+.lrowbtns{display:flex;align-items:center;gap:.05rem}
+#ribbon button.icoonly,.slide button.icoonly{padding:.2rem .3rem;min-height:26px}
+#layer-dd{display:flex;align-items:center;gap:.4rem;min-width:12rem;padding:.15rem .4rem;background:var(--panel);font-size:12px;text-align:left}
+#layer-dd .nm{flex:1}
+.licons{display:inline-flex;gap:.15rem;align-items:center}
+.licons svg.i{width:14px;height:14px}
+.lmenu{min-width:14rem}
+.lrow{display:flex;align-items:center;gap:.1rem}
+.lrow>button{border-color:transparent;padding:.2rem .3rem;min-height:30px}
+.lrow>button.nm{flex:1;text-align:left}
+.lrow.cur>button.nm{font-weight:700}
+.lon[aria-pressed="true"] svg{color:#f2c94c}
+.lfz[aria-pressed="true"] svg{color:#7fc7ff}
+.llk[aria-pressed="true"] svg{color:#e0a050}
+.lrow>button[aria-pressed]{background:transparent!important;border-color:transparent!important;color:var(--muted)}
 .layer{display:flex;align-items:center;gap:.3rem;font-size:12px;padding:.15rem .35rem}
 .layer select{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:.15rem .3rem;min-width:7rem}
 /* 도면 */
@@ -1394,7 +1410,7 @@ cv.addEventListener("pointerleave", () => { mouse.inside = false; render(); });
 const cmdInput = $("cmd"), promptEl = $("prompt"), histEl = $("hist");
 const logLines = [];
 let cmd = null, lastCmd = null, lastPt = null, snapOn = true, orthoOn = false, offsetDist = null;
-let filletR = 0, chamD = [0, 0], lastWindow = null, textH = 2.5, lastBlock = null;
+let filletR = 0, chamD = [0, 0], lastWindow = null, textH = 2.5, lastBlock = null, isoPrev = null;
 const hatchDef = { pattern: "ANSI31", scale: null, angle: 0 };
 const undoStack = [], redoStack = [];
 let save = () => {};
@@ -1423,11 +1439,11 @@ function change(fn, label) {
 }
 function addEntity(e) { e.id = nextId++; if (!e.layer) e.layer = curLayer; entities.push(e); return e; }
 
-function hitTest(raw) {
+function hitTest(raw, opt) {
   const tol = 6 / view.scale;
   let best = null, bd = tol;
   for (const e of entities) {
-    if (!isPickable(e)) continue;
+    if (!isPickable(e) && !(opt && opt.locked && isVisible(e))) continue;
     const d = CAD.distTo(e, raw) + (e.type === "hatch" ? 1e-6 : 0); // 경계가 겹치면 해치보다 선을 먼저
     if (d <= bd) { bd = d; best = e; }
   }
@@ -1654,6 +1670,84 @@ const COMMANDS = {
     });
   },
   LAYER() { openLayers(); return null; },
+  LAYOFF() { return layerPick("끌 도면층의 객체 선택 [엔터=종료]:", n => { updateLayer(n, { on: false }); log(`도면층 ${n}이(가) 꺼졌습니다.`); }); },
+  LAYFRZ() { return layerPick("동결할 도면층의 객체 선택 [엔터=종료]:", n => { if (n === curLayer) return log("현재 도면층은 동결할 수 없습니다."); updateLayer(n, { frozen: true }); log(`도면층 ${n}이(가) 동결되었습니다.`); }); },
+  LAYLCK() { return layerPick("잠글 도면층의 객체 선택 [엔터=종료]:", n => { updateLayer(n, { locked: true }); log(`도면층 ${n}이(가) 잠겼습니다.`); }); },
+  LAYULK() { return layerPick("잠금 해제할 도면층의 객체 선택 [엔터=종료]:", n => { updateLayer(n, { locked: false }); log(`도면층 ${n}의 잠금을 풀었습니다.`); }, { locked: true }); },
+  LAYON() { setLayerState(() => { layers = layers.map(l => ({ ...l, on: true })); }, "모든 도면층 켜기"); log("모든 도면층을 켰습니다."); return null; },
+  LAYTHW() { setLayerState(() => { layers = layers.map(l => ({ ...l, frozen: false })); }, "모든 도면층 해동"); log("모든 도면층을 해동했습니다."); return null; },
+  LAYISO() {
+    return selectThen(() => {
+      const keep = new Set(selEnts().map(e => e.layer || "0")), first = selEnts()[0].layer || "0";
+      isoPrev = layers.map(l => ({ name: l.name, on: l.on }));
+      setLayerState(() => { layers = layers.map(l => ({ ...l, on: keep.has(l.name) })); curLayer = first; }, "도면층 분리");
+      log(`도면층 ${[...keep].join(", ")}만 보이게 분리했습니다.`); selected.clear(); render(); return null;
+    }, "분리할 도면층의 객체 선택 [엔터=완료]:");
+  },
+  LAYUNISO() {
+    if (!isoPrev) { log("분리된 도면층이 없습니다."); return null; }
+    const prev = isoPrev; isoPrev = null;
+    setLayerState(() => { layers = layers.map(l => { const p = prev.find(x => x.name === l.name); return p ? { ...l, on: p.on } : l; }); }, "도면층 분리 해제");
+    log("도면층 분리를 해제했습니다."); return null;
+  },
+  LAYERP() {
+    if (!layerPrev.length) { log("이전 도면층 상태가 없습니다."); return null; }
+    const d = JSON.parse(layerPrev.pop());
+    change(() => { layers = d.layers; curLayer = layers.some(l => l.name === d.curLayer) ? d.curLayer : "0"; }, "도면층 이전");
+    refreshLayerUI(); render(); log("이전 도면층 상태로 되돌렸습니다."); return null;
+  },
+  LAYCUR() {
+    return selectThen(() => {
+      const ids = new Set(selected), n = ids.size;
+      change(() => { entities = entities.map(e => ids.has(e.id) ? { ...e, layer: curLayer } : e); }, "현재 도면층으로 변경");
+      log(`${n}개 객체를 현재 도면층 ${curLayer}(으)로 옮겼습니다.`); selected.clear(); render(); return null;
+    }, "현재 도면층으로 옮길 객체 선택 [엔터=완료]:");
+  },
+  LAYMRG() {
+    let src = null;
+    return { prompt: () => src === null ? "병합할 도면층의 객체 선택:" : `도면층 ${src}을(를) 합칠 대상 도면층의 객체 선택:`,
+      pickOne(raw) {
+        const e = hitTest(raw, { locked: true }); if (!e) return log("객체를 찾지 못했습니다.");
+        const n = e.layer || "0";
+        if (src === null) { if (n === "0") return log("도면층 0은 다른 도면층으로 병합할 수 없습니다."); src = n; return; }
+        if (n === src) return log("다른 도면층의 객체를 고르세요.");
+        const mv = list => list.map(x => (x.layer || "0") === src ? { ...x, layer: n } : x), from = src;
+        setLayerState(() => {
+          entities = mv(entities); if (bedit) bedit.main = mv(bedit.main);
+          setBlocks(Object.fromEntries(Object.entries(blocks).map(([k, d]) => [k, { ents: mv(d.ents) }])));
+          layers = layers.filter(l => l.name !== from); if (curLayer === from) curLayer = n;
+        }, "도면층 병합");
+        log(`도면층 ${from}을(를) ${n}에 병합했습니다.`); finish();
+      },
+      text() { log("화면에서 객체를 클릭하세요."); }, enter() { finish(); } };
+  },
+  LAYDEL() {
+    let name = null;
+    return { prompt: () => name === null ? "삭제할 도면층의 객체 선택:" : `도면층 ${name}과(와) 그 객체를 모두 삭제할까요? [예(Y)/아니오(N)] <N>:`,
+      pickOne(raw) {
+        if (name !== null) return;
+        const e = hitTest(raw, { locked: true }); if (!e) return log("객체를 찾지 못했습니다.");
+        const n = e.layer || "0";
+        if (n === "0") return log("도면층 0은 삭제할 수 없습니다.");
+        if (n === curLayer) return log("현재 도면층은 삭제할 수 없습니다.");
+        name = n;
+      },
+      text(t) {
+        if (name === null) return log("화면에서 객체를 클릭하세요.");
+        const k = t.toUpperCase();
+        if (k === "N") return finish();
+        if (k !== "Y") return log("Y 또는 N을 입력하세요.");
+        const del = list => list.filter(x => (x.layer || "0") !== name), nm = name;
+        const cnt = entities.length - del(entities).length;
+        setLayerState(() => {
+          entities = del(entities); if (bedit) bedit.main = del(bedit.main);
+          setBlocks(Object.fromEntries(Object.entries(blocks).map(([k2, d]) => [k2, { ents: del(d.ents) }])));
+          layers = layers.filter(l => l.name !== nm);
+        }, "도면층 삭제");
+        log(`도면층 ${nm}과(와) 객체 ${cnt}개를 삭제했습니다.`); finish();
+      },
+      enter() { finish(); } };
+  },
   QNEW() { newDoc(); return null; },
   OPEN() { $("open-file").click(); return null; },
   QSAVE() { saveDoc(); return null; },
@@ -2198,6 +2292,13 @@ function dimCmd(smart) {
   return st;
 }
 
+/* 객체를 골라 그 도면층에 작업 (끄기·동결·잠금 등) */
+function layerPick(promptText, fn, opt = {}) {
+  return { prompt: () => promptText,
+    pickOne(raw) { const e = hitTest(raw, { locked: !!opt.locked }); if (!e) return log("객체를 찾지 못했습니다."); fn(e.layer || "0"); },
+    text() { log("화면에서 객체를 클릭하세요."); }, enter() { finish(); } };
+}
+
 /* 모깎기 / 모따기 */
 function cornerCmd(kind) {
   const isF = kind === "fillet";
@@ -2533,6 +2634,14 @@ const ICON = {
   zoomext: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><rect x="9" y="9" width="6" height="6"/>',
   zoomin: '<circle cx="10" cy="10" r="6"/><path d="m15 15 6 6M7 10h6M10 7v6"/>',
   zoomout: '<circle cx="10" cy="10" r="6"/><path d="m15 15 6 6M7 10h6"/>',
+  bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" fill="currentColor" fill-opacity=".35"/>',
+  bulboff: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/><path d="M4 4l16 16"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+  snow: '<path d="M12 2v20M3.5 7l17 10M3.5 17l17-10M9 4l3 2 3-2M9 20l3-2 3 2"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  lockopen: '<rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>',
+  layiso: '<path d="m12 4 8 4-8 4-8-4z"/><path d="M4 14l8 4 8-4" stroke-dasharray="2 2"/>',
+  layuniso: '<path d="m12 4 8 4-8 4-8-4z"/><path d="M4 14l8 4 8-4"/>',
   pin: '<path d="M9 3h6l-1 6 3 3H7l3-3zM12 12v9"/>',
   attedit: '<path d="M4 6h10M4 11h7M4 16h5"/><path d="m14 20 6-6-2-2-6 6v2z"/>',
 };
@@ -2559,7 +2668,16 @@ const RIBBON_HOME = [
       { cmd: "DIM", label: "치수", icon: "dim", key: "DIM" }],
     small: [{ cmd: "DIMLINEAR", label: "선형", icon: "dimlinear", key: "DLI" }, { cmd: "MLEADER", label: "지시선", icon: "leader", key: "MLD" }, { cmd: "TABLE", label: "테이블", icon: "table", key: "TB" }] },
   { title: "도면층", large: [{ cmd: "LAYER", label: "도면층 특성", icon: "layer", key: "LA" }], layerBox: true,
-    small: [{ cmd: "LAYMCUR", label: "현재로 설정", icon: "laycur" }, { cmd: "LAYMCH", label: "도면층 일치", icon: "laymch" }] },
+    rows: [
+      [{ cmd: "LAYOFF", label: "도면층 끄기", icon: "bulboff", iconOnly: true }, { cmd: "LAYISO", label: "도면층 분리", icon: "layiso", iconOnly: true },
+       { cmd: "LAYFRZ", label: "도면층 동결", icon: "snow", iconOnly: true }, { cmd: "LAYLCK", label: "도면층 잠금", icon: "lock", iconOnly: true },
+       { cmd: "LAYMCUR", label: "현재로 설정", icon: "laycur" }],
+      [{ cmd: "LAYON", label: "모든 도면층 켜기", icon: "bulb", iconOnly: true }, { cmd: "LAYUNISO", label: "도면층 분리 해제", icon: "layuniso", iconOnly: true },
+       { cmd: "LAYTHW", label: "모든 도면층 해동", icon: "sun", iconOnly: true }, { cmd: "LAYULK", label: "도면층 잠금 해제", icon: "lockopen", iconOnly: true },
+       { cmd: "LAYMCH", label: "도면층 일치", icon: "laymch" }],
+    ],
+    more: [{ cmd: "LAYERP", label: "도면층 이전", icon: "undo" }, { cmd: "LAYCUR", label: "현재 도면층으로 변경", icon: "laycur" },
+      { cmd: "LAYMRG", label: "도면층 병합", icon: "layer" }, { cmd: "LAYDEL", label: "도면층 삭제", icon: "erase" }] },
   { title: "블록", large: [{ cmd: "INSERT", label: "삽입", icon: "insert", key: "I", menu: [] }, { cmd: "DETECT", label: "탐지", icon: "detect" }],
     small: [{ cmd: "BLOCK", label: "작성", icon: "block", key: "B" }, { cmd: "BEDIT", label: "편집", icon: "bedit", key: "BE" }, { cmd: "EATTEDIT", label: "속성 편집", icon: "attedit" },
       { cmd: "ATTDEF", label: "속성 정의", icon: "attdef", key: "ATT" }] },
@@ -2581,7 +2699,8 @@ function buildButton(it, size) {
   const wrap = el("div", { class: size === "L" ? "big" : "sm" });
   const attrs = { type: "button", class: "main" + (TODO[it.cmd] ? " todo" : ""), "data-cmd": it.cmd, title: it.label + (it.key ? ` (${it.key})` : "") };
   if (!TODO[it.cmd]) attrs["aria-pressed"] = "false";
-  const b = el("button", attrs, [iconEl(it.icon), el("span", { text: it.label })]);
+  if (it.iconOnly) { attrs["aria-label"] = it.label; attrs.class += " icoonly"; }
+  const b = el("button", attrs, it.iconOnly ? [iconEl(it.icon)] : [iconEl(it.icon), el("span", { text: it.label })]);
   wrap.appendChild(b);
   if (it.menu) {
     const id = "menu-" + it.cmd;
@@ -2634,16 +2753,14 @@ function buildRibbon() {
     for (const it of p.large || []) body.appendChild(buildButton(it, "L"));
     const smalls = el("div", { class: "smalls" });
     if (p.layerBox) {
-      const sel = el("select", { id: "layer-select", "aria-label": "도면층", title: "객체를 선택하지 않았으면 현재 도면층을, 선택했으면 그 객체의 도면층을 바꿉니다." });
-      sel.addEventListener("change", () => {
-        if (selected.size) {
-          const ids = new Set(selected), n = ids.size;
-          change(() => { entities = entities.map(e => ids.has(e.id) ? { ...e, layer: sel.value } : e); });
-          log(`${n}개 객체를 도면층 ${sel.value}(으)로 옮겼습니다.`); selected.clear(); render();
-        } else setCurrentLayer(sel.value);
-        cmdInput.focus();
-      });
-      smalls.appendChild(el("div", { class: "layer" }, [sel]));
+      // 오토캐드처럼 켜기·동결·잠금·색 아이콘이 붙은 도면층 목록 + 아이콘 버튼 두 줄
+      const dd = el("button", { type: "button", id: "layer-dd", "data-menu-for": "LAYERS", "aria-haspopup": "menu", "aria-expanded": "false", "aria-controls": "menu-LAYERS",
+        title: "객체를 선택하지 않았으면 현재 도면층을, 선택했으면 그 객체의 도면층을 바꿉니다.", "aria-label": "도면층 목록" },
+        [el("span", { class: "licons" }), el("span", { class: "nm" }), el("span", { class: "arr", text: "▾" })]);
+      document.body.appendChild(el("div", { class: "menu lmenu", id: "menu-LAYERS", role: "menu", hidden: "", "data-ribbon": "" }));
+      const lp = el("div", { class: "lpanel" }, [el("div", { class: "layer" }, [dd])]);
+      for (const row of p.rows) lp.appendChild(el("div", { class: "lrowbtns" }, row.map(it => buildButton(it, "S"))));
+      body.appendChild(lp);
     }
     for (const it of p.small || []) smalls.appendChild(buildButton(it, "S"));
     if (smalls.children.length) body.appendChild(smalls);
@@ -2718,6 +2835,7 @@ document.addEventListener("click", ev => {
     closeMenus();
     if (!wasOpen) {
       if (drop.dataset.menuFor === "INSERT") refreshInsertMenu();
+      if (drop.dataset.menuFor === "LAYERS") refreshLayerMenu();
       if (drop.dataset.menuFor === "UNDO" || drop.dataset.menuFor === "REDO") refreshHistoryMenu(drop.dataset.menuFor);
       if (drop.dataset.menuFor === "DOCS") $("menu-DOCS").replaceChildren(...docs.map((d, i) => {
         const b = el("button", { type: "button", role: "menuitem", text: d.name + (d.dirty ? "*" : "") }); b.addEventListener("click", () => { closeMenus(); switchDoc(i); }); return b; }));
@@ -2751,12 +2869,19 @@ function setCurrentLayer(name) {
   if (l.frozen) { log("동결된 도면층은 현재로 설정할 수 없습니다."); return; }
   curLayer = name; save(); refreshLayerUI();
 }
+const layerPrev = [];
+// 도면층 상태 변경 (도면층 이전 LAYERP용 기록 포함)
+function setLayerState(fn, label) {
+  layerPrev.push(JSON.stringify({ layers, curLayer }));
+  if (layerPrev.length > 100) layerPrev.shift();
+  change(fn, label);
+  for (const e of entities) if (selected.has(e.id) && !isPickable(e)) selected.delete(e.id);
+  refreshLayerUI(); render();
+}
 function updateLayer(name, patch) {
   const l = layers.find(x => x.name === name); if (!l) return;
   if (patch.frozen && name === curLayer) { log("현재 도면층은 동결할 수 없습니다."); refreshLayerUI(); return; }
-  change(() => { layers = layers.map(x => x.name === name ? { ...x, ...patch } : x); });
-  for (const e of entities) if (selected.has(e.id) && !isPickable(e)) selected.delete(e.id);
-  refreshLayerUI(); render();
+  setLayerState(() => { layers = layers.map(x => x.name === name ? { ...x, ...patch } : x); }, "도면층 특성");
 }
 function renameLayer(oldName, newName) {
   newName = newName.trim();
@@ -2789,19 +2914,51 @@ function deleteLayer(name) {
   change(() => { layers = layers.filter(x => x.name !== name); });
   refreshLayerUI();
 }
+function layerIcons(l) {
+  return [iconEl(l.on ? "bulb" : "bulboff"), iconEl(l.frozen ? "snow" : "sun"), iconEl(l.locked ? "lock" : "lockopen"),
+    (() => { const sw = el("span", { class: "sw" }); sw.style.background = CAD.ACI[l.color] || "var(--ent)"; return sw; })()];
+}
+let ddShown = null;
 function syncLayerSelect() {
-  const sel = $("layer-select"); if (!sel) return;
+  const dd = $("layer-dd"); if (!dd) return;
   // 선택된 객체들이 한 도면층이면 그 도면층을, 아니면 현재 도면층을 보여 줌 (오토캐드와 같음)
   const ls = new Set(entities.filter(e => selected.has(e.id)).map(e => e.layer || "0"));
-  const show = ls.size === 1 ? [...ls][0] : curLayer;
-  if (sel.value !== show) sel.value = show;
+  const show = ls.size === 1 ? [...ls][0] : curLayer, l = layers.find(x => x.name === show) || layers[0];
+  const key = JSON.stringify(l);
+  if (ddShown === key) return;
+  ddShown = key;
+  dd.querySelector(".licons").replaceChildren(...layerIcons(l));
+  dd.querySelector(".nm").textContent = l.name;
+}
+function refreshLayerMenu() {
+  const m = $("menu-LAYERS"); if (!m) return;
+  m.replaceChildren(...layers.map(l => {
+    const tb = (cls, on, icOn, icOff, label, patch) => {
+      const b = el("button", { type: "button", class: cls, "aria-pressed": String(on), "aria-label": `${l.name} ${label}`, title: label }, [iconEl(on ? icOn : icOff)]);
+      b.addEventListener("click", ev => { ev.stopPropagation(); updateLayer(l.name, patch()); refreshLayerMenu(); });
+      return b;
+    };
+    const nm = el("button", { type: "button", role: "menuitem", class: "nm", text: l.name });
+    nm.addEventListener("click", () => {
+      closeMenus();
+      if (selected.size) {
+        const ids = new Set(selected), n = ids.size;
+        change(() => { entities = entities.map(e => ids.has(e.id) ? { ...e, layer: l.name } : e); }, "도면층 변경");
+        log(`${n}개 객체를 도면층 ${l.name}(으)로 옮겼습니다.`); selected.clear(); render();
+      } else setCurrentLayer(l.name);
+      cmdInput.focus();
+    });
+    const sw = el("span", { class: "sw" }); sw.style.background = CAD.ACI[l.color] || "var(--ent)";
+    return el("div", { class: "lrow" + (l.name === curLayer ? " cur" : ""), "data-layer": l.name }, [
+      tb("lon", l.on, "bulb", "bulboff", "켜기/끄기", () => ({ on: !l.on })),
+      tb("lfz", l.frozen, "snow", "sun", "동결/해동", () => ({ frozen: !l.frozen })),
+      tb("llk", l.locked, "lock", "lockopen", "잠금/잠금 해제", () => ({ locked: !l.locked })),
+      sw, nm]);
+  }));
 }
 function refreshLayerUI() {
-  const sel = $("layer-select");
-  if (sel) {
-    sel.replaceChildren(...layers.map(l => el("option", { value: l.name, text: l.name })));
-    syncLayerSelect();
-  }
+  ddShown = null; syncLayerSelect();
+  if ($("menu-LAYERS") && !$("menu-LAYERS").hidden) refreshLayerMenu();
   const body = $("layers-body"); if (!body) return;
   body.replaceChildren(...layers.map(l => {
     const tr = el("tr", { "data-name": l.name });
@@ -3052,6 +3209,7 @@ Object.assign(CAD, {
   layers: () => JSON.parse(JSON.stringify(layers)), currentLayer: () => curLayer,
   blocks: () => JSON.parse(JSON.stringify(blocks)),
   docs: () => docs.map(d => d.name), currentDoc: () => docs[curDoc] && docs[curDoc].name,
+  _addLayer(n) { if (!layers.some(l => l.name === n)) { layers = [...layers, { name: n, color: 7, on: true, frozen: false, locked: false }]; refreshLayerUI(); } },
   _exportEntities: () => JSON.parse(JSON.stringify(exportEnts())),
   _setEntitiesKeep(list) { selected.clear(); entities = JSON.parse(JSON.stringify(list)); nextId = entities.reduce((m, e) => Math.max(m, e.id + 1), nextId); save(); render(); },
   boxSelect: (wa, wb) => boxSelectScreen(w2s(wa), w2s(wb)),
