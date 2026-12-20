@@ -85,6 +85,10 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 #help dl{display:grid;grid-template-columns:auto 1fr;gap:.2rem .8rem;margin:0}
 #help dt{font-family:ui-monospace,Consolas,monospace;color:var(--accent)}
 #help dd{margin:0}
+#bedit-bar{position:absolute;z-index:3;top:.5rem;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;
+  padding:.35rem .7rem;background:#5b3a00;color:#ffe9b8;border-radius:6px;font-size:13px}
+#bedit-bar[hidden]{display:none}
+#bedit-bar button{color:#ffe9b8;border-color:#b8862b}
 #layers{position:absolute;z-index:2;top:.5rem;left:.5rem;max-width:calc(100% - 1rem);max-height:calc(100% - 1rem);display:flex;flex-direction:column;
   background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.35);font-size:13px}
 #layers[hidden]{display:none}
@@ -153,12 +157,34 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stro
       <dt>REC / RECTANG</dt><dd>직사각형. 두 구석점 (예: 0,0 → @100,50).</dd>
       <dt>EL / ELLIPSE</dt><dd>타원. 축의 양 끝점 → 다른 축 거리. C=중심부터.</dd>
     </dl>
-    <h2>선택·수정</h2>
+    <h2>수정</h2>
     <dl>
       <dt>빈 곳 클릭·드래그</dt><dd>왼쪽→오른쪽: 윈도우(완전히 들어간 것만), 오른쪽→왼쪽: 걸침(걸친 것도)</dd>
-      <dt>E / ERASE</dt><dd>지우기. 객체 선택 후 엔터. 미리 선택 후 Delete도 됩니다.</dd>
+      <dt>E / M / CO</dt><dd>지우기 / 이동 / 복사 (객체 선택 → 엔터 → 기준점 → 두 번째 점)</dd>
+      <dt>RO / SC / MI</dt><dd>회전(C=복사) / 축척(C=복사) / 대칭(원본 지우기 Y/N)</dd>
+      <dt>O</dt><dd>간격띄우기: 거리 → 객체 클릭 → 방향 클릭</dd>
+      <dt>TR / EX</dt><dd>자르기 / 연장: 자를(연장할) 부분을 클릭, 엔터로 종료</dd>
+      <dt>F / CHA</dt><dd>모깎기(R=반지름) / 모따기(D=거리): 선 두 개 클릭</dd>
+      <dt>S</dt><dd>신축: 오른쪽→왼쪽 드래그로 걸쳐 선택 → 기준점 → 두 번째 점</dd>
+      <dt>AR</dt><dd>배열: 직사각형(R) 또는 원형(PO)</dd>
+      <dt>X</dt><dd>분해: 폴리선·해치·블록을 선 등으로</dd>
+      <dt>H</dt><dd>해치: 닫힌 영역 안을 클릭 → 엔터. P=패턴, S=축척, A=각도</dd>
       <dt>U, Ctrl+Z / REDO, Ctrl+Y</dt><dd>되돌리기 / 다시 실행</dd>
       <dt>Z → E</dt><dd>전체 보기</dd>
+    </dl>
+    <h2>주석</h2>
+    <dl>
+      <dt>DT / T</dt><dd>문자 / 여러 줄 문자. 입력 중에는 한글·띄어쓰기가 그대로 들어갑니다.</dd>
+      <dt>DLI / DIM</dt><dd>선형 치수 / 스마트 치수(선 → 정렬, 원·호 → 반지름)</dd>
+      <dt>MLD / TB</dt><dd>지시선 / 테이블(열·행 수 → 삽입점 → 칸마다 입력)</dd>
+      <dt>ED, 더블클릭</dt><dd>문자·치수·테이블 칸 고치기</dd>
+    </dl>
+    <h2>도면층·블록</h2>
+    <dl>
+      <dt>LA</dt><dd>도면층 특성 관리자(새로 만들기·색·켜기·동결·잠금). 리본 목록에서 현재 도면층 변경</dd>
+      <dt>B / I</dt><dd>블록 작성(이름 → 기준점 → 객체) / 삽입(S=축척, R=회전)</dd>
+      <dt>BE / ATT</dt><dd>블록 편집기 / 속성 정의</dd>
+      <dt>EATTEDIT / DETECT</dt><dd>속성 편집 / 탐지(같은 모양을 찾아 블록으로 묶기)</dd>
     </dl>
     <h2>점 입력</h2>
     <dl>
@@ -175,6 +201,11 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stro
       <dt>F3 / F8</dt><dd>객체 스냅(끝점·중간점·중심·사분점) / 직교 모드</dd>
     </dl>
   </section>
+  <div id="bedit-bar" hidden role="region" aria-label="블록 편집기">
+    블록 편집기: <strong id="bedit-name"></strong>
+    <button id="bedit-save" type="button">블록 저장 후 닫기</button>
+    <button id="bedit-close" type="button">저장 안 하고 닫기</button>
+  </div>
   <section id="layers" hidden role="dialog" aria-labelledby="layers-title">
     <div class="lhead"><h2 id="layers-title">도면층 특성 관리자</h2>
       <button id="layer-new" type="button">새 도면층</button>
@@ -518,7 +549,84 @@ TYPES.text = annotType(e => fin(e.x, e.y) && typeof e.value === "string");
 TYPES.mtext = annotType(e => fin(e.x, e.y, e.w) && e.w > 0 && typeof e.value === "string");
 TYPES.dim = annotType(e => ptOk(e.loc) && (e.kind === "r" ? ptOk(e.c) && e.r > 0 : ptOk(e.p1) && ptOk(e.p2) && /^[hva]$/.test(e.kind)));
 TYPES.leader = annotType(e => Array.isArray(e.pts) && e.pts.length === 2 && e.pts.every(ptOk) && typeof e.value === "string");
+GEOM.attdef = e => ({ lines: [], arrows: [], texts: [{ x: e.x, y: e.y, rot: e.rot || 0, h: e.h, value: e.tag, align: "left", base: "bottom" }] });
+TYPES.attdef = annotType(e => fin(e.x, e.y) && typeof e.tag === "string" && e.tag !== "");
 TYPES.table = annotType(e => fin(e.x, e.y, e.cw, e.rh) && e.cw > 0 && e.rh > 0 && Array.isArray(e.cells) && e.cells.every(r => Array.isArray(r)));
+
+/* ===== 블록: BLOCKS[name] = { ents: [...] } (기준점 = 원점), 삽입 = { name, x, y, sx, sy, rot, attrs } ===== */
+let BLOCKS = {};
+function expand(e, depth = 0) {
+  const def = BLOCKS[e.name];
+  if (!def || depth > 8) return [];
+  const out = [];
+  for (const c0 of def.ents) {
+    let c = c0.type === "attdef" ? { type: "text", x: c0.x, y: c0.y, h: c0.h, rot: c0.rot || 0, value: (e.attrs && e.attrs[c0.tag] != null) ? e.attrs[c0.tag] : (c0.def || ""), layer: c0.layer } : c0;
+    if (e.sy < 0) c = transform(c, XF.mirror({ x: 0, y: 0 }, { x: 1, y: 0 }));
+    c = transform(c, XF.scale({ x: 0, y: 0 }, e.sx));
+    c = transform(c, XF.rotate({ x: 0, y: 0 }, e.rot || 0));
+    c = transform(c, XF.move(e.x, e.y));
+    c.layer = !c.layer || c.layer === "0" ? (e.layer || "0") : c.layer; // 도면층 0의 객체는 삽입한 도면층을 따름
+    if (c.type === "insert") out.push(...expand(c, depth + 1)); else out.push(c);
+  }
+  return out;
+}
+const attdefsOf = name => (BLOCKS[name] ? BLOCKS[name].ents.filter(c => c.type === "attdef") : []);
+TYPES.insert = {
+  segs: e => expand(e).flatMap(c => segments(c)),
+  snaps: e => [{ x: e.x, y: e.y, kind: "end" }, ...snapCandidates(expand(e))],
+  box: e => { const l = expand(e).flatMap(c => TYPES[c.type].box(c)); return l.length ? l : [{ x: e.x, y: e.y }]; },
+  dist: (e, p) => Math.min(Infinity, ...expand(e).map(c => distTo(c, p))),
+  dxf: (e, f) => {
+    const out = ["0", "INSERT", "8", "0", "2", dxfStr(e.name), "10", f(e.x), "20", f(e.y), "30", 0, "41", f(e.sx), "42", f(e.sy), "43", 1, "50", f(norm(e.rot || 0) * 180 / Math.PI)];
+    const defs = attdefsOf(e.name);
+    if (defs.length) {
+      out.splice(2, 0); out.push("66", 1);
+      const texts = expand({ ...e, name: e.name }).filter(c => c.type === "text");
+      defs.forEach(d => { const v = e.attrs && e.attrs[d.tag] != null ? e.attrs[d.tag] : (d.def || ""), t = texts.find(x => x.value === v) || { x: e.x, y: e.y, h: d.h, rot: 0 };
+        out.push("0", "ATTRIB", "8", "0", "10", f(t.x), "20", f(t.y), "30", 0, "40", f(t.h), "1", dxfStr(v), "2", dxfStr(d.tag), "70", 0, "50", f(norm(t.rot || 0) * 180 / Math.PI)); });
+      out.push("0", "SEQEND", "8", "0");
+    }
+    return out;
+  },
+  svg: (e, X, Y, S) => `<g>${expand(e).map(c => TYPES[c.type].svg(c, X, Y, S)).join("")}</g>`,
+  valid: e => typeof e.name === "string" && [e.x, e.y, e.sx, e.sy, e.rot || 0].every(Number.isFinite) && e.sx > 0 && e.sy !== 0,
+};
+// 같은 모양인지 (위치 포함, 허용 오차)
+function sameGeom(a, b, tol) {
+  if (a.type !== b.type) return false;
+  const strip = o => JSON.stringify(o, (k, v) => k === "id" || k === "layer" ? undefined : typeof v === "number" ? Math.round(v / tol) : v);
+  if (a.type === "line") {
+    const A = [[a.x1, a.y1], [a.x2, a.y2]], B = [[b.x1, b.y1], [b.x2, b.y2]], eq = (p, q) => Math.abs(p[0] - q[0]) <= tol && Math.abs(p[1] - q[1]) <= tol;
+    return (eq(A[0], B[0]) && eq(A[1], B[1])) || (eq(A[0], B[1]) && eq(A[1], B[0]));
+  }
+  if (a.type === "pline") {
+    if (!!a.closed !== !!b.closed || a.pts.length !== b.pts.length) return false;
+    const key = p => `${Math.round(p.x / tol)},${Math.round(p.y / tol)}`, sa = a.pts.map(key).sort().join(";"), sb = b.pts.map(key).sort().join(";");
+    return sa === sb;
+  }
+  if (a.type === "circle" || a.type === "arc" || a.type === "ellipse") {
+    return ["cx", "cy", "r", "a0", "a1", "mx", "my", "ratio"].every(k => a[k] === undefined || Math.abs(a[k] - b[k]) <= tol);
+  }
+  return strip(a) === strip(b);
+}
+// 선택 묶음과 같은 모양의 다른 묶음 찾기 (평행 이동만)
+function detectMatches(group, all) {
+  if (!group.length) return [];
+  const ex = extents(group), size = Math.max(ex.maxX - ex.minX, ex.maxY - ex.minY, 1), tol = size * 1e-6;
+  const gids = new Set(group.map(e => e.id)), used = new Set(), out = [];
+  const a0 = group[0], k0 = extents([a0]);
+  for (const c of all) {
+    if (gids.has(c.id) || used.has(c.id) || c.type !== a0.type) continue;
+    const kc = extents([c]), dx = kc.minX - k0.minX, dy = kc.minY - k0.minY, f = XF.move(dx, dy), ids = [];
+    const ok = group.every(g => {
+      const t = transform(g, f), m = all.find(u => !gids.has(u.id) && !used.has(u.id) && !ids.includes(u.id) && sameGeom(t, u, tol));
+      if (m) ids.push(m.id);
+      return !!m;
+    });
+    if (ok) { ids.forEach(i => used.add(i)); out.push({ dx, dy, ids }); }
+  }
+  return out;
+}
 
 // 폴리선의 선분 목록 (닫힌 폴리선은 마지막→첫 점 포함)
 function segments(e) {
@@ -590,7 +698,18 @@ const ACI = { 1: "#ff0000", 2: "#ffff00", 3: "#00ff00", 4: "#00ffff", 5: "#0000f
 function toDXF(entities, layers = [{ name: "0", color: 7, on: true, frozen: false, locked: false }]) {
   const L = ["0", "SECTION", "2", "TABLES", "0", "TABLE", "2", "LAYER", "70", layers.length];
   for (const l of layers) L.push("0", "LAYER", "2", l.name, "70", (l.frozen ? 1 : 0) | (l.locked ? 4 : 0), "62", l.on ? l.color : -l.color, "6", "CONTINUOUS");
-  L.push("0", "ENDTAB", "0", "ENDSEC", "0", "SECTION", "2", "ENTITIES");
+  L.push("0", "ENDTAB", "0", "ENDSEC", "0", "SECTION", "2", "BLOCKS");
+  const withLayer = (part, lay) => { for (let i = 0; i < part.length - 1; i += 2) if (part[i] === "8") part[i + 1] = lay; return part; };
+  for (const [name, def] of Object.entries(BLOCKS)) {
+    const hasAtt = def.ents.some(c => c.type === "attdef");
+    L.push("0", "BLOCK", "8", "0", "2", dxfStr(name), "70", hasAtt ? 2 : 0, "10", 0, "20", 0, "30", 0, "3", dxfStr(name));
+    for (const c of def.ents) {
+      if (c.type === "attdef") L.push("0", "ATTDEF", "8", c.layer || "0", "10", fnum(c.x), "20", fnum(c.y), "30", 0, "40", fnum(c.h), "1", dxfStr(c.def || ""), "3", dxfStr(c.prompt || c.tag), "2", dxfStr(c.tag), "70", 0, "50", fnum(norm(c.rot || 0) * 180 / Math.PI));
+      else if (TYPES[c.type]) L.push(...withLayer(TYPES[c.type].dxf(c, fnum), c.layer || "0"));
+    }
+    L.push("0", "ENDBLK", "8", "0");
+  }
+  L.push("0", "ENDSEC", "0", "SECTION", "2", "ENTITIES");
   for (const e of entities) if (TYPES[e.type]) {
     const part = TYPES[e.type].dxf(e, fnum), lay = e.layer || "0";
     // 각 엔티티의 도면층 코드(8) 값을 실제 도면층으로
@@ -631,7 +750,11 @@ function transform(e, f) {
   } else if (e.type === "ellipse") {
     const c = P(e.cx, e.cy), m = P(e.cx + e.mx, e.cy + e.my);
     Object.assign(q, { cx: c.x, cy: c.y, mx: m.x - c.x, my: m.y - c.y });
-  } else if (e.type === "text" || e.type === "mtext" || e.type === "table") {
+  } else if (e.type === "insert") {
+    const p = P(e.x, e.y); q.x = p.x; q.y = p.y;
+    if (f.mir !== null) { q.sy = -e.sy; q.rot = 2 * f.mir - (e.rot || 0); } else q.rot = (e.rot || 0) + f.rot;
+    q.sx = e.sx * f.s; q.sy = q.sy * f.s;
+  } else if (e.type === "text" || e.type === "mtext" || e.type === "table" || e.type === "attdef") {
     const p = P(e.x, e.y); q.x = p.x; q.y = p.y; q.h = e.h * f.s;
     if (e.type !== "table") q.rot = f.mir !== null ? (e.rot || 0) : (e.rot || 0) + f.rot; // 대칭 시 문자는 뒤집지 않음 (MIRRTEXT=0)
     if (e.type === "mtext") q.w = e.w * f.s;
@@ -738,8 +861,9 @@ function cutsOn(e, others) {
   return [...new Set(out.map(t => +t.toFixed(9)))].sort((x, y) => x - y);
 }
 // 자르기: 성공 시 남는 조각 배열, 실패 시 문자열(이유)
-const ANNOT = new Set(["text", "mtext", "dim", "leader", "table"]);
+const ANNOT = new Set(["text", "mtext", "dim", "leader", "table", "attdef"]);
 function trimAt(e, p, others) {
+  if (e.type === "insert") return "블록은 자를 수 없습니다. 분해(X) 후 사용하세요.";
   if (ANNOT.has(e.type)) return "주석 객체는 자를 수 없습니다.";
   if (e.type === "ellipse") return "타원은 아직 자를 수 없습니다.";
   if (e.type === "hatch") return "해치는 자를 수 없습니다.";
@@ -766,6 +890,7 @@ function trimAt(e, p, others) {
 }
 // 연장: 고른 쪽 끝을 가장 가까운 경계까지. 실패 시 문자열
 function extendAt(e, p, others) {
+  if (e.type === "insert") return "블록은 연장할 수 없습니다.";
   if (ANNOT.has(e.type)) return "주석 객체는 연장할 수 없습니다.";
   const bound = others.flatMap(prims);
   if (e.type === "line" || (e.type === "pline" && !e.closed)) {
@@ -890,7 +1015,7 @@ function hangulToKeys(str) {
 
 return { TYPES, TAU, norm, ang, dist, parsePoint, hangulToKeys, segments, snapCandidates, nearestSnap, ortho, extents,
          segDist, distTo, inRect, circle3p, arc3p, arcFrom, ellipsePoint, toDXF, toSVG,
-         GEOM, ANNOT, dimValue, dimText: dimValue, textCorners, setMeasure: fn => { measure = fn; }, ACI, PATTERNS, hatchLines, findBoundary, inLoop, filletLines, chamferLines, XF, transform, prims, lineHits, circleHits, cutsOn, trimAt, extendAt, offsetEntity };
+         expand, attdefsOf, detectMatches, setBlocks: b => { BLOCKS = b; }, GEOM, ANNOT, dimValue, dimText: dimValue, textCorners, setMeasure: fn => { measure = fn; }, ACI, PATTERNS, hatchLines, findBoundary, inLoop, filletLines, chamferLines, XF, transform, prims, lineHits, circleHits, cutsOn, trimAt, extendAt, offsetEntity };
 })();
 
 /* ===== 앱 상태 ===== */
@@ -898,6 +1023,8 @@ const $ = id => document.getElementById(id);
 const cv = $("cv"), ctx = cv.getContext("2d");
 let entities = [], nextId = 1;
 let layers = [{ name: "0", color: 7, on: true, frozen: false, locked: false }], curLayer = "0";
+let blocks = {}, bedit = null; // bedit = 블록 편집기 상태
+const setBlocks = b => { blocks = b; CAD.setBlocks(b); };
 const layerOf = e => layers.find(l => l.name === (e.layer || "0")) || layers[0];
 const isVisible = e => { const l = layerOf(e); return l.on && !l.frozen; };
 const isPickable = e => isVisible(e) && !layerOf(e).locked;
@@ -977,6 +1104,7 @@ function drawAnnot(e) {
   ctx.restore();
 }
 function drawEntity(e) {
+  if (e.type === "insert") { for (const c of CAD.expand(e)) drawEntity(c); return; }
   if (CAD.ANNOT.has(e.type)) return drawAnnot(e);
   ctx.beginPath();
   if (e.type === "line") {
@@ -1034,13 +1162,17 @@ function render() {
   ctx.strokeStyle = colors.axisy; ctx.beginPath(); ctx.moveTo(o.x, 0); ctx.lineTo(o.x, H); ctx.stroke();
   // 엔티티
   ctx.lineWidth = 1.2;
-  for (const e of entities) {
+  for (const e0 of entities) {
+    if (!isVisible(e0)) continue;
+    const sel0 = selected.has(e0.id);
+    for (const e of e0.type === "insert" ? CAD.expand(e0) : [e0]) {
     if (!isVisible(e)) continue;
-    const sel = selected.has(e.id), l = layerOf(e);
+    const sel = sel0, l = layerOf(e);
     ctx.strokeStyle = sel ? colors.sel : (CAD.ACI[l.color] || colors.ent);
-    ctx.globalAlpha = l.locked ? 0.45 : 1; // 잠긴 도면층은 흐리게
+    ctx.globalAlpha = l.locked || layerOf(e0).locked ? 0.45 : 1; // 잠긴 도면층은 흐리게
     ctx.setLineDash(sel ? [6, 4] : []);
     drawEntity(e);
+    }
   }
   ctx.globalAlpha = 1;
   ctx.setLineDash([]);
@@ -1102,7 +1234,7 @@ cv.addEventListener("pointerleave", () => { mouse.inside = false; render(); });
 const cmdInput = $("cmd"), promptEl = $("prompt"), histEl = $("hist");
 const logLines = [];
 let cmd = null, lastCmd = null, lastPt = null, snapOn = true, orthoOn = false, offsetDist = null;
-let filletR = 0, chamD = [0, 0], lastWindow = null, textH = 2.5;
+let filletR = 0, chamD = [0, 0], lastWindow = null, textH = 2.5, lastBlock = null;
 const hatchDef = { pattern: "ANSI31", scale: null, angle: 0 };
 const undoStack = [], redoStack = [];
 let save = () => {};
@@ -1119,8 +1251,8 @@ function log(msg) {
 }
 function setPrompt(t) { promptEl.textContent = t; }
 
-const snapshot = () => JSON.stringify({ entities, layers, curLayer });
-function restore(str) { const d = JSON.parse(str); entities = d.entities; layers = d.layers; curLayer = d.curLayer; selected.clear(); refreshLayerUI(); }
+const snapshot = () => JSON.stringify({ entities, layers, curLayer, blocks });
+function restore(str) { const d = JSON.parse(str); entities = d.entities; layers = d.layers; curLayer = d.curLayer; setBlocks(d.blocks || {}); selected.clear(); refreshLayerUI(); }
 function change(fn) {
   undoStack.push(snapshot());
   if (undoStack.length > 500) undoStack.shift();
@@ -1347,11 +1479,12 @@ const COMMANDS = {
   EXTEND() { return pickEach("연장할 객체 선택 [엔터=종료]:", (e, p, o) => CAD.extendAt(e, p, o)); },
   EXPLODE() {
     return selectThen(() => {
-      const src = selEnts(), pl = src.filter(e => e.type === "pline" || e.type === "hatch");
+      const src = selEnts(), pl = src.filter(e => e.type === "pline" || e.type === "hatch" || e.type === "insert");
       if (pl.length) change(() => {
         const ids = new Set(pl.map(e => e.id));
         entities = entities.filter(e => !ids.has(e.id));
-        for (const e of pl) for (const [a, b] of (e.type === "hatch" ? CAD.hatchLines(e) || [] : CAD.segments(e))) addEntity({ type: "line", x1: a.x, y1: a.y, x2: b.x, y2: b.y, layer: e.layer });
+        for (const e of pl) if (e.type === "insert") for (const c of CAD.expand({ ...e })) addEntity({ ...c, id: undefined });
+        for (const e of pl.filter(e => e.type !== "insert")) for (const [a, b] of (e.type === "hatch" ? CAD.hatchLines(e) || [] : CAD.segments(e))) addEntity({ type: "line", x1: a.x, y1: a.y, x2: b.x, y2: b.y, layer: e.layer });
       });
       const rest = src.length - pl.length;
       log(`${pl.length}개를 분해했습니다.` + (rest ? ` ${rest}개는 분해할 수 없는 객체입니다.` : ""));
@@ -1360,6 +1493,155 @@ const COMMANDS = {
     });
   },
   LAYER() { openLayers(); return null; },
+  ATTDEF() {
+    let tag = null, pr = null, def = null;
+    const st = {
+      raw: () => def === null,
+      prompt: () => tag === null ? "속성 태그 입력:" : pr === null ? `속성 프롬프트 입력 <${tag}>:` : def === null ? "기본 속성값 입력:" : "문자의 시작점 지정:",
+      text(t) {
+        if (tag === null) { tag = t.replace(/\s+/g, "_"); return; }
+        if (pr === null) { pr = t; return; }
+        if (def === null) { def = t; return; }
+        const p = CAD.parsePoint(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다.");
+      },
+      enter() { if (tag === null) return log("태그를 입력해야 합니다."); if (pr === null) { pr = tag; return; } if (def === null) { def = ""; return; } finish(); },
+      point(p) { if (def === null) return log("먼저 태그와 값을 입력하세요."); lastPt = p; change(() => addEntity({ type: "attdef", x: p.x, y: p.y, h: textH, rot: 0, tag, prompt: pr, def })); finish(); },
+      preview: () => def !== null ? [{ type: "attdef", x: mouse.w.x, y: mouse.w.y, h: textH, rot: 0, tag }] : null,
+    };
+    return st;
+  },
+  BLOCK() {
+    let name = null, base = null;
+    const make = () => {
+      const src = selEnts();
+      if (!src.length) { log("선택한 객체가 없어 블록을 만들지 않았습니다."); finish(); return; }
+      const ents = src.map(e => { const q = CAD.transform(e, CAD.XF.move(-base.x, -base.y)); delete q.id; return q; });
+      const attrs = {}; for (const a of ents) if (a.type === "attdef") attrs[a.tag] = a.def || "";
+      const ids = new Set(src.map(e => e.id));
+      change(() => {
+        setBlocks({ ...blocks, [name]: { ents } });
+        entities = entities.filter(e => !ids.has(e.id));
+        addEntity({ type: "insert", name, x: base.x, y: base.y, sx: 1, sy: 1, rot: 0, attrs });
+      });
+      log(`블록 ${name}을(를) 만들었습니다.`); selected.clear(); finish(); refreshInsertMenu();
+    };
+    const st = {
+      raw: () => name === null,
+      prompt: () => name === null ? "블록 이름 입력:" : !base ? "기준점 지정:" : "객체 선택 [엔터=완료]:",
+      text(t) {
+        if (name === null) { if (blocks[t]) return log(`이미 있는 블록 이름입니다: ${t}`); name = t; return; }
+        if (!base) { const p = CAD.parsePoint(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다."); return; }
+        log("화면에서 객체를 클릭하거나 드래그해 선택하세요.");
+      },
+      point(p) { if (name === null) return log("먼저 이름을 입력하세요."); lastPt = p; base = p; if (selected.size) make(); },
+      get pick() { return base && name !== null ? raw => toggleSelect(raw) : undefined; },
+      enter() { if (name === null) return log("이름을 입력해야 합니다."); if (!base) return finish(); make(); },
+    };
+    return st;
+  },
+  INSERT(opt) {
+    let name = opt || null, sc = 1, rot = 0, at = null, ask = null, vals = [], defs = [];
+    if (name && !blocks[name]) name = null;
+    const ins = () => ({ type: "insert", name, x: (at || mouse.w).x, y: (at || mouse.w).y, sx: sc, sy: sc, rot, attrs: Object.fromEntries(defs.map((d, i) => [d.tag, vals[i] != null ? vals[i] : (d.def || "")])) });
+    const make = () => { change(() => addEntity(ins())); finish(); };
+    const st = {
+      raw: () => name === null || (at && !ask),
+      prompt: () => name === null ? `블록 이름 입력${lastBlock && blocks[lastBlock] ? ` <${lastBlock}>` : ""}:` : ask ? ask.prompt
+        : !at ? "삽입점 지정 또는 [축척(S)/회전(R)]:" : `${defs[vals.length].prompt || defs[vals.length].tag} <${defs[vals.length].def || ""}>:`,
+      text(t) {
+        if (name === null) { if (!blocks[t]) return log(`블록을 찾을 수 없습니다: ${t}`); name = lastBlock = t; defs = CAD.attdefsOf(t); return; }
+        if (ask) { ask.set(t); return; }
+        if (at) { vals.push(t); if (vals.length >= defs.length) make(); return; }
+        const k = t.toUpperCase();
+        if (k === "S") { ask = { prompt: `축척 비율 지정 <${sc}>:`, set: v => { if (isNum(v) && +v > 0) { sc = +v; ask = null; } else log("0보다 큰 숫자를 입력하세요."); } }; return; }
+        if (k === "R") { ask = { prompt: `회전 각도 지정 <${rot * 180 / Math.PI}>:`, set: v => { if (isNum(v)) { rot = +v * Math.PI / 180; ask = null; } else log("각도를 숫자로 입력하세요."); } }; return; }
+        const p = CAD.parsePoint(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다.");
+      },
+      point(p) {
+        if (name === null || ask || at) return;
+        lastPt = p; at = p;
+        if (!defs.length) make();
+      },
+      enter() {
+        if (name === null) { if (lastBlock && blocks[lastBlock]) { name = lastBlock; defs = CAD.attdefsOf(name); } else finish(); return; }
+        if (ask) { ask = null; return; }
+        if (at) { vals.push(null); if (vals.length >= defs.length) make(); return; }
+        finish();
+      },
+      preview: () => name !== null && !at ? [ins()] : null,
+    };
+    if (name) { lastBlock = name; defs = CAD.attdefsOf(name); }
+    return st;
+  },
+  EATTEDIT() {
+    let ent = null, defs = [], k = 0;
+    const st = {
+      raw: () => !!ent,
+      prompt: () => !ent ? "블록 선택:" : `${defs[k].prompt || defs[k].tag} <${ent.attrs[defs[k].tag] != null ? ent.attrs[defs[k].tag] : defs[k].def || ""}>:`,
+      pickOne(raw) {
+        if (ent) return;
+        const e = hitTest(raw);
+        if (!e || e.type !== "insert" || !CAD.attdefsOf(e.name).length) return log("속성이 있는 블록을 고르세요.");
+        ent = JSON.parse(JSON.stringify(e)); ent.attrs = ent.attrs || {}; defs = CAD.attdefsOf(e.name);
+      },
+      text(t) { if (!ent) return log("화면에서 블록을 클릭하세요."); set(t); },
+      enter() { if (!ent) return finish(); set(null); },
+    };
+    const set = v => {
+      if (v !== null) { const id = ent.id, tag = defs[k].tag; ent.attrs[tag] = v;
+        change(() => { entities = entities.map(e => e.id === id ? { ...e, attrs: { ...(e.attrs || {}), [tag]: v } } : e); }); }
+      k++; if (k >= defs.length) finish();
+    };
+    return st;
+  },
+  BEDIT(opt) {
+    const sel = selEnts().find(e => e.type === "insert");
+    const go = name => {
+      if (!blocks[name]) { log(`블록을 찾을 수 없습니다: ${name}`); return false; }
+      bedit = { name, main: entities, undo: undoStack.splice(0), redo: redoStack.splice(0) };
+      selected.clear();
+      entities = blocks[name].ents.map(c => ({ ...JSON.parse(JSON.stringify(c)), id: nextId++ }));
+      $("bedit-name").textContent = name; $("bedit-bar").hidden = false;
+      log(`블록 편집기: ${name} — 편집 후 위쪽 "블록 저장 후 닫기"를 누르세요.`);
+      zoomExtents(); return true;
+    };
+    if (bedit) { log("이미 블록 편집기를 사용 중입니다."); return null; }
+    if (opt && go(opt)) return null;
+    if (sel && go(sel.name)) return null;
+    return { raw: () => true, prompt: () => "편집할 블록 이름 입력:", text(t) { if (go(t)) finish(); }, enter() { finish(); } };
+  },
+  DETECT() {
+    return selectThen(() => {
+      const group = selEnts(), matches = CAD.detectMatches(group, visEnts());
+      if (!matches.length) { log("일치하는 항목이 없습니다."); selected.clear(); return null; }
+      log(`${matches.length}개의 일치 항목을 찾았습니다.`);
+      let k = 1; while (blocks["탐지" + k]) k++;
+      const defName = "탐지" + k;
+      let yes = false;
+      const st = {
+        raw: () => yes,
+        prompt: () => yes ? `블록 이름 입력 <${defName}>:` : "블록으로 바꾸시겠습니까? [예(Y)/아니오(N)] <Y>:",
+        text(t) {
+          if (!yes) { const u = t.toUpperCase(); if (u === "Y") yes = true; else if (u === "N") { selected.clear(); finish(); } else log("Y 또는 N을 입력하세요."); return; }
+          if (blocks[t]) return log(`이미 있는 블록 이름입니다: ${t}`);
+          make(t);
+        },
+        enter() { if (!yes) { yes = true; return; } make(defName); },
+      };
+      const make = name => {
+        const ex = CAD.extents(group), base = { x: ex.minX, y: ex.minY };
+        const ents = group.map(e => { const q = CAD.transform(e, CAD.XF.move(-base.x, -base.y)); delete q.id; return q; });
+        const gone = new Set([...group.map(e => e.id), ...matches.flatMap(m => m.ids)]);
+        change(() => {
+          setBlocks({ ...blocks, [name]: { ents } });
+          entities = entities.filter(e => !gone.has(e.id));
+          for (const o of [{ dx: 0, dy: 0 }, ...matches]) addEntity({ type: "insert", name, x: base.x + o.dx, y: base.y + o.dy, sx: 1, sy: 1, rot: 0, attrs: {} });
+        });
+        log(`${matches.length + 1}곳을 블록 ${name}(으)로 바꿨습니다.`); selected.clear(); finish(); refreshInsertMenu();
+      };
+      return st;
+    }, "탐지할 기준 객체 선택 [엔터=완료]:");
+  },
   TEXT() {
     let at = null, h = textH, rot = 0, mode = "pt";
     const st = {
@@ -1612,13 +1894,12 @@ const COMMANDS = {
     };
   },
 };
-const ALIASES = { DT: "TEXT", T: "MTEXT", MT: "MTEXT", DLI: "DIMLINEAR", MLD: "MLEADER", LE: "MLEADER", TB: "TABLE", ED: "TEXTEDIT", DDEDIT: "TEXTEDIT", LA: "LAYER", L: "LINE", PL: "PLINE", C: "CIRCLE", A: "ARC", REC: "RECTANG", EL: "ELLIPSE", E: "ERASE", U: "UNDO", Z: "ZOOM",
+const ALIASES = { B: "BLOCK", I: "INSERT", BE: "BEDIT", ATT: "ATTDEF", DETECT: "DETECT", DT: "TEXT", T: "MTEXT", MT: "MTEXT", DLI: "DIMLINEAR", MLD: "MLEADER", LE: "MLEADER", TB: "TABLE", ED: "TEXTEDIT", DDEDIT: "TEXTEDIT", LA: "LAYER", L: "LINE", PL: "PLINE", C: "CIRCLE", A: "ARC", REC: "RECTANG", EL: "ELLIPSE", E: "ERASE", U: "UNDO", Z: "ZOOM",
   H: "HATCH", BH: "HATCH", F: "FILLET", CHA: "CHAMFER", S: "STRETCH", AR: "ARRAY",
   M: "MOVE", CO: "COPY", CP: "COPY", RO: "ROTATE", SC: "SCALE", MI: "MIRROR", O: "OFFSET", TR: "TRIM", EX: "EXTEND", X: "EXPLODE" };
 
 /* 아직 없는 명령: 이름, 단계 */
 const TODO = {
-  INSERT: ["삽입", 6, "I"], DETECT: ["탐지", 6, ""], BLOCK: ["블록 작성", 6, "B"], BEDIT: ["블록 편집", 6, "BE"], EATTEDIT: ["속성 편집", 6, ""],
 };
 for (const [k, [, , a]] of Object.entries(TODO)) if (a && !ALIASES[a]) ALIASES[a] = k;
 // 받침 유무로 은/는
@@ -2053,6 +2334,7 @@ const ICON = {
   detect: '<rect x="3" y="3" width="13" height="13"/><circle cx="16" cy="16" r="4"/><path d="m19 19 3 3"/>',
   block: '<rect x="4" y="4" width="16" height="16"/><path d="M4 12h16M12 4v16"/>',
   bedit: '<rect x="4" y="4" width="12" height="12"/><path d="m14 20 6-6-2-2-6 6v2z"/>',
+  attdef: '<path d="M4 7h16M4 12h10"/><path d="M15 15h6v5h-6z"/>',
   attedit: '<path d="M4 6h10M4 11h7M4 16h5"/><path d="m14 20 6-6-2-2-6 6v2z"/>',
 };
 const RIBBON = [
@@ -2078,8 +2360,9 @@ const RIBBON = [
     small: [{ cmd: "DIMLINEAR", label: "선형", icon: "dimlinear", key: "DLI" }, { cmd: "MLEADER", label: "지시선", icon: "leader", key: "MLD" }, { cmd: "TABLE", label: "테이블", icon: "table", key: "TB" }] },
   { title: "도면층", large: [{ cmd: "LAYER", label: "도면층 특성", icon: "layer", key: "LA" }], layerBox: true,
     small: [{ cmd: "LAYMCUR", label: "현재로 설정", icon: "laycur" }, { cmd: "LAYMCH", label: "도면층 일치", icon: "laymch" }] },
-  { title: "블록", large: [{ cmd: "INSERT", label: "삽입", icon: "insert", key: "I" }, { cmd: "DETECT", label: "탐지", icon: "detect" }],
-    small: [{ cmd: "BLOCK", label: "작성", icon: "block", key: "B" }, { cmd: "BEDIT", label: "편집", icon: "bedit", key: "BE" }, { cmd: "EATTEDIT", label: "속성 편집", icon: "attedit" }] },
+  { title: "블록", large: [{ cmd: "INSERT", label: "삽입", icon: "insert", key: "I", menu: [] }, { cmd: "DETECT", label: "탐지", icon: "detect" }],
+    small: [{ cmd: "BLOCK", label: "작성", icon: "block", key: "B" }, { cmd: "BEDIT", label: "편집", icon: "bedit", key: "BE" }, { cmd: "EATTEDIT", label: "속성 편집", icon: "attedit" },
+      { cmd: "ATTDEF", label: "속성 정의", icon: "attdef", key: "ATT" }] },
 ];
 
 function el(tag, attrs = {}, kids = []) {
@@ -2136,6 +2419,12 @@ function buildRibbon() {
     rb.appendChild(el("section", { class: "panel", "aria-label": p.title }, [body, el("div", { class: "ptitle", text: p.title })]));
   }
 }
+function refreshInsertMenu() {
+  const m = $("menu-INSERT"); if (!m) return;
+  const names = Object.keys(blocks);
+  m.replaceChildren(...(names.length ? names.map(n => el("button", { type: "button", role: "menuitem", "data-mcmd": "INSERT", "data-opt": n, text: n }))
+    : [el("button", { type: "button", role: "menuitem", disabled: "", text: "정의된 블록이 없습니다" })]));
+}
 function openMenu() {
   const m = document.querySelector(".menu:not([hidden])");
   return m ? { m, btn: document.querySelector(`[aria-controls="${m.id}"]`) } : null;
@@ -2158,6 +2447,7 @@ document.addEventListener("click", ev => {
     const m = $(drop.getAttribute("aria-controls")), wasOpen = !m.hidden;
     closeMenus();
     if (!wasOpen) {
+      if (drop.dataset.menuFor === "INSERT") refreshInsertMenu();
       const r = drop.closest(".big, .sm").getBoundingClientRect();
       m.style.left = Math.max(4, Math.min(r.left, innerWidth - 200)) + "px"; m.style.top = r.bottom + 2 + "px";
       m.hidden = false; drop.setAttribute("aria-expanded", "true");
@@ -2267,13 +2557,31 @@ $("layer-new").addEventListener("click", newLayer);
 $("layers-close").addEventListener("click", closeLayers);
 $("layers").addEventListener("keydown", ev => { if (ev.key === "Escape") { ev.stopPropagation(); closeLayers(); } });
 
+function closeBedit(saveIt) {
+  if (!bedit) return;
+  if (cmd) esc();
+  const { name, main, undo, redo } = bedit, edited = entities.map(e => { const q = JSON.parse(JSON.stringify(e)); delete q.id; return q; });
+  bedit = null;
+  entities = main; undoStack.length = 0; undoStack.push(...undo); redoStack.length = 0; redoStack.push(...redo);
+  $("bedit-bar").hidden = true; selected.clear();
+  if (saveIt) { change(() => setBlocks({ ...blocks, [name]: { ents: edited } })); log(`블록 ${name}을(를) 저장했습니다.`); }
+  else log("변경 내용을 버리고 블록 편집기를 닫았습니다.");
+  save(); zoomExtents(); cmdInput.focus();
+}
+$("bedit-save").addEventListener("click", () => closeBedit(true));
+$("bedit-close").addEventListener("click", () => closeBedit(false));
+
 /* ===== 저장 / 내보내기 ===== */
 const KEY = "minicad.v1";
-save = () => { try { localStorage.setItem(KEY, JSON.stringify({ entities, layers, curLayer })); } catch (e) { /* 저장 공간 부족 등은 무시 */ } };
+save = () => { try { localStorage.setItem(KEY, JSON.stringify({ entities: bedit ? bedit.main : entities, layers, curLayer, blocks })); } catch (e) { /* 저장 공간 부족 등은 무시 */ } };
 function load() {
   let data = null;
   try { data = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { data = null; }
-  const valid = e => e && typeof e.id === "number" && CAD.TYPES[e.type] && CAD.TYPES[e.type].valid(e);
+  const bl = {};
+  if (data && data.blocks && typeof data.blocks === "object") for (const [n, d] of Object.entries(data.blocks))
+    if (d && Array.isArray(d.ents)) bl[n] = { ents: d.ents.filter(c => c && CAD.TYPES[c.type] && CAD.TYPES[c.type].valid(c)) };
+  setBlocks(bl);
+  const valid = e => e && typeof e.id === "number" && CAD.TYPES[e.type] && CAD.TYPES[e.type].valid(e) && (e.type !== "insert" || bl[e.name]);
   entities = data && Array.isArray(data.entities) ? data.entities.filter(valid) : [];
   const okL = l => l && typeof l.name === "string" && l.name && CAD.ACI.hasOwnProperty(l.color);
   const ls = data && Array.isArray(data.layers) ? data.layers.filter(okL).map(l => ({ name: l.name, color: l.color, on: l.on !== false, frozen: !!l.frozen, locked: !!l.locked })) : [];
@@ -2344,8 +2652,9 @@ Object.assign(CAD, {
   entities: () => JSON.parse(JSON.stringify(entities)),
   selected: () => [...selected].sort((a, b) => a - b),
   layers: () => JSON.parse(JSON.stringify(layers)), currentLayer: () => curLayer,
+  blocks: () => JSON.parse(JSON.stringify(blocks)),
   boxSelect: (wa, wb) => boxSelectScreen(w2s(wa), w2s(wb)),
-  _setEntities(list) { selected.clear(); if (!list.length) { layers = [{ name: "0", color: 7, on: true, frozen: false, locked: false }]; curLayer = "0"; refreshLayerUI(); } entities = JSON.parse(JSON.stringify(list)); nextId = entities.reduce((m, e) => Math.max(m, e.id + 1), 1); save(); render(); },
+  _setEntities(list) { selected.clear(); if (!list.length) { setBlocks({}); layers = [{ name: "0", color: 7, on: true, frozen: false, locked: false }]; curLayer = "0"; refreshLayerUI(); } entities = JSON.parse(JSON.stringify(list)); nextId = entities.reduce((m, e) => Math.max(m, e.id + 1), 1); save(); render(); },
 });
 window.CAD = CAD;
 </script>

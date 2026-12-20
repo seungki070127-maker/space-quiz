@@ -289,8 +289,7 @@ const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
   for (const c of ['LINE', 'PLINE', 'CIRCLE', 'ARC', 'RECTANG', 'ELLIPSE', 'HATCH', 'MOVE', 'ROTATE', 'TRIM', 'ERASE', 'COPY', 'MIRROR', 'FILLET', 'EXPLODE', 'STRETCH', 'SCALE', 'ARRAY', 'OFFSET', 'TEXT', 'DIM', 'DIMLINEAR', 'MLEADER', 'TABLE', 'LAYER', 'LAYMCUR', 'LAYMCH', 'INSERT', 'DETECT', 'BLOCK', 'BEDIT', 'EATTEDIT'])
     if (!(await page.$(`#ribbon [data-cmd="${c}"]`))) ok(false, 'ribbon button ' + c);
   ok(true, 'all ribbon buttons present');
-  await page.click('#ribbon [data-cmd="INSERT"]');
-  ok((await ev(() => CAD.log())).slice(-1)[0] === '삽입(INSERT)은 6단계에서 추가 예정입니다.' && (await ev(() => CAD.prompt())) === '명령:', 'not-yet button explains');
+  ok((await page.$$('#ribbon button.todo')).length === 0, 'every ribbon button works (no not-yet buttons left)');
   await page.click('#ribbon [data-cmd="ARC"]');
   ok((await ev(() => CAD.prompt())) === '호의 시작점 지정 또는 [중심(C)]:', 'ARC button');
   await page.click('[data-menu-for="CIRCLE"]');
@@ -562,6 +561,59 @@ const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
   const tdxf = await ev(() => CAD.toDXF(CAD.entities(), CAD.layers()));
   ok(tdxf.includes('\nTEXT\n') && tdxf.includes('\\U+D55C') && tdxf.includes('\nSOLID\n'), 'DXF text (unicode escape) + dim arrows');
   ok((await ev(() => CAD.toSVG(CAD.entities(), CAD.layers()))).includes('>한</text>'), 'SVG text');
+
+  console.log('Stage 6: blocks');
+  const SQ = (id, x, y) => ({ id, type: 'pline', closed: true, pts: [{ x, y }, { x: x + 10, y }, { x: x + 10, y: y + 10 }, { x, y: y + 10 }] });
+  await set([L0, { id: 2, type: 'line', x1: 0, y1: 0, x2: 0, y2: 10 }]);
+  ents = await ev(() => { ['B', '문', '0,0'].forEach(x => CAD.run(x)); CAD.boxSelect({ x: 20, y: 20 }, { x: -1, y: -1 }); CAD.run(''); return CAD.entities(); });
+  ok(ents.length === 1 && ents[0].type === 'insert' && ents[0].name === '문' && (await ev(() => CAD.blocks()['문'].ents.length)) === 2, 'BLOCK converts selection');
+  ents = await go(['I', '문', '50,0']);
+  ok(ents.length === 2 && ents[1].x === 50 && ents[1].sx === 1, 'INSERT');
+  ents = await go(['I', '문', 'S', '2', '0,50']);
+  ok(ents[2].sx === 2 && ents[2].y === 50, 'INSERT with scale');
+  await ev(() => CAD.esc());
+  ok(await ev(() => { CAD.click({ x: 55, y: 0 }); return CAD.selected().length; }) === 1, 'click selects insert');
+  await ev(() => CAD.esc());
+  ents = await go(['MI', { x: 55, y: 0 }, '', '50,0', '50,10', 'Y']);
+  const mx = await ev(e => CAD.expand(e), ents[1]);
+  ok(ents[1].sy === -1 && mx.some(c => c.type === 'line' && (near(c.x2, 40) || near(c.x1, 40))), 'MIRROR insert');
+  ents = await go(['X', { x: 0, y: 55 }, '']);
+  ok(ents.filter(e => e.type === 'line').length === 2 && ents.some(e => e.type === 'line' && near(Math.max(e.x1, e.x2), 20)), 'EXPLODE insert');
+  await go(['U']);
+  // 블록 편집기
+  ents = await go(['BE', '문']);
+  ok(await page.isVisible('#bedit-bar') && ents.length === 2, 'BEDIT shows block contents');
+  await go(['C', '0,0', '1']);
+  await page.click('#bedit-save');
+  ok(!(await page.isVisible('#bedit-bar')) && (await ev(() => CAD.blocks()['문'].ents.length)) === 3 && (await ev(() => CAD.entities())).length === 3, 'BEDIT save updates block');
+  ok((await ev(e => CAD.expand(e), (await ev(() => CAD.entities()))[0])).length === 3, 'inserts show edited block');
+  // 속성
+  await set([SQ(1, 0, 0)]);
+  ents = await go(['ATT', '방번호', '방 번호는?', '101', '2,2']);
+  ok(ents[1].type === 'attdef' && ents[1].tag === '방번호', 'ATTDEF');
+  ents = await ev(() => { ['B', '방', '0,0'].forEach(x => CAD.run(x)); CAD.boxSelect({ x: 20, y: 20 }, { x: -1, y: -1 }); CAD.run(''); return CAD.entities(); });
+  ok(ents.length === 1 && ents[0].attrs['방번호'] === '101', 'BLOCK keeps attribute default');
+  ents = await go(['I', '방', '100,0', '202']);
+  ok(ents[1].attrs['방번호'] === '202', 'INSERT asks attribute');
+  ok((await ev(e => CAD.expand(e), ents[1])).some(c => c.type === 'text' && c.value === '202'), 'attribute shown as text');
+  ents = await go(['EATTEDIT', { pick: { x: 105, y: 0 } }, '303']);
+  ok(ents[1].attrs['방번호'] === '303', 'EATTEDIT');
+  // 탐지
+  await set([SQ(1, 0, 0), { id: 2, type: 'circle', cx: 5, cy: 5, r: 2 }, SQ(3, 50, 0), { id: 4, type: 'circle', cx: 55, cy: 5, r: 2 }, SQ(5, 100, 0), { id: 6, type: 'circle', cx: 100, cy: 0, r: 7 }]);
+  ents = await ev(() => { CAD.run('DETECT'); CAD.boxSelect({ x: 11, y: 11 }, { x: -1, y: -1 }); CAD.run(''); return CAD.entities(); });
+  ok(/1개의 일치 항목/.test((await ev(() => CAD.log())).join('|')), 'DETECT finds matching group');
+  ents = await go(['Y', '창']);
+  ok(ents.filter(e => e.type === 'insert' && e.name === '창').length === 2 && ents.length === 4, 'DETECT converts matches to block');
+  const bdxf = await ev(() => CAD.toDXF(CAD.entities(), CAD.layers()));
+  ok(bdxf.includes('\n2\nBLOCKS\n') && bdxf.includes('\nINSERT\n') && bdxf.includes('\nENDBLK\n'), 'DXF blocks');
+  ok((await ev(() => CAD.toSVG(CAD.entities(), CAD.layers()))).includes('<polygon'), 'SVG expands inserts');
+  await page.reload();
+  ok(Object.keys(await ev(() => CAD.blocks())).includes('창'), 'blocks persist');
+  await page.click('[data-menu-for="INSERT"]');
+  ok(await page.isVisible('#menu-INSERT [role="menuitem"]:has-text("창")'), 'INSERT dropdown lists blocks');
+  await page.click('#menu-INSERT [role="menuitem"]:has-text("창")');
+  ok((await ev(() => CAD.prompt())) === '삽입점 지정 또는 [축척(S)/회전(R)]:', 'insert from dropdown');
+  await page.keyboard.press('Escape');
 
   finish();
   function finish() {
