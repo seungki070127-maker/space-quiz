@@ -869,6 +869,33 @@ const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
     if (!(await page.isVisible(`#slide-수정 [data-cmd="${c}"] >> nth=0`))) ok(false, 'modify slideout ' + c);
   await page.click('#ribbon .ptitle[data-panel="수정"]');
 
+  console.log('Annotation extras');
+  await set([]);
+  ents = await go(['DAL', '0,0', '30,40', '0,30']);
+  ok(ents[0].kind === 'a' && (await ev(e => CAD.dimText(e), ents[0])) === '50', 'DIMALIGNED');
+  await set([{ id: 1, type: 'circle', cx: 0, cy: 0, r: 10 }]);
+  ents = await go(['DRA', { pick: { x: 10, y: 0 } }, '20,5']);
+  ok((await ev(e => CAD.dimText(e), ents[1])) === 'R10', 'DIMRADIUS');
+  ents = await go(['DDI', { pick: { x: 0, y: 10 } }, '20,5']);
+  ok((await ev(e => CAD.dimText(e), ents[2])) === 'Ø20' && ents[2].kind === 'd', 'DIMDIAMETER');
+  await set([L0, { id: 2, type: 'line', x1: 0, y1: 0, x2: 10, y2: 10 }]);
+  ents = await go(['DAN', { pick: { x: 6, y: 0 } }, { pick: { x: 6, y: 6 } }, '8,3']);
+  ok(ents[2] && ents[2].kind === 'ang' && (await ev(e => CAD.dimText(e), ents[2])) === '45°', 'DIMANGULAR two lines');
+  await set([{ id: 1, type: 'arc', cx: 0, cy: 0, r: 5, a0: 0, a1: Math.PI / 2 }]);
+  ents = await go(['DAN', { pick: { x: 3.5355, y: 3.5355 } }, '6,6']);
+  ok((await ev(e => CAD.dimText(e), ents[1])) === '90°', 'DIMANGULAR arc');
+  ents = await go(['RO', { x: 0, y: 5 }, '', '0,0', '90']);
+  ok(near(ents[0].a0, Math.PI / 2), 'rotate arc with dim');
+  await page.click('[data-menu-for="DIMLINEAR"]');
+  ok(await page.isVisible('#menu-DIMLINEAR >> text=각도'), 'dimension dropdown');
+  await page.keyboard.press('Escape');
+  await page.click('#ribbon .ptitle[data-panel="주석"]');
+  await page.fill('#set-dimh', '5'); await page.press('#set-dimh', 'Enter');
+  await page.fill('#set-texth', '7'); await page.press('#set-texth', 'Enter');
+  await page.click('#ribbon .ptitle[data-panel="주석"]');
+  ents = await go(['DLI', '0,0', '10,0', '5,5', 'DT', '0,20', '', '0', 'x', '']);
+  ok(ents[2].h === 5 && ents[3].h === 7, 'dimension size + text height settings');
+
   finish();
   function finish() {
     ok(errors.length === 0, 'no page errors ' + errors.join(' | '));

@@ -84,6 +84,9 @@ button.ptitle[aria-expanded="true"]{background:var(--accent);color:#fff}
 .slide .pin[aria-pressed="true"]{background:var(--accent);color:#fff}
 .slide .sm>button.main{display:flex;align-items:center;gap:.3rem;padding:.15rem .35rem;border-color:transparent;font-size:12px;white-space:nowrap;min-height:28px}
 .slide .sm>button.main:hover{border-color:var(--line)}
+.sets{display:flex;flex-direction:column;gap:.3rem;padding:0 .4rem;border-left:1px solid var(--line)}
+.setrow{display:flex;align-items:center;justify-content:space-between;gap:.5rem;font-size:12px}
+.setrow input{width:5rem;font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:.15rem .3rem}
 .ribbon-empty{padding:1.2rem 1.5rem;color:var(--muted);font-size:13px}
 /* 리본 */
 #ribbon{display:flex;background:var(--panel2);border-bottom:1px solid var(--line);overflow-x:auto;overflow-y:hidden}
@@ -529,6 +532,8 @@ function arrowAt(tip, from, sz) {
 function dimValue(e) {
   if (e.text) return e.text;
   if (e.kind === "r") return "R" + fmtDim(e.r);
+  if (e.kind === "d") return "Ø" + fmtDim(e.r * 2);
+  if (e.kind === "ang") return fmtDim((e.a1 - e.a0) * 180 / Math.PI) + "°";
   const v = e.kind === "h" ? Math.abs(e.p2.x - e.p1.x) : e.kind === "v" ? Math.abs(e.p2.y - e.p1.y) : dist(e.p1, e.p2);
   return fmtDim(v);
 }
@@ -543,6 +548,19 @@ const GEOM = {
   },
   dim: e => {
     const h = e.h, asz = h, exo = h * 0.25, exe = h * 0.5, gap = h * 0.25, value = dimValue(e);
+    if (e.kind === "ang") { // 각도 치수: 중심 c, 반지름 rad, a0→a1 반시계
+      const P = a => ({ x: e.c.x + e.rad * Math.cos(a), y: e.c.y + e.rad * Math.sin(a) }), n = Math.max(8, Math.ceil((e.a1 - e.a0) / TAU * 64)), lines = [];
+      for (let k = 0; k < n; k++) lines.push([P(e.a0 + (e.a1 - e.a0) * k / n), P(e.a0 + (e.a1 - e.a0) * (k + 1) / n)]);
+      const sw = e.a1 - e.a0, da = Math.min(sw / 3, asz / e.rad), am = (e.a0 + e.a1) / 2, T = { x: e.c.x + (e.rad + gap) * Math.cos(am), y: e.c.y + (e.rad + gap) * Math.sin(am) };
+      let rot = am - Math.PI / 2; if (norm(rot) > Math.PI / 2 && norm(rot) < 3 * Math.PI / 2) rot += Math.PI;
+      return { lines, arrows: [arrowAt(P(e.a0), P(e.a0 + da), asz), arrowAt(P(e.a1), P(e.a1 - da), asz)], texts: [{ x: T.x, y: T.y, rot, h, value, align: "center", base: norm(rot - am + Math.PI / 2) < 1e-6 ? "bottom" : "top" }] };
+    }
+    if (e.kind === "d") { // 지름 치수: 원을 가로지르는 선 + 양쪽 화살표
+      const C = e.c, L = dist(e.loc, C) || 1, u = { x: (e.loc.x - C.x) / L, y: (e.loc.y - C.y) / L };
+      const P1 = { x: C.x - u.x * e.r, y: C.y - u.y * e.r }, P2 = { x: C.x + u.x * e.r, y: C.y + u.y * e.r }, right = e.loc.x >= C.x;
+      return { lines: L > e.r ? [[P1, P2], [P2, e.loc]] : [[P1, P2]], arrows: [arrowAt(P1, P2, asz), arrowAt(P2, P1, asz)],
+        texts: [{ x: e.loc.x + (right ? gap : -gap), y: e.loc.y, rot: 0, h, value, align: right ? "left" : "right", base: "middle" }] };
+    }
     if (e.kind === "r") {
       const C = e.c, L = dist(e.loc, C) || 1, u = { x: (e.loc.x - C.x) / L, y: (e.loc.y - C.y) / L };
       const P = { x: C.x + u.x * e.r, y: C.y + u.y * e.r }, out = L >= e.r;
@@ -623,7 +641,8 @@ function annotType(okFn, extra = {}) {
 const fin = (...v) => v.every(Number.isFinite), ptOk = p => p && fin(p.x, p.y);
 TYPES.text = annotType(e => fin(e.x, e.y) && typeof e.value === "string");
 TYPES.mtext = annotType(e => fin(e.x, e.y, e.w) && e.w > 0 && typeof e.value === "string");
-TYPES.dim = annotType(e => ptOk(e.loc) && (e.kind === "r" ? ptOk(e.c) && e.r > 0 : ptOk(e.p1) && ptOk(e.p2) && /^[hva]$/.test(e.kind)));
+TYPES.dim = annotType(e => e.kind === "ang" ? ptOk(e.c) && fin(e.a0, e.a1, e.rad) && e.rad > 0 && e.a1 > e.a0
+  : ptOk(e.loc) && (e.kind === "r" || e.kind === "d" ? ptOk(e.c) && e.r > 0 : ptOk(e.p1) && ptOk(e.p2) && /^[hva]$/.test(e.kind)));
 TYPES.leader = annotType(e => Array.isArray(e.pts) && e.pts.length === 2 && e.pts.every(ptOk) && typeof e.value === "string");
 GEOM.attdef = e => ({ lines: [], arrows: [], texts: [{ x: e.x, y: e.y, rot: e.rot || 0, h: e.h, value: e.tag, align: "left", base: "bottom" }] });
 TYPES.attdef = annotType(e => fin(e.x, e.y) && typeof e.tag === "string" && e.tag !== "");
@@ -935,6 +954,7 @@ function transform(e, f) {
   } else if (e.type === "dim") {
     for (const k of ["p1", "p2", "loc", "c"]) if (e[k]) q[k] = f.pt(e[k]);
     if (e.r) q.r = e.r * f.s;
+    if (e.kind === "ang") { const a = f.mir !== null ? arcFrom(q.c, 1, 2 * f.mir - e.a1, 2 * f.mir - e.a0) : arcFrom(q.c, 1, e.a0 + f.rot, e.a1 + f.rot); q.a0 = a.a0; q.a1 = a.a1; q.rad = e.rad * f.s; }
     q.h = e.h * f.s;
   } else if (e.type === "leader") {
     q.pts = e.pts.map(p => f.pt(p)); q.h = e.h * f.s;
@@ -1624,6 +1644,7 @@ let cmd = null, lastCmd = null, lastPt = null, snapOn = true, orthoOn = false, o
 let filletR = 0, chamD = [0, 0], lastWindow = null, textH = 2.5, lastBlock = null, isoPrev = null;
 let polySides = 4, donutD = [0.5, 1], cloudArc = 0;
 const lenVal = { DE: 0, T: 1 };
+let dimH = 2.5;
 const TAU0 = Math.PI * 2;
 const hatchDef = { pattern: "ANSI31", scale: null, angle: 0 };
 const undoStack = [], redoStack = [];
@@ -2400,6 +2421,42 @@ const COMMANDS = {
   },
   DIMLINEAR() { return dimCmd(false); },
   DIM() { return dimCmd(true); },
+  DIMALIGNED() { return dimCmd(false, "a"); },
+  DIMRADIUS() { return circDim("r"); },
+  DIMDIAMETER() { return circDim("d"); },
+  DIMANGULAR() {
+    let l1 = null, p1 = null, def = null;
+    const st = {
+      prompt: () => def ? "치수 호 선 위치 지정:" : l1 ? "두 번째 선 선택:" : "호, 원, 선을 선택:",
+      pickOne(raw) {
+        if (def) return st.point(resolve(raw));
+        const e = hitTest(raw); if (!e) return log("객체를 찾지 못했습니다.");
+        if (!l1) {
+          if (e.type === "arc") { def = { c: { x: e.cx, y: e.cy }, a0: e.a0, a1: e.a1, isArc: true }; return; }
+          if (e.type === "circle") { log("원은 두 번째 점을 지정해야 합니다. 지금은 선 두 개나 호를 고르세요."); return; }
+          if (e.type !== "line") return log("선이나 호를 고르세요.");
+          l1 = e; p1 = raw; return;
+        }
+        if (e.type !== "line" || e.id === l1.id) return log("다른 선을 고르세요.");
+        const k = angCorner(l1, p1, e, raw); if (!k) return log("평행한 선은 각도를 잴 수 없습니다.");
+        def = k;
+      },
+      point(p) {
+        if (!def) return;
+        const r = CAD.dist(p, def.c); if (!(r > 0)) return log("중심과 다른 점을 지정하세요.");
+        const a = CAD.ang(def.c, p);
+        let a0 = def.a0, a1 = def.a1;
+        // 위치가 각의 반대편이면 맞꼭지각(같은 크기)으로 표시
+        if (!def.isArc && !(CAD.norm(a - a0) <= (a1 - a0) + 1e-12)) { const v = CAD.arcFrom(def.c, 1, a0 + Math.PI, a1 + Math.PI); a0 = v.a0; a1 = v.a1; }
+        const e = { type: "dim", kind: "ang", c: def.c, a0, a1, rad: r, h: dimH };
+        change(() => addEntity(e)); finish();
+      },
+      text(t) { const p = CAD.parsePoint(t, lastPt); if (p && def) st.point(p); else log(def ? "잘못된 점 입력입니다." : "화면에서 객체를 클릭하세요."); },
+      enter() { finish(); },
+      preview: () => def && CAD.dist(mouse.w, def.c) > 0 ? [{ type: "dim", kind: "ang", c: def.c, a0: def.a0, a1: def.a1, rad: CAD.dist(mouse.w, def.c), h: dimH }] : null,
+    };
+    return st;
+  },
   MLEADER() {
     let p0 = null, p1 = null;
     const st = {
@@ -2604,7 +2661,7 @@ const COMMANDS = {
     };
   },
 };
-const ALIASES = { BR: "BREAK", J: "JOIN", LEN: "LENGTHEN", DR: "DRAWORDER", POL: "POLYGON", SPL: "SPLINE", XL: "XLINE", PO: "POINT", DO: "DONUT", DIV: "DIVIDE", ME: "MEASURE", RC: "REVCLOUD", NEW: "QNEW", SAVE: "QSAVE", PRINT: "PLOT", EXPORT: "SAVEAS", B: "BLOCK", I: "INSERT", BE: "BEDIT", ATT: "ATTDEF", DETECT: "DETECT", DT: "TEXT", T: "MTEXT", MT: "MTEXT", DLI: "DIMLINEAR", MLD: "MLEADER", LE: "MLEADER", TB: "TABLE", ED: "TEXTEDIT", DDEDIT: "TEXTEDIT", LA: "LAYER", L: "LINE", PL: "PLINE", C: "CIRCLE", A: "ARC", REC: "RECTANG", EL: "ELLIPSE", E: "ERASE", U: "UNDO", Z: "ZOOM",
+const ALIASES = { DAL: "DIMALIGNED", DAN: "DIMANGULAR", DRA: "DIMRADIUS", DDI: "DIMDIAMETER", BR: "BREAK", J: "JOIN", LEN: "LENGTHEN", DR: "DRAWORDER", POL: "POLYGON", SPL: "SPLINE", XL: "XLINE", PO: "POINT", DO: "DONUT", DIV: "DIVIDE", ME: "MEASURE", RC: "REVCLOUD", NEW: "QNEW", SAVE: "QSAVE", PRINT: "PLOT", EXPORT: "SAVEAS", B: "BLOCK", I: "INSERT", BE: "BEDIT", ATT: "ATTDEF", DETECT: "DETECT", DT: "TEXT", T: "MTEXT", MT: "MTEXT", DLI: "DIMLINEAR", MLD: "MLEADER", LE: "MLEADER", TB: "TABLE", ED: "TEXTEDIT", DDEDIT: "TEXTEDIT", LA: "LAYER", L: "LINE", PL: "PLINE", C: "CIRCLE", A: "ARC", REC: "RECTANG", EL: "ELLIPSE", E: "ERASE", U: "UNDO", Z: "ZOOM",
   H: "HATCH", BH: "HATCH", F: "FILLET", CHA: "CHAMFER", S: "STRETCH", AR: "ARRAY",
   M: "MOVE", CO: "COPY", CP: "COPY", RO: "ROTATE", SC: "SCALE", MI: "MIRROR", O: "OFFSET", TR: "TRIM", EX: "EXTEND", X: "EXPLODE" };
 
@@ -2675,7 +2732,7 @@ function modifySteps(kind) {
 }
 
 /* 치수: DIMLINEAR(선형) / DIM(객체를 고르면 정렬·반지름) */
-function dimCmd(smart) {
+function dimCmd(smart, forced) {
   let p1 = null, p2 = null, kind = null, circ = null, pickObj = false;
   const linKind = q => {
     const minx = Math.min(p1.x, p2.x), maxx = Math.max(p1.x, p2.x), miny = Math.min(p1.y, p2.y), maxy = Math.max(p1.y, p2.y);
@@ -2684,8 +2741,8 @@ function dimCmd(smart) {
     return maxx - minx >= maxy - miny ? "h" : "v";
   };
   const make = q => {
-    const e = circ ? { type: "dim", kind: "r", c: { x: circ.cx, y: circ.cy }, r: circ.r, loc: q, h: textH }
-      : { type: "dim", kind: kind || linKind(q), p1, p2, loc: q, h: textH };
+    const e = circ ? { type: "dim", kind: "r", c: { x: circ.cx, y: circ.cy }, r: circ.r, loc: q, h: dimH }
+      : { type: "dim", kind: forced || kind || linKind(q), p1, p2, loc: q, h: dimH };
     change(() => addEntity(e)); finish();
   };
   const fromObject = e => {
@@ -2714,8 +2771,8 @@ function dimCmd(smart) {
     text(t) { const p = pointFromText(t, st.base()); if (p) st.point(p); else log("잘못된 점 입력입니다."); },
     enter() { if (!smart && !p1 && !pickObj) { pickObj = true; return; } finish(); },
     preview: () => {
-      if (circ) return [{ type: "dim", kind: "r", c: { x: circ.cx, y: circ.cy }, r: circ.r, loc: mouse.w, h: textH }];
-      if (p1 && p2) return [{ type: "dim", kind: kind || linKind(mouse.w), p1, p2, loc: mouse.w, h: textH }];
+      if (circ) return [{ type: "dim", kind: "r", c: { x: circ.cx, y: circ.cy }, r: circ.r, loc: mouse.w, h: dimH }];
+      if (p1 && p2) return [{ type: "dim", kind: forced || kind || linKind(mouse.w), p1, p2, loc: mouse.w, h: dimH }];
       return p1 ? [{ type: "line", x1: p1.x, y1: p1.y, x2: mouse.w.x, y2: mouse.w.y }] : null;
     },
   };
@@ -2770,6 +2827,32 @@ function layerPick(promptText, fn, opt = {}) {
   return { prompt: () => promptText,
     pickOne(raw) { const e = hitTest(raw, { locked: !!opt.locked }); if (!e) return log("객체를 찾지 못했습니다."); fn(e.layer || "0"); },
     text() { log("화면에서 객체를 클릭하세요."); }, enter() { finish(); } };
+}
+
+// 두 선 사이 각: 꼭짓점과 고른 쪽 방향 (반시계 a0→a1)
+function angCorner(l1, p1, l2, p2) {
+  const A = { x: l1.x1, y: l1.y1 }, B = { x: l1.x2, y: l1.y2 }, C = { x: l2.x1, y: l2.y1 }, D = { x: l2.x2, y: l2.y2 };
+  const d1 = { x: B.x - A.x, y: B.y - A.y }, d2 = { x: D.x - C.x, y: D.y - C.y }, den = d1.x * d2.y - d1.y * d2.x;
+  if (Math.abs(den) < 1e-12) return null;
+  const t = ((C.x - A.x) * d2.y - (C.y - A.y) * d2.x) / den, V = { x: A.x + d1.x * t, y: A.y + d1.y * t };
+  const side = (P, Q, pk) => { const d = { x: Q.x - P.x, y: Q.y - P.y }, s = ((pk.x - V.x) * d.x + (pk.y - V.y) * d.y) >= 0 ? 1 : -1; return Math.atan2(d.y * s, d.x * s); };
+  let a1 = side(A, B, p1), a2 = side(C, D, p2);
+  let arc = CAD.arcFrom(V, 1, a1, a2);
+  if (arc.a1 - arc.a0 > Math.PI) arc = CAD.arcFrom(V, 1, a2, a1);
+  return { c: V, a0: arc.a0, a1: arc.a1 };
+}
+// 반지름·지름 치수
+function circDim(kind) {
+  let circ = null;
+  const st = {
+    prompt: () => circ ? "치수선의 위치 지정:" : "원 또는 호 선택:",
+    pickOne(raw) { if (circ) return st.point(resolve(raw)); const e = hitTest(raw); if (!e || (e.type !== "circle" && e.type !== "arc")) return log("원이나 호를 고르세요."); circ = e; },
+    point(p) { if (!circ) return; change(() => addEntity({ type: "dim", kind, c: { x: circ.cx, y: circ.cy }, r: circ.r, loc: p, h: dimH })); finish(); },
+    text(t) { const p = CAD.parsePoint(t, lastPt); if (p && circ) st.point(p); else log(circ ? "잘못된 점 입력입니다." : "화면에서 원이나 호를 클릭하세요."); },
+    enter() { finish(); },
+    preview: () => circ ? [{ type: "dim", kind, c: { x: circ.cx, y: circ.cy }, r: circ.r, loc: mouse.w, h: dimH }] : null,
+  };
+  return st;
 }
 
 /* 모깎기 / 모따기 */
@@ -3137,6 +3220,9 @@ const ICON = {
   overkill: '<path d="M4 9h16M4 13h16" /><path d="m15 4 4 14" stroke-dasharray="2 2"/>',
   front: '<rect x="3" y="3" width="11" height="11"/><rect x="10" y="10" width="11" height="11" fill="currentColor" fill-opacity=".4"/>',
   back: '<rect x="10" y="10" width="11" height="11"/><rect x="3" y="3" width="11" height="11" fill="currentColor" fill-opacity=".4"/>',
+  dimang: '<path d="M4 20 20 20M4 20 16 6"/><path d="M12 20a8 8 0 0 0-2.5-5.8"/>',
+  dimrad: '<circle cx="12" cy="12" r="8"/><path d="M12 12l6-5"/><path d="m18 7-3 0 1 2.5z" fill="currentColor"/>',
+  dimdia: '<circle cx="12" cy="12" r="8"/><path d="M6 18 18 6"/>',
   pin: '<path d="M9 3h6l-1 6 3 3H7l3-3zM12 12v9"/>',
   attedit: '<path d="M4 6h10M4 11h7M4 16h5"/><path d="m14 20 6-6-2-2-6 6v2z"/>',
 };
@@ -3169,7 +3255,9 @@ const RIBBON_HOME = [
   { title: "주석", large: [
       { cmd: "TEXT", label: "문자", icon: "text", key: "DT", menu: [["TEXT", "단일 행 문자"], ["MTEXT", "여러 줄 문자"]] },
       { cmd: "DIM", label: "치수", icon: "dim", key: "DIM" }],
-    small: [{ cmd: "DIMLINEAR", label: "선형", icon: "dimlinear", key: "DLI" }, { cmd: "MLEADER", label: "지시선", icon: "leader", key: "MLD" }, { cmd: "TABLE", label: "테이블", icon: "table", key: "TB" }] },
+    small: [{ cmd: "DIMLINEAR", label: "선형", icon: "dimlinear", key: "DLI", menu: [["DIMLINEAR", "선형"], ["DIMALIGNED", "정렬"], ["DIMANGULAR", "각도"], ["DIMRADIUS", "반지름"], ["DIMDIAMETER", "지름"]] },
+      { cmd: "MLEADER", label: "지시선", icon: "leader", key: "MLD" }, { cmd: "TABLE", label: "테이블", icon: "table", key: "TB" }],
+    more: [{ cmd: "TEXTEDIT", label: "문자 편집", icon: "attedit", key: "ED" }], settings: true },
   { title: "도면층", large: [{ cmd: "LAYER", label: "도면층 특성", icon: "layer", key: "LA" }], layerBox: true,
     rows: [
       [{ cmd: "LAYOFF", label: "도면층 끄기", icon: "bulboff", iconOnly: true }, { cmd: "LAYISO", label: "도면층 분리", icon: "layiso", iconOnly: true },
@@ -3228,7 +3316,8 @@ const TABS = {
   ],
   "주석": [
     { title: "문자", large: [{ cmd: "MTEXT", label: "여러 줄 문자", icon: "text", key: "T" }], small: [{ cmd: "TEXT", label: "단일 행", icon: "text", key: "DT" }, { cmd: "TEXTEDIT", label: "문자 편집", icon: "attedit", key: "ED" }] },
-    { title: "치수", large: [{ cmd: "DIM", label: "치수", icon: "dim", key: "DIM" }], small: [{ cmd: "DIMLINEAR", label: "선형", icon: "dimlinear", key: "DLI" }] },
+    { title: "치수", large: [{ cmd: "DIM", label: "치수", icon: "dim", key: "DIM" }], small: [{ cmd: "DIMLINEAR", label: "선형", icon: "dimlinear", key: "DLI" }, { cmd: "DIMALIGNED", label: "정렬", icon: "dimlinear", key: "DAL" },
+      { cmd: "DIMANGULAR", label: "각도", icon: "dimang", key: "DAN" }, { cmd: "DIMRADIUS", label: "반지름", icon: "dimrad", key: "DRA" }, { cmd: "DIMDIAMETER", label: "지름", icon: "dimdia", key: "DDI" }] },
     { title: "지시선", large: [{ cmd: "MLEADER", label: "다중 지시선", icon: "leader", key: "MLD" }] },
     { title: "테이블", large: [{ cmd: "TABLE", label: "테이블", icon: "table", key: "TB" }] },
   ],
@@ -3275,7 +3364,18 @@ function buildRibbon() {
       const more = el("div", { class: "smalls" });
       for (const it of p.more) more.appendChild(buildButton(it, "S"));
       const pin = el("button", { type: "button", class: "pin", "aria-pressed": "false", title: "펼친 패널 고정", "aria-label": "펼친 패널 고정" }, [iconEl("pin")]);
-      const slide = el("div", { class: "slide", id, hidden: "", role: "group", "aria-label": p.title + " 추가 도구" }, [more, pin]);
+      const kids = [more];
+      if (p.settings) {
+        const num = (id2, label, get, set) => {
+          const inp = el("input", { id: id2, type: "number", min: "0.01", step: "any", value: String(get()), "aria-label": label });
+          const apply = () => { const v = +inp.value; if (v > 0) { set(v); log(`${label}: ${v}`); } else { inp.value = String(get()); log(`${label}는 0보다 커야 합니다.`); } };
+          inp.addEventListener("change", apply);
+          inp.addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); apply(); } });
+          return el("label", { class: "setrow" }, [el("span", { text: label }), inp]);
+        };
+        kids.push(el("div", { class: "sets" }, [num("set-texth", "문자 높이", () => textH, v => { textH = v; }), num("set-dimh", "치수 크기", () => dimH, v => { dimH = v; })]));
+      }
+      const slide = el("div", { class: "slide", id, hidden: "", role: "group", "aria-label": p.title + " 추가 도구" }, [...kids, pin]);
       pin.addEventListener("click", () => pin.setAttribute("aria-pressed", String(pin.getAttribute("aria-pressed") !== "true")));
       title.addEventListener("click", () => toggleSlide(title, slide));
       document.body.appendChild(slide);
