@@ -22,3 +22,13 @@
 - 직사각형은 오토캐드처럼 닫힌 폴리선으로 만든다.
 - 타원은 R12 DXF에 ELLIPSE가 없어 닫힌 POLYLINE 근사로 내보낸다.
 - 단계마다: 테스트 → 스모크 스크린샷 → 커밋·푸시 → artifact 업데이트. 메인 병합은 사용자에게 묻는다.
+
+## 확장 (사용자 요청: 이미지와 같은 상단 배치 + 없는 기능 추가 + 패널 펼치기)
+1. 상단 구조: 빠른 실행 도구(새로 만들기·열기·저장·다른 이름으로 저장·플롯·명령 취소▾·명령 복구▾ 기록), 도면 탭(시작 페이지, 여러 도면, +, ×), 리본 탭별 내용(삽입·주석·뷰·출력; 나머지는 안내), 리본 접기 버튼, 패널 제목 ▾로 펼치기/닫기 + 고정 핀.
+2. 도면층 패널: 아이콘(켜기·동결·잠금·색) 달린 목록, LAYOFF·LAYISO·LAYUNISO·LAYFRZ·LAYLCK·LAYULK·LAYON·LAYTHW·LAYERP·LAYCUR·LAYMRG·LAYDEL.
+3. 그리기 확장: POLYGON, SPLINE, XLINE, RAY, POINT, DONUT, REVCLOUD, DIVIDE, MEASURE.
+4. 수정 확장: BREAK, BREAKATPOINT, JOIN, LENGTHEN, REVERSE, OVERKILL, DRAWORDER.
+5. 주석 확장: DIMALIGNED, DIMANGULAR, DIMRADIUS, DIMDIAMETER, 문자·치수 크기 설정.
+6. 오른쪽 패널: 특성(특성 일치, 객체 색), 그룹(GROUP/UNGROUP), 유틸리티(DIST, AREA, ID, 모두 선택), 클립보드(복사·잘라내기·붙여넣기).
+7. 탐지 팔레트: 왼쪽 창(기술 미리보기 안내, 진행 중, 결과 목록, 블록으로 변환).
+결정: 저장은 브라우저 저장 + 파일(.mcad JSON / .dxf) 내려받기, 열기는 .mcad와 단순 DXF(LINE/CIRCLE/ARC/POLYLINE/LWPOLYLINE/TEXT) 읽기, 플롯은 PNG 내려받기. 파라메트릭·애드인·공동 작업·Express Tools·주요 응용프로그램 탭은 범위 밖(안내 문구).
