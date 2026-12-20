@@ -79,7 +79,7 @@ button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);
     <dl>
       <dt>엔터 / 스페이스 / 오른쪽 클릭</dt><dd>확인, 명령 종료, 빈 상태면 직전 명령 반복</dd>
       <dt>Esc</dt><dd>취소</dd>
-      <dt>휠 / 가운데 버튼 드래그</dt><dd>확대·축소 / 화면 이동</dd>
+      <dt>휠 / 가운데 버튼·Shift+드래그</dt><dd>확대·축소 / 화면 이동</dd>
       <dt>F3 / F8</dt><dd>객체 스냅(끝점·중점·중심) / 직교 모드</dd>
     </dl>
   </section>
@@ -107,6 +107,10 @@ const RE_REL = new RegExp(`^@(${NUM})\\s*,\\s*(${NUM})$`);
 const RE_POL = new RegExp(`^@(${NUM})\\s*<\\s*(${NUM})$`);
 
 function parsePoint(str, last) {
+  const p = parseRaw(str, last);
+  return p && Number.isFinite(p.x) && Number.isFinite(p.y) ? p : null;
+}
+function parseRaw(str, last) {
   const s = String(str).trim();
   let m;
   if ((m = s.match(RE_ABS))) return { x: +m[1], y: +m[2] };
@@ -176,7 +180,21 @@ function toSVG(entities) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${+w.toFixed(6)} ${+h.toFixed(6)}" fill="none" stroke="black" stroke-width="${Math.max(w, h) / 1000}" vector-effect="non-scaling-stroke">\n${body}\n</svg>\n`;
 }
 
-return { parsePoint, snapCandidates, nearestSnap, ortho, extents, toDXF, toSVG };
+// 한글 입력 상태로 친 글자를 두벌식 자판의 영문 키로 바꿈 (예: "ㅣ" → "l", "챡칟" → "circle")
+const CHO = "rRseEfaqQtTdwWczxvg".split("");
+const JUNG = ["k","o","i","O","j","p","u","P","h","hk","ho","hl","y","n","nj","np","nl","b","m","ml","l"];
+const JONG = ["","r","R","rt","s","sw","sg","e","f","fr","fa","fq","ft","fx","fv","fg","a","q","qt","t","T","d","w","c","z","x","v","g"];
+const COMPAT = ["r","R","rt","s","sw","sg","e","E","f","fr","fa","fq","ft","fx","fv","fg","a","q","Q","qt","t","T","d","w","W","c","z","x","v","g"].concat(JUNG);
+function hangulToKeys(str) {
+  return String(str).replace(/[\u3131-\u3163\uAC00-\uD7A3]/g, ch => {
+    const c = ch.charCodeAt(0);
+    if (c <= 0x3163) return COMPAT[c - 0x3131];
+    const i = c - 0xAC00;
+    return CHO[Math.floor(i / 588)] + JUNG[Math.floor((i % 588) / 28)] + JONG[i % 28];
+  });
+}
+
+return { parsePoint, hangulToKeys, snapCandidates, nearestSnap, ortho, extents, toDXF, toSVG };
 })();
 
 /* ===== 앱 상태 ===== */
@@ -311,12 +329,16 @@ cv.addEventListener("wheel", ev => {
   zoomAt({ x: ev.offsetX, y: ev.offsetY }, ev.deltaY < 0 ? 1.2 : 1 / 1.2);
 }, { passive: false });
 cv.addEventListener("pointerdown", ev => {
-  if (ev.button === 1) { ev.preventDefault(); pan = { x: ev.clientX, y: ev.clientY }; cv.setPointerCapture(ev.pointerId); }
+  if (ev.button === 1 || (ev.button === 0 && ev.shiftKey)) { ev.preventDefault(); pan = { x: ev.clientX, y: ev.clientY }; cv.setPointerCapture(ev.pointerId); }
 });
+cv.addEventListener("mousedown", ev => { if (ev.button === 1) ev.preventDefault(); }); // 휠 클릭 자동 스크롤 방지
 cv.addEventListener("pointermove", ev => {
   if (pan) { view.ox += ev.clientX - pan.x; view.oy += ev.clientY - pan.y; pan = { x: ev.clientX, y: ev.clientY }; }
 });
-cv.addEventListener("pointerup", ev => { if (ev.button === 1) pan = null; });
+const endPan = () => { pan = null; };
+cv.addEventListener("pointerup", endPan);
+cv.addEventListener("pointercancel", endPan);
+cv.addEventListener("lostpointercapture", endPan);
 cv.addEventListener("auxclick", ev => ev.preventDefault());
 cv.addEventListener("pointerleave", () => { mouse.inside = false; render(); });
 
@@ -477,7 +499,7 @@ function start(name) {
 }
 
 function run(text) {
-  const t = String(text).trim();
+  const t = CAD.hangulToKeys(String(text).trim());
   if (!cmd) {
     if (!t) { if (lastCmd) { log(`${IDLE} ${lastCmd}`); start(lastCmd); } return; }
     const up = t.toUpperCase(), name = ALIASES[up] || (COMMANDS[up] ? up : null);
@@ -518,7 +540,7 @@ function updateMouse(ev) {
 }
 cv.addEventListener("pointermove", ev => { updateMouse(ev); render(); });
 cv.addEventListener("pointerdown", ev => {
-  if (ev.button !== 0) return;
+  if (ev.button !== 0 || ev.shiftKey) return;
   ev.preventDefault();
   click(updateMouse(ev));
   cmdInput.focus();
@@ -530,12 +552,17 @@ function setOrtho(v) { orthoOn = v; $("btn-ortho").setAttribute("aria-pressed", 
 $("btn-snap").addEventListener("click", () => { setSnap(!snapOn); cmdInput.focus(); });
 $("btn-ortho").addEventListener("click", () => { setOrtho(!orthoOn); cmdInput.focus(); });
 
+let submitAfterIME = false;
+function submit() { const v = cmdInput.value; cmdInput.value = ""; run(v); }
 cmdInput.addEventListener("keydown", ev => {
-  if (ev.key === "Enter" || (ev.key === " " && !ev.isComposing)) {
-    ev.preventDefault();
-    const v = cmdInput.value; cmdInput.value = "";
-    run(v);
-  }
+  if (ev.key !== "Enter" && ev.key !== " ") return;
+  ev.preventDefault();
+  // 한글 조합 중이면 조합이 끝난 뒤에 처리 (마지막 글자가 다시 나타나는 문제 방지)
+  if (ev.isComposing || ev.keyCode === 229) { submitAfterIME = true; return; }
+  submit();
+});
+cmdInput.addEventListener("compositionend", () => {
+  if (submitAfterIME) { submitAfterIME = false; setTimeout(submit, 0); }
 });
 document.addEventListener("keydown", ev => {
   if (ev.key === "Escape") { ev.preventDefault(); cmdInput.value = ""; esc(); return; }
@@ -574,8 +601,8 @@ function download(name, text, type) {
   a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-$("btn-svg").addEventListener("click", () => { download("drawing.svg", CAD.toSVG(entities), "image/svg+xml"); log("drawing.svg 로 내보냈습니다."); });
-$("btn-dxf").addEventListener("click", () => { download("drawing.dxf", CAD.toDXF(entities), "application/dxf"); log("drawing.dxf 로 내보냈습니다."); });
+$("btn-svg").addEventListener("click", () => { download("drawing.svg", CAD.toSVG(entities), "image/svg+xml"); log("drawing.svg 로 내보냈습니다."); cmdInput.focus(); });
+$("btn-dxf").addEventListener("click", () => { download("drawing.dxf", CAD.toDXF(entities), "application/dxf"); log("drawing.dxf 로 내보냈습니다."); cmdInput.focus(); });
 $("btn-new").addEventListener("click", () => {
   if (!entities.length || confirm("도면을 모두 지울까요? (U로 되돌릴 수 있습니다)")) {
     if (cmd) esc();
@@ -587,6 +614,7 @@ $("btn-new").addEventListener("click", () => {
 $("btn-help").addEventListener("click", () => {
   const h = $("help"), open = h.hidden;
   h.hidden = !open; $("btn-help").setAttribute("aria-expanded", open);
+  cmdInput.focus();
 });
 
 load();

@@ -133,6 +133,30 @@ const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
   ok((await ev(() => CAD.entities())).length === 0, 'new drawing');
   ok((await ev(() => { CAD.run('U'); return CAD.entities(); })).length === 1, 'new drawing undoable');
 
+  console.log('Final fixes');
+  ok(await ev(() => CAD.parsePoint('1'.repeat(400) + ',0', null)) === null, 'parsePoint huge number → null');
+  ok(await ev(() => CAD.parsePoint('@' + '9'.repeat(400) + '<0', { x: 0, y: 0 })) === null, 'parsePoint huge polar → null');
+  // Shift+왼쪽 드래그 = 화면 이동
+  await ev(() => { CAD.esc(); CAD._setEntities([]); });
+  const ox0 = await ev(() => CAD.view.ox);
+  await page.keyboard.down('Shift');
+  await page.mouse.move(300, 300); await page.mouse.down(); await page.mouse.move(400, 300, { steps: 3 }); await page.mouse.up();
+  await page.keyboard.up('Shift');
+  ok(Math.abs((await ev(() => CAD.view.ox)) - ox0 - 100) < 1, 'shift+drag pans');
+  // 한글 입력 상태의 명령
+  await ev(() => CAD.run('ㅣ'));
+  ok((await ev(() => CAD.prompt())) === '첫 번째 점 지정:', 'ㅣ → LINE');
+  await ev(() => CAD.esc());
+  await ev(() => CAD.run('챡칟'));
+  ok((await ev(() => CAD.prompt())) === '원의 중심점 지정:', '챡칟 → CIRCLE');
+  await ev(() => CAD.esc());
+  await ev(() => { CAD.run('ㅋ'); CAD.run('ㄷ'); });
+  ok((await ev(() => CAD.prompt())) === '명령:', 'ㅋ ㄷ → ZOOM E');
+  // 버튼 누른 뒤 포커스는 명령줄로
+  await page.click('#btn-help');
+  ok(await ev(() => document.activeElement.id) === 'cmd', 'focus returns to command line after help');
+  await page.click('#btn-help');
+
   finish();
   function finish() {
     ok(errors.length === 0, 'no page errors ' + errors.join(' | '));
