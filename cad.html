@@ -34,7 +34,7 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
-body{display:grid;grid-template-rows:auto auto 1fr auto auto;grid-template-columns:minmax(0,1fr);height:100vh;background:var(--panel);color:var(--text);
+body{display:grid;grid-template-rows:auto auto auto 1fr auto auto;grid-template-columns:minmax(0,1fr);height:100vh;background:var(--panel);color:var(--text);
   font:14px/1.4 system-ui,-apple-system,"Malgun Gothic","Apple SD Gothic Neo",sans-serif}
 header,#ribbon,#status,.menu{-webkit-user-select:none;user-select:none}
 header,#ribbon{min-width:0}
@@ -52,8 +52,39 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 #tabs{display:flex;gap:.1rem;padding:0 .4rem;overflow-x:auto;border-bottom:1px solid var(--line)}
 .tab{border:none;border-bottom:2px solid transparent;border-radius:0;padding:.3rem .75rem;white-space:nowrap;color:var(--muted)}
 .tab:hover{color:var(--text)}
-#tab-home{color:var(--text)}
-#tab-home[aria-expanded="true"]{border-bottom-color:var(--accent);color:var(--accent)}
+#tabs .tab[aria-current="true"]{border-bottom-color:var(--accent);color:var(--accent)}
+#ribbon-min{margin-left:.3rem;border-color:transparent;padding:.15rem .4rem;color:var(--muted);font-size:12px}
+#doc-title{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qdrop{display:inline-flex;align-items:center}
+.qdrop>.drop{border-color:transparent;padding:0 .1rem;font-size:10px;color:var(--muted)}
+/* 도면 탭 */
+#doctabs{display:flex;align-items:stretch;gap:0;background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto;font-size:13px}
+.doctab{display:flex;align-items:center;gap:.3rem;padding:0 .2rem 0 .7rem;border-right:1px solid var(--line);white-space:nowrap;color:var(--muted)}
+.doctab.active{background:var(--bg);color:var(--text);box-shadow:inset 0 2px 0 var(--accent)}
+.doctab>button{border:none;padding:.35rem .1rem;color:inherit}
+.doctab .close{padding:.1rem .35rem;font-size:12px}
+.doctab.start{padding-right:.7rem}
+#doc-add,#doc-menu{border:none;border-radius:0;padding:.3rem .7rem;color:var(--muted)}
+#startpage{position:absolute;inset:0;z-index:4;background:var(--panel);overflow:auto;padding:2rem clamp(1rem,5vw,4rem)}
+#startpage[hidden]{display:none}
+#startpage h2{font-size:1.6rem;margin:0 0 1rem}
+#startpage .acts{display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:1.5rem}
+#startpage .acts button{padding:.6rem 1.2rem;font-size:15px}
+#startpage h3{font-size:1rem;color:var(--muted);margin:1rem 0 .5rem}
+#startpage .recent{display:grid;grid-template-columns:repeat(auto-fill,minmax(12rem,1fr));gap:.6rem}
+#startpage .recent button{text-align:left;padding:.8rem;min-height:4rem}
+/* 패널 펼치기 */
+.ptitle{display:block;width:100%;border:none;border-top:1px solid var(--line);border-radius:0;background:transparent}
+button.ptitle[aria-expanded]::after{content:" ▾";font-size:10px}
+button.ptitle[aria-expanded="true"]{background:var(--accent);color:#fff}
+.slide{position:fixed;z-index:5;display:flex;align-items:flex-start;gap:.3rem;padding:.4rem;background:var(--panel2);border:1px solid var(--line);border-top:2px solid var(--accent);box-shadow:0 8px 20px rgba(0,0,0,.35)}
+.slide[hidden]{display:none}
+.slide .smalls{grid-template-rows:repeat(4,auto)}
+.slide .pin{border-color:transparent;padding:.1rem .3rem;margin-left:auto;align-self:flex-start}
+.slide .pin[aria-pressed="true"]{background:var(--accent);color:#fff}
+.slide .sm>button.main{display:flex;align-items:center;gap:.3rem;padding:.15rem .35rem;border-color:transparent;font-size:12px;white-space:nowrap;min-height:28px}
+.slide .sm>button.main:hover{border-color:var(--line)}
+.ribbon-empty{padding:1.2rem 1.5rem;color:var(--muted);font-size:13px}
 /* 리본 */
 #ribbon{display:flex;background:var(--panel2);border-bottom:1px solid var(--line);overflow-x:auto;overflow-y:hidden}
 #ribbon[hidden]{display:none}
@@ -123,16 +154,20 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 <header>
   <div id="qa">
     <h1>미니 CAD</h1>
-    <button id="btn-new" class="ico" type="button" title="새 도면" aria-label="새 도면"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg></button>
-    <button class="ico" type="button" data-cmd="UNDO" title="명령 취소 (U, Ctrl+Z)" aria-label="되돌리기"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
-    <button class="ico" type="button" data-cmd="REDO" title="명령 복구 (Ctrl+Y)" aria-label="다시 실행"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+    <button class="ico" type="button" data-cmd="QNEW" title="새로 만들기 (Ctrl+N)" aria-label="새로 만들기"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg></button>
+    <button class="ico" type="button" data-cmd="OPEN" title="열기 (Ctrl+O): .mcad, .dxf" aria-label="열기"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h6l2 2h10v10H3z"/><path d="M3 11h18"/></svg></button>
+    <button class="ico" type="button" data-cmd="QSAVE" title="저장 (Ctrl+S)" aria-label="저장"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h13l3 3v13H4z"/><path d="M8 4v5h8V4M8 20v-6h8v6"/></svg></button>
+    <span class="qdrop"><button class="ico" type="button" data-cmd="SAVEAS" title="다른 이름으로 저장 (.mcad 내려받기)" aria-label="다른 이름으로 저장"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h11l3 3v6M4 4v16h8"/><path d="M8 4v5h7V4"/><path d="m14 21 1-3 5-5 2 2-5 5z"/></svg></button><button class="drop" type="button" data-menu-for="SAVEAS" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-SAVEAS" aria-label="다른 이름으로 저장 형식">▾</button></span>
+    <button class="ico" type="button" data-cmd="PLOT" title="플롯 (PNG로 내려받기)" aria-label="플롯"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3"/><path d="M6 14h12v7H6z"/></svg></button>
+    <span class="qdrop"><button class="ico" type="button" data-cmd="UNDO" title="명령 취소 (U, Ctrl+Z)" aria-label="명령 취소"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button><button class="drop" type="button" data-menu-for="UNDO" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-UNDO" aria-label="명령 취소 기록">▾</button></span>
+    <span class="qdrop"><button class="ico" type="button" data-cmd="REDO" title="명령 복구 (Ctrl+Y)" aria-label="명령 복구"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button><button class="drop" type="button" data-menu-for="REDO" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-REDO" aria-label="명령 복구 기록">▾</button></span>
     <span class="grow"></span>
-    <button id="btn-svg" type="button">SVG 내보내기</button>
-    <button id="btn-dxf" type="button">DXF 내보내기</button>
+    <span id="doc-title"></span>
+    <span class="grow"></span>
     <button id="btn-help" type="button" aria-expanded="false" aria-controls="help">도움말</button>
   </div>
   <div id="tabs">
-    <button id="tab-home" class="tab" type="button" aria-expanded="true" aria-controls="ribbon">홈</button>
+    <button id="tab-home" class="tab" type="button" data-tab="홈" aria-current="true" aria-expanded="true" aria-controls="ribbon">홈</button>
     <button class="tab" type="button" data-tab="삽입">삽입</button>
     <button class="tab" type="button" data-tab="주석">주석</button>
     <button class="tab" type="button" data-tab="파라메트릭">파라메트릭</button>
@@ -143,10 +178,35 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stro
     <button class="tab" type="button" data-tab="공동 작업">공동 작업</button>
     <button class="tab" type="button" data-tab="Express Tools">Express Tools</button>
     <button class="tab" type="button" data-tab="주요 응용프로그램">주요 응용프로그램</button>
+    <button id="ribbon-min" type="button" aria-pressed="false" title="리본 최소화" aria-label="리본 최소화">▭▾</button>
   </div>
 </header>
-<nav id="ribbon" aria-label="홈 리본"></nav>
+<nav id="ribbon" aria-label="리본"></nav>
+<div id="doctabs" role="tablist" aria-label="도면 탭">
+  <button id="doc-menu" type="button" title="열린 도면 목록" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-DOCS" data-menu-for="DOCS" aria-label="열린 도면 목록">≡</button>
+  <div class="doctab start"><button type="button" data-start>시작</button></div>
+  <div id="doctab-list" style="display:contents"></div>
+  <button id="doc-add" type="button" data-cmd="QNEW" title="새 도면" aria-label="새 도면">+</button>
+</div>
+<div class="menu" id="menu-SAVEAS" role="menu" hidden>
+  <button type="button" role="menuitem" data-mcmd="SAVEAS" data-opt="mcad">미니 CAD 도면 (.mcad)</button>
+  <button type="button" role="menuitem" data-mcmd="SAVEAS" data-opt="dxf">DXF (.dxf)</button>
+  <button type="button" role="menuitem" data-mcmd="SAVEAS" data-opt="svg">SVG (.svg)</button>
+</div>
+<div class="menu" id="menu-UNDO" role="menu" hidden></div>
+<div class="menu" id="menu-REDO" role="menu" hidden></div>
+<div class="menu" id="menu-DOCS" role="menu" hidden></div>
+<input id="open-file" type="file" accept=".mcad,.json,.dxf" hidden>
 <div id="wrap">
+  <section id="startpage" hidden aria-label="시작">
+    <h2>시작</h2>
+    <div class="acts">
+      <button type="button" data-cmd="QNEW">새로 만들기</button>
+      <button type="button" data-cmd="OPEN">열기...</button>
+    </div>
+    <h3>최근 문서</h3>
+    <div class="recent"></div>
+  </section>
   <section id="help" hidden aria-label="도움말">
     <h2>그리기</h2>
     <dl>
@@ -1014,6 +1074,84 @@ function offsetEntity(e, d, side) {
   return null;
 }
 
+/* ===== DXF 읽기 (LINE, CIRCLE, ARC, POLYLINE, LWPOLYLINE, ELLIPSE, TEXT, MTEXT, INSERT, POINT, 도면층, 블록) ===== */
+function parseDXF(text) {
+  const L = String(text).split(/\r?\n/), recs = [];
+  for (let i = 0; i + 1 < L.length; i += 2) {
+    const code = parseInt(L[i].trim(), 10), val = L[i + 1].replace(/\s+$/, "");
+    if (!Number.isFinite(code)) continue;
+    if (code === 0) recs.push({ t: val.trim(), g: [] }); else if (recs.length) recs[recs.length - 1].g.push([code, val]);
+  }
+  const dec = v => String(v).replace(/\\U\+([0-9A-Fa-f]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+  const ents = [], blocks = {}, layerMap = new Map([["0", { name: "0", color: 7, on: true, frozen: false, locked: false }]]);
+  let section = null, blk = null, skipped = 0, id = 1, poly = null, ins = null;
+  const one = (r, c) => { const x = r.g.find(p => p[0] === c); return x ? x[1] : undefined; };
+  const num = (r, c, d = 0) => { const v = one(r, c); const n = v === undefined ? NaN : parseFloat(v); return Number.isFinite(n) ? n : d; };
+  const addLayer = n => { if (!layerMap.has(n)) layerMap.set(n, { name: n, color: 7, on: true, frozen: false, locked: false }); return n; };
+  const push = e => { e.layer = addLayer(dec(e.layer || "0")); if (blk) blk.ents.push(e); else { e.id = id++; ents.push(e); } };
+  const deg = d => d * Math.PI / 180;
+  const flush = () => {
+    if (poly) { if (poly.pts.length >= 2) push({ type: "pline", pts: poly.pts, closed: poly.closed, layer: poly.layer }); poly = null; }
+    if (ins) { push(ins); ins = null; }
+  };
+  for (const r of recs) {
+    if (r.t === "SECTION") { flush(); section = one(r, 2); continue; }
+    if (r.t === "ENDSEC") { flush(); section = null; continue; }
+    if (section === "TABLES") {
+      if (r.t === "LAYER" && one(r, 2) !== undefined) {
+        const n = dec(one(r, 2)), c = num(r, 62, 7), f = num(r, 70, 0);
+        layerMap.set(n, { name: n, color: Math.abs(c) >= 1 && Math.abs(c) <= 9 ? Math.abs(c) : 7, on: c >= 0, frozen: !!(f & 1), locked: !!(f & 4) });
+      }
+      continue;
+    }
+    if (section !== "ENTITIES" && section !== "BLOCKS") continue;
+    if (r.t === "VERTEX" && poly) { poly.pts.push({ x: num(r, 10), y: num(r, 20) }); continue; }
+    if (r.t === "ATTRIB" && ins) { ins.attrs[dec(one(r, 2) || "")] = dec(one(r, 1) || ""); continue; }
+    if (r.t === "SEQEND") { flush(); continue; }
+    flush();
+    if (r.t === "BLOCK") { const n = dec(one(r, 2) || ""); blk = { name: n, base: { x: num(r, 10), y: num(r, 20) }, ents: [] }; continue; }
+    if (r.t === "ENDBLK") {
+      if (blk && blk.name && !blk.name.startsWith("*")) blocks[blk.name] = { ents: blk.ents.map(e => transform(e, XF.move(-blk.base.x, -blk.base.y))) };
+      blk = null; continue;
+    }
+    const layer = one(r, 8) || "0";
+    switch (r.t) {
+      case "LINE": push({ type: "line", x1: num(r, 10), y1: num(r, 20), x2: num(r, 11), y2: num(r, 21), layer }); break;
+      case "CIRCLE": push({ type: "circle", cx: num(r, 10), cy: num(r, 20), r: num(r, 40), layer }); break;
+      case "ARC": push({ ...arcFrom({ x: num(r, 10), y: num(r, 20) }, num(r, 40), deg(num(r, 50)), deg(num(r, 51))), layer }); break;
+      case "POINT": push({ type: "point", x: num(r, 10), y: num(r, 20), layer }); break;
+      case "LWPOLYLINE": {
+        const xs = r.g.filter(p => p[0] === 10).map(p => +p[1]), ys = r.g.filter(p => p[0] === 20).map(p => +p[1]);
+        push({ type: "pline", pts: xs.map((x, k) => ({ x, y: ys[k] || 0 })), closed: !!(num(r, 70) & 1), layer }); break;
+      }
+      case "POLYLINE": poly = { pts: [], closed: !!(num(r, 70) & 1), layer }; break;
+      case "ELLIPSE": {
+        const s0 = num(r, 41, 0), s1 = num(r, 42, TAU);
+        if (Math.abs(s1 - s0 - TAU) > 1e-6) { skipped++; break; }
+        push({ type: "ellipse", cx: num(r, 10), cy: num(r, 20), mx: num(r, 11), my: num(r, 21), ratio: num(r, 40, 1), layer }); break;
+      }
+      case "TEXT": push({ type: "text", x: num(r, 10), y: num(r, 20), h: num(r, 40, 2.5), rot: deg(num(r, 50)), value: dec(one(r, 1) || ""), layer }); break;
+      case "MTEXT": {
+        const raw = r.g.filter(p => p[0] === 3).map(p => p[1]).join("") + (one(r, 1) || "");
+        const v = dec(raw).replace(/\\P/g, "\n").replace(/\\[A-Za-z][^;\\]*;/g, "").replace(/[{}]/g, "");
+        const h = num(r, 40, 2.5);
+        push({ type: "mtext", x: num(r, 10), y: num(r, 20), h, w: num(r, 41, 0) || measure(v, h) + h, rot: deg(num(r, 50)), value: v, layer }); break;
+      }
+      case "ATTDEF": push({ type: "attdef", x: num(r, 10), y: num(r, 20), h: num(r, 40, 2.5), rot: deg(num(r, 50)), tag: dec(one(r, 2) || "TAG"), prompt: dec(one(r, 3) || ""), def: dec(one(r, 1) || ""), layer }); break;
+      case "INSERT": {
+        let sx = num(r, 41, 1), sy = num(r, 42, 1), rot = deg(num(r, 50));
+        if (sx < 0) { sx = -sx; sy = -sy; rot += Math.PI; }
+        const e = { type: "insert", name: dec(one(r, 2) || ""), x: num(r, 10), y: num(r, 20), sx: sx || 1, sy: sy || 1, rot, attrs: {}, layer };
+        if (num(r, 66) === 1) ins = e; else push(e);
+        break;
+      }
+      default: skipped++;
+    }
+  }
+  flush();
+  return { data: { entities: ents, layers: [...layerMap.values()], curLayer: "0", blocks }, skipped };
+}
+
 // 한글 입력 상태로 친 글자를 두벌식 자판의 영문 키로 바꿈 (예: "ㅣ" → "l", "챡칟" → "circle")
 const CHO = "rRseEfaqQtTdwWczxvg".split("");
 const JUNG = ["k","o","i","O","j","p","u","P","h","hk","ho","hl","y","n","nj","np","nl","b","m","ml","l"];
@@ -1030,12 +1168,13 @@ function hangulToKeys(str) {
 
 return { TYPES, TAU, norm, ang, dist, parsePoint, hangulToKeys, segments, snapCandidates, nearestSnap, ortho, extents,
          segDist, distTo, inRect, circle3p, arc3p, arcFrom, ellipsePoint, toDXF, toSVG,
-         expand, attdefsOf, refersTo, hasBlock, detectMatches, setBlocks: b => { BLOCKS = b; }, GEOM, ANNOT, dimValue, dimText: dimValue, textCorners, setMeasure: fn => { measure = fn; }, ACI, PATTERNS, hatchLines, findBoundary, inLoop, filletLines, chamferLines, XF, transform, prims, lineHits, circleHits, cutsOn, trimAt, extendAt, offsetEntity };
+         parseDXF, expand, attdefsOf, refersTo, hasBlock, detectMatches, setBlocks: b => { BLOCKS = b; }, GEOM, ANNOT, dimValue, dimText: dimValue, textCorners, setMeasure: fn => { measure = fn; }, ACI, PATTERNS, hatchLines, findBoundary, inLoop, filletLines, chamferLines, XF, transform, prims, lineHits, circleHits, cutsOn, trimAt, extendAt, offsetEntity };
 })();
 
 /* ===== 앱 상태 ===== */
 const $ = id => document.getElementById(id);
-const cv = $("cv"), ctx = cv.getContext("2d");
+const cv = $("cv");
+let ctx = cv.getContext("2d");
 let entities = [], nextId = 1;
 let layers = [{ name: "0", color: 7, on: true, frozen: false, locked: false }], curLayer = "0";
 let blocks = {}, bedit = null; // bedit = 블록 편집기 상태
@@ -1175,7 +1314,15 @@ function render() {
   const o = w2s({ x: 0, y: 0 });
   ctx.strokeStyle = colors.axisx; ctx.beginPath(); ctx.moveTo(0, o.y); ctx.lineTo(W, o.y); ctx.stroke();
   ctx.strokeStyle = colors.axisy; ctx.beginPath(); ctx.moveTo(o.x, 0); ctx.lineTo(o.x, H); ctx.stroke();
-  // 엔티티
+  drawEntities();
+  syncLayerSelect();
+  // 미리보기
+  const ov = overlay();
+  if (ov) { ctx.strokeStyle = colors.preview; ctx.setLineDash([4, 3]); ov.forEach(drawEntity); ctx.setLineDash([]); }
+  drawMarks();
+}
+// 도면 객체 (화면과 플롯이 함께 씀)
+function drawEntities() {
   ctx.lineWidth = 1.2;
   for (const e0 of entities) {
     if (!isVisible(e0)) continue;
@@ -1191,10 +1338,8 @@ function render() {
   }
   ctx.globalAlpha = 1;
   ctx.setLineDash([]);
-  syncLayerSelect();
-  // 미리보기
-  const ov = overlay();
-  if (ov) { ctx.strokeStyle = colors.preview; ctx.setLineDash([4, 3]); ov.forEach(drawEntity); ctx.setLineDash([]); }
+}
+function drawMarks() {
   // 선택 상자: 왼→오 윈도우(실선, 파랑) / 오→왼 걸침(점선, 초록)
   if (selBox) {
     const { a, b } = selBox, win = b.x >= a.x, col = win ? colors.win : colors.cross;
@@ -1268,10 +1413,11 @@ function setPrompt(t) { promptEl.textContent = t; }
 
 const snapshot = () => JSON.stringify({ entities, layers, curLayer, blocks });
 function restore(str) { const d = JSON.parse(str); entities = d.entities; layers = d.layers; curLayer = d.curLayer; setBlocks(d.blocks || {}); selected.clear(); refreshLayerUI(); }
-function change(fn) {
-  undoStack.push(snapshot());
+function change(fn, label) {
+  undoStack.push({ s: snapshot(), label: label || activeName || "편집" });
   if (undoStack.length > 500) undoStack.shift();
   redoStack.length = 0;
+  markDirty();
   fn();
   save(); render();
 }
@@ -1508,6 +1654,22 @@ const COMMANDS = {
     });
   },
   LAYER() { openLayers(); return null; },
+  QNEW() { newDoc(); return null; },
+  OPEN() { $("open-file").click(); return null; },
+  QSAVE() { saveDoc(); return null; },
+  SAVEAS(opt) { exportAs(opt || "mcad"); return null; },
+  EXPORTDXF() { exportAs("dxf"); return null; },
+  EXPORTSVG() { exportAs("svg"); return null; },
+  PLOT() { plotPNG(); return null; },
+  ZOOMIN() { zoomAt({ x: W / 2, y: H / 2 }, 1.5); return null; },
+  ZOOMOUT() { zoomAt({ x: W / 2, y: H / 2 }, 1 / 1.5); return null; },
+  CLOSEDOC(opt) {
+    const i = docs.findIndex(d => d.id === +opt); if (i < 0) return null;
+    if (!docs[i].dirty) { closeDoc(i); return null; }
+    return { prompt: () => `${docs[i].name}에 저장하지 않은 변경이 있습니다. 닫을까요? [예(Y)/아니오(N)] <N>:`,
+      text(t) { const k = t.toUpperCase(); if (k === "Y") { finish(); closeDoc(docs.findIndex(d => d.id === +opt)); } else if (k === "N") finish(); else log("Y 또는 N을 입력하세요."); },
+      enter() { finish(); } };
+  },
   ATTDEF() {
     let tag = null, pr = null, def = null;
     const st = {
@@ -1899,14 +2061,16 @@ const COMMANDS = {
   },
   UNDO() {
     if (!undoStack.length) return log("되돌릴 작업이 없습니다."), null;
-    redoStack.push(snapshot());
-    restore(undoStack.pop()); save(); render();
+    const u = undoStack.pop();
+    redoStack.push({ s: snapshot(), label: u.label });
+    restore(u.s); log(`명령 취소: ${u.label}`); markDirty(); save(); render();
     return null;
   },
   REDO() {
     if (!redoStack.length) return log("다시 실행할 작업이 없습니다."), null;
-    undoStack.push(snapshot());
-    restore(redoStack.pop()); save(); render();
+    const r = redoStack.pop();
+    undoStack.push({ s: snapshot(), label: r.label });
+    restore(r.s); log(`명령 복구: ${r.label}`); markDirty(); save(); render();
     return null;
   },
   ZOOM() {
@@ -1916,7 +2080,7 @@ const COMMANDS = {
     };
   },
 };
-const ALIASES = { B: "BLOCK", I: "INSERT", BE: "BEDIT", ATT: "ATTDEF", DETECT: "DETECT", DT: "TEXT", T: "MTEXT", MT: "MTEXT", DLI: "DIMLINEAR", MLD: "MLEADER", LE: "MLEADER", TB: "TABLE", ED: "TEXTEDIT", DDEDIT: "TEXTEDIT", LA: "LAYER", L: "LINE", PL: "PLINE", C: "CIRCLE", A: "ARC", REC: "RECTANG", EL: "ELLIPSE", E: "ERASE", U: "UNDO", Z: "ZOOM",
+const ALIASES = { NEW: "QNEW", SAVE: "QSAVE", PRINT: "PLOT", EXPORT: "SAVEAS", B: "BLOCK", I: "INSERT", BE: "BEDIT", ATT: "ATTDEF", DETECT: "DETECT", DT: "TEXT", T: "MTEXT", MT: "MTEXT", DLI: "DIMLINEAR", MLD: "MLEADER", LE: "MLEADER", TB: "TABLE", ED: "TEXTEDIT", DDEDIT: "TEXTEDIT", LA: "LAYER", L: "LINE", PL: "PLINE", C: "CIRCLE", A: "ARC", REC: "RECTANG", EL: "ELLIPSE", E: "ERASE", U: "UNDO", Z: "ZOOM",
   H: "HATCH", BH: "HATCH", F: "FILLET", CHA: "CHAMFER", S: "STRETCH", AR: "ARRAY",
   M: "MOVE", CO: "COPY", CP: "COPY", RO: "ROTATE", SC: "SCALE", MI: "MIRROR", O: "OFFSET", TR: "TRIM", EX: "EXTEND", X: "EXPLODE" };
 
@@ -2303,7 +2467,8 @@ cmdInput.addEventListener("compositionend", () => {
 document.addEventListener("keydown", ev => {
   if (ev.key === "Escape") {
     ev.preventDefault();
-    const m = openMenu(); if (m) { closeMenus(); m.btn.focus(); return; }
+    const m = openMenu(); if (m) { closeMenus(); if (m.btn) m.btn.focus(); return; }
+    closeSlides(false);
     cmdInput.value = ""; esc(); cmdInput.focus(); return;
   }
   if (ev.key === "F3") { ev.preventDefault(); setSnap(!snapOn); return; }
@@ -2312,6 +2477,8 @@ document.addEventListener("keydown", ev => {
   const inField = /INPUT|SELECT|TEXTAREA/.test(ev.target.tagName) && !(ev.target === cmdInput && cmdInput.value === "");
   if ((ev.ctrlKey || ev.metaKey) && !inField) {
     const k = ev.key.toLowerCase();
+    if (k === "s") { ev.preventDefault(); saveDoc(); return; }
+    if (k === "o") { ev.preventDefault(); $("open-file").click(); return; }
     if (k === "z" && !ev.shiftKey) { ev.preventDefault(); if (cmd) esc(); run("U"); return; }
     if (k === "y" || (k === "z" && ev.shiftKey)) { ev.preventDefault(); if (cmd) esc(); run("REDO"); return; }
   }
@@ -2358,9 +2525,18 @@ const ICON = {
   block: '<rect x="4" y="4" width="16" height="16"/><path d="M4 12h16M12 4v16"/>',
   bedit: '<rect x="4" y="4" width="12" height="12"/><path d="m14 20 6-6-2-2-6 6v2z"/>',
   attdef: '<path d="M4 7h16M4 12h10"/><path d="M15 15h6v5h-6z"/>',
+  open: '<path d="M3 7h6l2 2h10v10H3z"/><path d="M3 11h18"/>',
+  save: '<path d="M4 4h13l3 3v13H4z"/><path d="M8 4v5h8V4M8 20v-6h8v6"/>',
+  plot: '<path d="M6 9V3h12v6M6 17H3V9h18v8h-3"/><path d="M6 14h12v7H6z"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+  redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>',
+  zoomext: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><rect x="9" y="9" width="6" height="6"/>',
+  zoomin: '<circle cx="10" cy="10" r="6"/><path d="m15 15 6 6M7 10h6M10 7v6"/>',
+  zoomout: '<circle cx="10" cy="10" r="6"/><path d="m15 15 6 6M7 10h6"/>',
+  pin: '<path d="M9 3h6l-1 6 3 3H7l3-3zM12 12v9"/>',
   attedit: '<path d="M4 6h10M4 11h7M4 16h5"/><path d="m14 20 6-6-2-2-6 6v2z"/>',
 };
-const RIBBON = [
+const RIBBON_HOME = [
   { title: "그리기", large: [
       { cmd: "LINE", label: "선", icon: "line", key: "L" },
       { cmd: "PLINE", label: "폴리선", icon: "pline", key: "PL" },
@@ -2369,7 +2545,8 @@ const RIBBON = [
     small: [
       { cmd: "RECTANG", label: "직사각형", icon: "rect", key: "REC" },
       { cmd: "ELLIPSE", label: "타원", icon: "ellipse", key: "EL", menu: [["center", "중심"], ["axis", "축, 끝점"]] },
-      { cmd: "HATCH", label: "해치", icon: "hatch", key: "H" }] },
+      { cmd: "HATCH", label: "해치", icon: "hatch", key: "H" }],
+    more: [{ cmd: "ARC", label: "호 (3점)", icon: "arc", key: "A" }] },
   { title: "수정", small: [
       { cmd: "MOVE", label: "이동", icon: "move", key: "M" }, { cmd: "COPY", label: "복사", icon: "copy", key: "CO" }, { cmd: "STRETCH", label: "신축", icon: "stretch", key: "S" },
       { cmd: "ROTATE", label: "회전", icon: "rotate", key: "RO" }, { cmd: "MIRROR", label: "대칭", icon: "mirror", key: "MI" }, { cmd: "SCALE", label: "축척", icon: "scale", key: "SC" },
@@ -2409,7 +2586,7 @@ function buildButton(it, size) {
   if (it.menu) {
     const id = "menu-" + it.cmd;
     const drop = el("button", { type: "button", class: "drop", "data-menu-for": it.cmd, "aria-haspopup": "menu", "aria-expanded": "false", "aria-controls": id, "aria-label": it.label + " 옵션", text: "▾" });
-    const menu = el("div", { class: "menu", id, role: "menu", hidden: "" });
+    const menu = el("div", { class: "menu", id, role: "menu", hidden: "", "data-ribbon": "" });
     for (const [opt, label] of it.menu) {
       const isCmd = opt === opt.toUpperCase() && (COMMANDS[opt] || TODO[opt]);
       menu.appendChild(el("button", { type: "button", role: "menuitem", "data-mcmd": isCmd ? opt : it.cmd, "data-opt": isCmd ? "" : opt, text: label }));
@@ -2419,9 +2596,40 @@ function buildButton(it, size) {
   }
   return wrap;
 }
+const TABS = {
+  "홈": RIBBON_HOME,
+  "삽입": [
+    { title: "블록", large: [{ cmd: "INSERT", label: "삽입", icon: "insert", key: "I", menu: [] }], small: [{ cmd: "BLOCK", label: "작성", icon: "block", key: "B" }, { cmd: "BEDIT", label: "편집", icon: "bedit", key: "BE" }, { cmd: "EATTEDIT", label: "속성 편집", icon: "attedit" }] },
+    { title: "블록 정의", large: [{ cmd: "BLOCK", label: "블록 작성", icon: "block", key: "B" }], small: [{ cmd: "ATTDEF", label: "속성 정의", icon: "attdef", key: "ATT" }, { cmd: "DETECT", label: "탐지", icon: "detect" }] },
+    { title: "가져오기", large: [{ cmd: "OPEN", label: "DXF 열기", icon: "open" }] },
+  ],
+  "주석": [
+    { title: "문자", large: [{ cmd: "MTEXT", label: "여러 줄 문자", icon: "text", key: "T" }], small: [{ cmd: "TEXT", label: "단일 행", icon: "text", key: "DT" }, { cmd: "TEXTEDIT", label: "문자 편집", icon: "attedit", key: "ED" }] },
+    { title: "치수", large: [{ cmd: "DIM", label: "치수", icon: "dim", key: "DIM" }], small: [{ cmd: "DIMLINEAR", label: "선형", icon: "dimlinear", key: "DLI" }] },
+    { title: "지시선", large: [{ cmd: "MLEADER", label: "다중 지시선", icon: "leader", key: "MLD" }] },
+    { title: "테이블", large: [{ cmd: "TABLE", label: "테이블", icon: "table", key: "TB" }] },
+  ],
+  "뷰": [
+    { title: "탐색", large: [{ cmd: "ZOOM_E", label: "전체 보기", icon: "zoomext" }], small: [{ cmd: "ZOOMIN", label: "확대", icon: "zoomin" }, { cmd: "ZOOMOUT", label: "축소", icon: "zoomout" }] },
+    { title: "팔레트", large: [{ cmd: "LAYER", label: "도면층 특성", icon: "layer", key: "LA" }, { cmd: "DETECT", label: "탐지", icon: "detect" }] },
+  ],
+  "관리": [
+    { title: "정리", large: [{ cmd: "UNDO", label: "명령 취소", icon: "undo" }, { cmd: "REDO", label: "명령 복구", icon: "redo" }] },
+  ],
+  "출력": [
+    { title: "플롯", large: [{ cmd: "PLOT", label: "플롯", icon: "plot" }] },
+    { title: "내보내기", large: [{ cmd: "EXPORTDXF", label: "DXF", icon: "save" }, { cmd: "EXPORTSVG", label: "SVG", icon: "save" }, { cmd: "PLOT", label: "PNG", icon: "plot" }] },
+  ],
+};
 function buildRibbon() {
   const rb = $("ribbon");
-  for (const p of RIBBON) {
+  closeSlides(true);
+  document.querySelectorAll(".menu[data-ribbon], .slide").forEach(m => m.remove());
+  rb.replaceChildren();
+  rb.setAttribute("aria-label", curTab + " 리본");
+  const panels = TABS[curTab];
+  if (!panels) { rb.appendChild(el("div", { class: "ribbon-empty", text: `${curTab} 탭의 기능은 미니 CAD에 없습니다. 홈·삽입·주석·뷰·관리·출력 탭을 사용하세요.` })); return; }
+  for (const p of panels) {
     const body = el("div", { class: "pbody" });
     for (const it of p.large || []) body.appendChild(buildButton(it, "L"));
     const smalls = el("div", { class: "smalls" });
@@ -2438,15 +2646,54 @@ function buildRibbon() {
       smalls.appendChild(el("div", { class: "layer" }, [sel]));
     }
     for (const it of p.small || []) smalls.appendChild(buildButton(it, "S"));
-    body.appendChild(smalls);
-    rb.appendChild(el("section", { class: "panel", "aria-label": p.title }, [body, el("div", { class: "ptitle", text: p.title })]));
+    if (smalls.children.length) body.appendChild(smalls);
+    let title;
+    if (p.more) {
+      const id = "slide-" + p.title;
+      title = el("button", { type: "button", class: "ptitle", "data-panel": p.title, "aria-expanded": "false", "aria-controls": id, text: p.title });
+      const more = el("div", { class: "smalls" });
+      for (const it of p.more) more.appendChild(buildButton(it, "S"));
+      const pin = el("button", { type: "button", class: "pin", "aria-pressed": "false", title: "펼친 패널 고정", "aria-label": "펼친 패널 고정" }, [iconEl("pin")]);
+      const slide = el("div", { class: "slide", id, hidden: "", role: "group", "aria-label": p.title + " 추가 도구" }, [more, pin]);
+      pin.addEventListener("click", () => pin.setAttribute("aria-pressed", String(pin.getAttribute("aria-pressed") !== "true")));
+      title.addEventListener("click", () => toggleSlide(title, slide));
+      document.body.appendChild(slide);
+    } else title = el("div", { class: "ptitle", text: p.title });
+    rb.appendChild(el("section", { class: "panel", "aria-label": p.title }, [body, title]));
   }
+  refreshLayerUI();
+}
+function toggleSlide(title, slide) {
+  const open = slide.hidden;
+  closeSlides(true);
+  if (!open) return;
+  const r = title.closest(".panel").getBoundingClientRect();
+  slide.style.left = Math.max(4, Math.min(r.left, innerWidth - 260)) + "px"; slide.style.top = r.bottom + "px";
+  slide.style.minWidth = r.width + "px";
+  slide.hidden = false; title.setAttribute("aria-expanded", "true");
+}
+// force=true: 고정된 것도 닫음
+function closeSlides(force) {
+  document.querySelectorAll(".slide").forEach(sl => {
+    if (!force && sl.querySelector(".pin[aria-pressed='true']")) return;
+    sl.hidden = true;
+    const t = document.querySelector(`[aria-controls="${sl.id}"]`); if (t) t.setAttribute("aria-expanded", "false");
+  });
 }
 function refreshInsertMenu() {
   const m = $("menu-INSERT"); if (!m) return;
   const names = Object.keys(blocks);
   m.replaceChildren(...(names.length ? names.map(n => el("button", { type: "button", role: "menuitem", "data-mcmd": "INSERT", "data-opt": n, text: n }))
     : [el("button", { type: "button", role: "menuitem", disabled: "", text: "정의된 블록이 없습니다" })]));
+}
+function refreshHistoryMenu(kind) {
+  const st = kind === "UNDO" ? undoStack : redoStack, m = $("menu-" + kind);
+  const items = st.slice(-15).reverse();
+  m.replaceChildren(...(items.length ? items.map((u, k) => {
+    const b = el("button", { type: "button", role: "menuitem", text: `${k + 1}. ${u.label}` });
+    b.addEventListener("click", () => { closeMenus(); if (cmd) esc(); for (let j = 0; j <= k; j++) start(kind); cmdInput.focus(); });
+    return b;
+  }) : [el("button", { type: "button", role: "menuitem", disabled: "", text: kind === "UNDO" ? "취소할 명령이 없습니다" : "복구할 명령이 없습니다" })]));
 }
 function openMenu() {
   const m = document.querySelector(".menu:not([hidden])");
@@ -2457,7 +2704,7 @@ function closeMenus() {
   document.querySelectorAll("[data-menu-for]").forEach(b => b.setAttribute("aria-expanded", "false"));
 }
 function runFromUI(name, opt) {
-  closeMenus();
+  closeMenus(); closeSlides(false);
   if (TODO[name]) { todoNotice(name); cmdInput.focus(); return; }
   if (cmd) esc();
   if (name === "ZOOM_E") { log(`${IDLE} ZOOM 전체`); zoomExtents(); }
@@ -2471,7 +2718,10 @@ document.addEventListener("click", ev => {
     closeMenus();
     if (!wasOpen) {
       if (drop.dataset.menuFor === "INSERT") refreshInsertMenu();
-      const r = drop.closest(".big, .sm").getBoundingClientRect();
+      if (drop.dataset.menuFor === "UNDO" || drop.dataset.menuFor === "REDO") refreshHistoryMenu(drop.dataset.menuFor);
+      if (drop.dataset.menuFor === "DOCS") $("menu-DOCS").replaceChildren(...docs.map((d, i) => {
+        const b = el("button", { type: "button", role: "menuitem", text: d.name + (d.dirty ? "*" : "") }); b.addEventListener("click", () => { closeMenus(); switchDoc(i); }); return b; }));
+      const r = (drop.closest(".big, .sm, .qdrop") || drop).getBoundingClientRect();
       m.style.left = Math.max(4, Math.min(r.left, innerWidth - 200)) + "px"; m.style.top = r.bottom + 2 + "px";
       m.hidden = false; drop.setAttribute("aria-expanded", "true");
       m.querySelector("button").focus();
@@ -2483,6 +2733,7 @@ document.addEventListener("click", ev => {
   const b = ev.target.closest("[data-cmd]");
   if (b) { runFromUI(b.dataset.cmd); return; }
   if (!ev.target.closest(".menu")) closeMenus();
+  if (!ev.target.closest(".slide, .ptitle")) closeSlides(false);
 });
 // 메뉴 안에서 위/아래 화살표
 document.addEventListener("keydown", ev => {
@@ -2492,9 +2743,6 @@ document.addEventListener("keydown", ev => {
   const items = [...m.querySelectorAll("button")], i = items.indexOf(ev.target);
   items[(i + (ev.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus();
 });
-document.querySelectorAll(".tab[data-tab]").forEach(t => t.addEventListener("click", () => {
-  log(`${t.dataset.tab} 탭은 아직 준비 중입니다. 지금은 홈 탭을 사용하세요.`); cmdInput.focus();
-}));
 
 /* ===== 도면층 UI ===== */
 const COLOR_NAMES = { 1: "빨간색", 2: "노란색", 3: "초록색", 4: "하늘색", 5: "파란색", 6: "자홍색", 7: "흰색/검은색", 8: "회색", 9: "밝은 회색" };
@@ -2599,60 +2847,182 @@ function closeBedit(saveIt) {
 $("bedit-save").addEventListener("click", () => closeBedit(true));
 $("bedit-close").addEventListener("click", () => closeBedit(false));
 
+/* ===== 도면(문서) 탭 ===== */
+let docs = [], curDoc = 0, docSeq = 1, startShown = false;
+function emptyLayers() { return [{ name: "0", color: 7, on: true, frozen: false, locked: false }]; }
+function markDirty() { if (docs[curDoc] && !docs[curDoc].dirty) { docs[curDoc].dirty = true; renderDocTabs(); } }
+function stashDoc() {
+  const d = docs[curDoc]; if (!d) return;
+  Object.assign(d, { entities, layers, curLayer, blocks: { ...blocks }, undo: undoStack.slice(), redo: redoStack.slice(), view: { ...view } });
+}
+function useDoc(i) {
+  const d = docs[i];
+  curDoc = i;
+  entities = d.entities; layers = d.layers; curLayer = d.curLayer; setBlocks(d.blocks || {});
+  undoStack.length = 0; undoStack.push(...(d.undo || [])); redoStack.length = 0; redoStack.push(...(d.redo || []));
+  nextId = entities.reduce((m, e) => Math.max(m, e.id + 1), 1);
+  selected.clear(); selBox = null;
+  refreshLayerUI(); renderDocTabs();
+  if (d.view) Object.assign(view, d.view); else zoomExtents();
+  render();
+}
+function switchDoc(i) {
+  if (bedit) { log("블록 편집기를 먼저 닫으세요."); return; }
+  if (cmd) esc();
+  showStart(false);
+  if (i === curDoc) return;
+  stashDoc(); useDoc(i); save();
+}
+function addDoc(d) {
+  if (bedit) { log("블록 편집기를 먼저 닫으세요."); return; }
+  if (cmd) esc();
+  stashDoc(); docs.push(d); showStart(false); useDoc(docs.length - 1); save();
+}
+function nextName() { let n = 1; while (docs.some(d => d.name === "Drawing" + n)) n++; return "Drawing" + n; }
+function newDoc() {
+  addDoc({ id: docSeq++, name: nextName(), entities: [], layers: emptyLayers(), curLayer: "0", blocks: {}, dirty: false, view: null });
+  log(`${docs[curDoc].name}을(를) 새로 만들었습니다.`);
+}
+function closeDoc(i) {
+  if (bedit) { log("블록 편집기를 먼저 닫으세요."); return; }
+  if (cmd) esc();
+  stashDoc();
+  const name = docs[i].name;
+  docs.splice(i, 1);
+  if (!docs.length) { docs.push({ id: docSeq++, name: nextName(), entities: [], layers: emptyLayers(), curLayer: "0", blocks: {}, dirty: false }); showStart(true); }
+  useDoc(Math.min(i, docs.length - 1)); save();
+  log(`${name}을(를) 닫았습니다.`);
+}
+function saveDoc() { save(); if (docs[curDoc]) { docs[curDoc].dirty = false; save(); renderDocTabs(); log(`${docs[curDoc].name}을(를) 저장했습니다.`); } }
+function showStart(on) {
+  startShown = on; $("startpage").hidden = !on; renderDocTabs();
+  if (on) $("startpage").querySelector(".recent").replaceChildren(...docs.map((d, i) => {
+    const b = el("button", { type: "button", "data-recent": i }, [el("strong", { text: d.name }), el("div", { text: `객체 ${d === docs[curDoc] ? entities.length : d.entities.length}개` })]);
+    b.addEventListener("click", () => switchDoc(i));
+    return b;
+  }));
+}
+function renderDocTabs() {
+  const list = $("doctab-list"); if (!list) return;
+  list.replaceChildren(...docs.map((d, i) => {
+    const t = el("div", { class: "doctab" + (i === curDoc && !startShown ? " active" : ""), "data-doc": d.id, role: "tab", "aria-selected": String(i === curDoc && !startShown) });
+    const b = el("button", { type: "button", text: d.name + (d.dirty ? "*" : "") });
+    b.addEventListener("click", () => switchDoc(docs.indexOf(d)));
+    const x = el("button", { type: "button", class: "close", "aria-label": `${d.name} 닫기`, title: "닫기", text: "×" });
+    x.addEventListener("click", ev => { ev.stopPropagation(); runFromUI("CLOSEDOC", String(d.id)); });
+    t.append(b, x); return t;
+  }));
+  document.querySelector(".doctab.start").classList.toggle("active", startShown);
+  const d = docs[curDoc];
+  if (d) $("doc-title").textContent = `미니 CAD  ${d.name}${d.dirty ? "*" : ""}`;
+}
+document.querySelector("[data-start]").addEventListener("click", () => { if (cmd) esc(); showStart(true); });
+
 /* ===== 저장 / 내보내기 ===== */
 const KEY = "minicad.v1";
-save = () => { try { localStorage.setItem(KEY, JSON.stringify({ entities: bedit ? bedit.main : entities, layers, curLayer, blocks })); } catch (e) { /* 저장 공간 부족 등은 무시 */ } };
-function load() {
-  let data = null;
-  try { data = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { data = null; }
+save = () => {
+  try {
+    stashDoc();
+    const pack = docs.map((d, i) => ({ id: d.id, name: d.name, dirty: !!d.dirty, curLayer: d.curLayer, layers: d.layers, blocks: d.blocks,
+      entities: i === curDoc && bedit ? bedit.main : d.entities }));
+    localStorage.setItem(KEY, JSON.stringify({ docs: pack, cur: curDoc }));
+  } catch (e) { /* 저장 공간 부족 등은 무시 */ }
+};
+// 저장된 한 도면 데이터를 검사해 안전한 형태로
+function sanitize(data) {
   const bl = {};
   if (data && data.blocks && typeof data.blocks === "object") for (const [n, d] of Object.entries(data.blocks))
     if (d && Array.isArray(d.ents)) bl[n] = { ents: d.ents.filter(c => c && CAD.TYPES[c.type] && CAD.TYPES[c.type].valid(c)) };
-  setBlocks(bl);
-  const valid = e => e && typeof e.id === "number" && CAD.TYPES[e.type] && CAD.TYPES[e.type].valid(e) && (e.type !== "insert" || bl[e.name]);
-  entities = data && Array.isArray(data.entities) ? data.entities.filter(valid) : [];
+  const valid = e => e && typeof e.id === "number" && CAD.TYPES[e.type] && CAD.TYPES[e.type].valid(e) && (e.type !== "insert" || Object.prototype.hasOwnProperty.call(bl, e.name));
+  const ents = data && Array.isArray(data.entities) ? data.entities.filter(valid) : [];
   const okL = l => l && typeof l.name === "string" && l.name && CAD.ACI.hasOwnProperty(l.color);
   const ls = data && Array.isArray(data.layers) ? data.layers.filter(okL).map(l => ({ name: l.name, color: l.color, on: l.on !== false, frozen: !!l.frozen, locked: !!l.locked })) : [];
   if (!ls.some(l => l.name === "0")) ls.unshift({ name: "0", color: 7, on: true, frozen: false, locked: false });
-  layers = ls;
-  curLayer = data && layers.some(l => l.name === data.curLayer && !l.frozen) ? data.curLayer : "0";
-  for (const e of entities) if (!layers.some(l => l.name === e.layer)) e.layer = "0";
-  nextId = entities.reduce((m, e) => Math.max(m, e.id + 1), 1);
+  const cl = data && ls.some(l => l.name === data.curLayer && !l.frozen) ? data.curLayer : "0";
+  for (const e of ents) if (!ls.some(l => l.name === e.layer)) e.layer = "0";
+  return { entities: ents, layers: ls, curLayer: cl, blocks: bl };
 }
-async function download(name, text, type) {
+function load() {
+  let data = null;
+  try { data = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { data = null; }
+  docs = [];
+  if (data && Array.isArray(data.docs)) data.docs.forEach(d => docs.push({ id: docSeq++, name: typeof d.name === "string" && d.name ? d.name : nextName(), dirty: !!d.dirty, ...sanitize(d) }));
+  else if (data && Array.isArray(data.entities)) docs.push({ id: docSeq++, name: "Drawing1", dirty: false, ...sanitize(data) }); // 예전 형식
+  if (!docs.length) docs.push({ id: docSeq++, name: "Drawing1", dirty: false, ...sanitize(null) });
+  const i = data && Number.isInteger(data.cur) && data.cur >= 0 && data.cur < docs.length ? data.cur : 0;
+  useDoc(i);
+}
+async function download(name, data, type) {
+  const blob = data instanceof Blob ? data : new Blob([data], { type });
   // Claude artifact 안에서는 일반 다운로드가 막혀 있어 플랫폼 기능을 씀
   if (window.claude && window.claude.use) {
     let dl = null;
     try { dl = await window.claude.use("downloads"); } catch (e) { dl = null; }
     if (dl) {
-      try { await dl.save({ filename: name, data: text }); log(`${name} 로 내보냈습니다.`); }
+      try { await dl.save({ filename: name, data: typeof data === "string" ? data : blob }); log(`${name} 로 내보냈습니다.`); }
       catch (e) { log("내보내기가 취소되었습니다."); }
       return;
     }
   }
-  const url = URL.createObjectURL(new Blob([text], { type }));
+  const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   log(`${name} 로 내보냈습니다.`);
 }
 const exportEnts = () => bedit ? bedit.main : entities; // 블록 편집기 안에서도 원래 도면을 내보냄
-$("btn-svg").addEventListener("click", () => { download("drawing.svg", CAD.toSVG(exportEnts(), layers), "image/svg+xml"); cmdInput.focus(); });
-$("btn-dxf").addEventListener("click", () => { download("drawing.dxf", CAD.toDXF(exportEnts(), layers), "application/dxf"); cmdInput.focus(); });
-$("btn-new").addEventListener("click", () => {
-  // 확인창 대신 되돌리기로 복구 (artifact 안에서는 confirm이 막혀 있음)
-  if (entities.length) {
-    if (cmd) esc();
-    change(() => { entities = []; });
-    selected.clear(); log("새 도면을 시작했습니다. 실수였다면 U로 되돌리세요.");
+function docName() { return (docs[curDoc] && docs[curDoc].name) || "drawing"; }
+function exportAs(kind) {
+  const ents = exportEnts(), n = docName();
+  if (kind === "dxf") download(n + ".dxf", CAD.toDXF(ents, layers), "application/dxf");
+  else if (kind === "svg") download(n + ".svg", CAD.toSVG(ents, layers), "image/svg+xml");
+  else download(n + ".mcad", JSON.stringify({ format: "minicad", version: 1, entities: ents, layers, curLayer, blocks }), "application/json");
+}
+// 플롯: 도면 전체를 흰 바탕 PNG로
+function plotPNG() {
+  const ents = exportEnts(), ex = CAD.extents(ents);
+  if (!ex) return log("플롯할 객체가 없습니다.");
+  const pad = 20, maxPx = 2400, w = Math.max(ex.maxX - ex.minX, 1e-6), h = Math.max(ex.maxY - ex.minY, 1e-6);
+  const sc = Math.min((maxPx - pad * 2) / w, (maxPx - pad * 2) / h), PW = Math.ceil(w * sc + pad * 2), PH = Math.ceil(h * sc + pad * 2);
+  const oc = document.createElement("canvas"); oc.width = PW; oc.height = PH;
+  const saved = { ctx, view: { ...view }, colors: { ...colors }, entities, sel: new Set(selected) };
+  ctx = oc.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, PW, PH);
+  Object.assign(view, { scale: sc, ox: pad - ex.minX * sc, oy: pad + ex.maxY * sc });
+  colors.ent = "#000"; colors.sel = "#000"; entities = ents; selected.clear();
+  try { drawEntities(); } finally {
+    ctx = saved.ctx; Object.assign(view, saved.view); colors = saved.colors; entities = saved.entities; saved.sel.forEach(i => selected.add(i));
+  }
+  oc.toBlob(b => { if (b) download(docName() + ".png", b, "image/png"); else log("플롯을 만들지 못했습니다."); }, "image/png");
+}
+// 열기: .mcad(JSON) 또는 DXF
+$("open-file").addEventListener("change", async () => {
+  const f = $("open-file").files[0]; $("open-file").value = "";
+  if (!f) return;
+  const text = await f.text(), base = f.name.replace(/\.[^.]+$/, "") || "도면";
+  let d;
+  if (/\.dxf$/i.test(f.name)) { const r = CAD.parseDXF(text); d = sanitize(r.data); if (r.skipped) log(`지원하지 않는 객체 ${r.skipped}개는 건너뛰었습니다.`); }
+  else { let j = null; try { j = JSON.parse(text); } catch (e) { j = null; } if (!j || !Array.isArray(j.entities)) return log("열 수 없는 파일입니다."); d = sanitize(j); }
+  let name = base, k = 2; while (docs.some(x => x.name === name)) name = `${base} (${k++})`;
+  addDoc({ id: docSeq++, name, dirty: false, ...d, view: null });
+  zoomExtents(); log(`${f.name}을(를) 열었습니다. 객체 ${entities.length}개.`);
+});
+let curTab = "홈", ribbonMin = false;
+function setRibbonMin(v) {
+  ribbonMin = v; $("ribbon").hidden = v; $("ribbon-min").setAttribute("aria-pressed", String(v));
+  $("tab-home").setAttribute("aria-expanded", String(curTab === "홈" && !v)); closeSlides(true);
+}
+document.querySelectorAll(".tab[data-tab]").forEach(t => t.addEventListener("click", () => {
+  const name = t.dataset.tab;
+  if (name === curTab) setRibbonMin(!ribbonMin); // 현재 탭을 다시 누르면 리본 접기/펴기
+  else {
+    curTab = name;
+    document.querySelectorAll(".tab[data-tab]").forEach(x => x.setAttribute("aria-current", String(x === t)));
+    buildRibbon(); setRibbonMin(false);
+    if (!TABS[name]) log(`${name} 탭의 기능은 미니 CAD에 없습니다.`);
   }
   cmdInput.focus();
-});
-$("tab-home").addEventListener("click", () => {
-  const r = $("ribbon"), open = r.hidden;
-  r.hidden = !open; $("tab-home").setAttribute("aria-expanded", open);
-  cmdInput.focus();
-});
+}));
+$("ribbon-min").addEventListener("click", () => { setRibbonMin(!ribbonMin); cmdInput.focus(); });
 $("btn-help").addEventListener("click", () => {
   const h = $("help"), open = h.hidden;
   h.hidden = !open; $("btn-help").setAttribute("aria-expanded", open);
@@ -2666,7 +3036,6 @@ $("btn-help").addEventListener("click", () => {
 }
 buildRibbon();
 load();
-refreshLayerUI();
 readColors();
 matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => { readColors(); render(); });
 new MutationObserver(() => { readColors(); render(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
@@ -2682,6 +3051,7 @@ Object.assign(CAD, {
   selected: () => [...selected].sort((a, b) => a - b),
   layers: () => JSON.parse(JSON.stringify(layers)), currentLayer: () => curLayer,
   blocks: () => JSON.parse(JSON.stringify(blocks)),
+  docs: () => docs.map(d => d.name), currentDoc: () => docs[curDoc] && docs[curDoc].name,
   _exportEntities: () => JSON.parse(JSON.stringify(exportEnts())),
   _setEntitiesKeep(list) { selected.clear(); entities = JSON.parse(JSON.stringify(list)); nextId = entities.reduce((m, e) => Math.max(m, e.id + 1), nextId); save(); render(); },
   boxSelect: (wa, wb) => boxSelectScreen(w2s(wa), w2s(wb)),

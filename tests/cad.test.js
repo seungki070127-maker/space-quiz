@@ -124,14 +124,16 @@ const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
   await page.reload();
   ok((await ev(() => CAD.entities())).length === 0, 'corrupt storage → empty');
   await ev(() => { CAD.run('C'); CAD.run('0,0'); CAD.run('5'); });
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#btn-dxf')]);
-  ok(dl.suggestedFilename() === 'drawing.dxf', 'DXF download');
-  const [dl2] = await Promise.all([page.waitForEvent('download'), page.click('#btn-svg')]);
-  ok(dl2.suggestedFilename() === 'drawing.svg', 'SVG download');
-  page.once('dialog', d => d.accept());
-  await page.click('#btn-new');
-  ok((await ev(() => CAD.entities())).length === 0, 'new drawing');
-  ok((await ev(() => { CAD.run('U'); return CAD.entities(); })).length === 1, 'new drawing undoable');
+  await page.click('[data-menu-for="SAVEAS"]');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#menu-SAVEAS [data-opt="dxf"]')]);
+  ok(dl.suggestedFilename() === 'Drawing1.dxf', 'DXF download');
+  await page.click('[data-menu-for="SAVEAS"]');
+  const [dl2] = await Promise.all([page.waitForEvent('download'), page.click('#menu-SAVEAS [data-opt="svg"]')]);
+  ok(dl2.suggestedFilename() === 'Drawing1.svg', 'SVG download');
+  await page.click('#qa [data-cmd="QNEW"]');
+  ok((await ev(() => CAD.entities())).length === 0 && (await page.isVisible('.doctab[data-doc] >> text=Drawing2')), 'new drawing opens a new tab');
+  await page.click('.doctab >> text=Drawing1');
+  ok((await ev(() => CAD.entities())).length === 1, 'switch back to Drawing1 keeps its objects');
 
   console.log('Final fixes');
   ok(await ev(() => CAD.parsePoint('1'.repeat(400) + ',0', null)) === null, 'parsePoint huge number → null');
@@ -285,7 +287,7 @@ const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
   await page.keyboard.press('Escape');
   // 리본
   const titles = await page.$$eval('#ribbon .ptitle', els => els.map(e => e.textContent.trim()));
-  ok(JSON.stringify(titles) === JSON.stringify(['그리기', '수정', '주석', '도면층', '블록']), 'five panels ' + titles.join(','));
+  ok(JSON.stringify(titles.slice(0, 5)) === JSON.stringify(['그리기', '수정', '주석', '도면층', '블록']), 'home panels ' + titles.join(','));
   for (const c of ['LINE', 'PLINE', 'CIRCLE', 'ARC', 'RECTANG', 'ELLIPSE', 'HATCH', 'MOVE', 'ROTATE', 'TRIM', 'ERASE', 'COPY', 'MIRROR', 'FILLET', 'EXPLODE', 'STRETCH', 'SCALE', 'ARRAY', 'OFFSET', 'TEXT', 'DIM', 'DIMLINEAR', 'MLEADER', 'TABLE', 'LAYER', 'LAYMCUR', 'LAYMCH', 'INSERT', 'DETECT', 'BLOCK', 'BEDIT', 'EATTEDIT'])
     if (!(await page.$(`#ribbon [data-cmd="${c}"]`))) ok(false, 'ribbon button ' + c);
   ok(true, 'all ribbon buttons present');
@@ -297,8 +299,13 @@ const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
   await page.click('#menu-CIRCLE [role="menuitem"]:has-text("2점")');
   ok((await ev(() => CAD.prompt())) === '원 지름의 첫 번째 끝점 지정:' && !(await page.isVisible('#menu-CIRCLE')), 'circle 2P from dropdown');
   await page.keyboard.press('Escape');
+  await page.click('.tab[data-tab="파라메트릭"]');
+  ok((await ev(() => CAD.log())).slice(-1)[0] === '파라메트릭 탭의 기능은 미니 CAD에 없습니다.', 'out-of-scope tabs explain');
   await page.click('.tab[data-tab="삽입"]');
-  ok((await ev(() => CAD.log())).slice(-1)[0] === '삽입 탭은 아직 준비 중입니다. 지금은 홈 탭을 사용하세요.', 'other tabs explain');
+  ok(await page.isVisible('#ribbon [data-cmd="INSERT"]') && !(await page.isVisible('#ribbon [data-cmd="LINE"]')), 'insert tab shows its own panels');
+  await page.click('.tab[data-tab="출력"]');
+  ok(await page.isVisible('#ribbon [data-cmd="PLOT"]'), 'output tab has plot');
+  await page.click('#tab-home');
   ok(await page.isVisible('#qa [data-cmd="UNDO"]') && await page.isVisible('#status [data-cmd="ZOOM_E"]'), 'quick access undo + status zoom');
 
   console.log('Stage 2: modify');
@@ -677,6 +684,61 @@ const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
   ents = await go(['T2']);
   ok(ents[0].tag === 'T2', 'TEXTEDIT attdef edits tag');
   ok((await ev(() => CAD.toDXF([], CAD.layers()))).includes('\nLTYPE\n2\nCONTINUOUS\n'), 'DXF has LTYPE table');
+
+  console.log('Top bar');
+  await set([]);
+  // 패널 펼치기
+  await page.click('#ribbon .ptitle[data-panel="그리기"]');
+  ok(await page.isVisible('#slide-그리기') && (await page.getAttribute('#ribbon .ptitle[data-panel="그리기"]', 'aria-expanded')) === 'true', 'panel title expands slideout');
+  await page.click('#ribbon .ptitle[data-panel="그리기"]');
+  ok(!(await page.isVisible('#slide-그리기')), 'click again closes slideout');
+  await page.click('#ribbon .ptitle[data-panel="그리기"]');
+  await page.click('#slide-그리기 .pin');
+  await page.keyboard.press('Escape');
+  ok(await page.isVisible('#slide-그리기'), 'pinned slideout stays open');
+  await page.click('#slide-그리기 .pin');
+  await page.click('#ribbon .ptitle[data-panel="그리기"]');
+  // 리본 접기
+  await page.click('#ribbon-min');
+  ok(!(await page.isVisible('#ribbon')), 'minimize ribbon');
+  await page.click('#ribbon-min');
+  ok(await page.isVisible('#ribbon'), 'restore ribbon');
+  // 명령 취소 기록
+  await go(['L', '0,0', '10,0', '', 'C', '0,0', '3', 'REC', '0,0', '5,5']);
+  await page.click('[data-menu-for="UNDO"]');
+  const hist = await page.$$eval('#menu-UNDO [role="menuitem"]', els => els.map(e => e.textContent));
+  ok(hist[0].includes('RECTANG') && hist[1].includes('CIRCLE') && hist[2].includes('LINE'), 'undo history ' + JSON.stringify(hist));
+  await page.click('#menu-UNDO [role="menuitem"] >> nth=1');
+  ok((await ev(() => CAD.entities())).length === 1, 'undo two steps from history');
+  // 저장 / 열기 / 플롯
+  await page.keyboard.press('Control+s');
+  ok(!(await page.textContent('.doctab.active')).includes('*'), 'Ctrl+S saves (no * mark)');
+  await go(['C', '9,9', '1']);
+  ok((await page.textContent('.doctab.active')).includes('*'), 'change marks tab *');
+  const [dlp] = await Promise.all([page.waitForEvent('download'), page.click('#qa [data-cmd="PLOT"]')]);
+  ok(/\.png$/.test(dlp.suggestedFilename()), 'PLOT downloads PNG');
+  const dxfText = ['0', 'SECTION', '2', 'ENTITIES', '0', 'LINE', '8', 'WALL', '10', '0', '20', '0', '11', '30', '21', '0', '0', 'CIRCLE', '8', '0', '10', '5', '20', '5', '40', '2', '0', 'LWPOLYLINE', '8', '0', '90', '3', '70', '1', '10', '0', '20', '0', '10', '4', '20', '0', '10', '4', '20', '4', '0', 'TEXT', '8', '0', '10', '1', '20', '1', '40', '2', '1', '\\U+D55C\\U+AE00', '0', 'ENDSEC', '0', 'EOF'].join('\n');
+  await page.setInputFiles('#open-file', { name: 'plan.dxf', mimeType: 'text/plain', buffer: Buffer.from(dxfText) });
+  await page.waitForFunction(() => document.querySelector('.doctab.active') && document.querySelector('.doctab.active').textContent.includes('plan'));
+  ents = await ev(() => CAD.entities());
+  ok(ents.length === 4 && ents[0].layer === 'WALL' && ents[2].type === 'pline' && ents[2].closed && ents[3].value === '한글', 'OPEN DXF into new tab');
+  await page.click('[data-menu-for="SAVEAS"]');
+  const [dlm] = await Promise.all([page.waitForEvent('download'), page.click('#menu-SAVEAS [data-opt="mcad"]')]);
+  ok(dlm.suggestedFilename() === 'plan.mcad', 'SAVEAS mcad');
+  await page.setInputFiles('#open-file', { name: 'copy.mcad', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ entities: [{ id: 1, type: 'line', x1: 0, y1: 0, x2: 1, y2: 1 }] })) });
+  await page.waitForFunction(() => document.querySelector('.doctab.active').textContent.includes('copy'));
+  ok((await ev(() => CAD.entities())).length === 1, 'OPEN mcad');
+  // 시작 탭, 닫기, 새로고침 후 유지
+  await page.click('.doctab.start');
+  ok(await page.isVisible('#startpage'), 'start tab shows start page');
+  await page.click('#startpage .recent >> text=plan');
+  ok(!(await page.isVisible('#startpage')) && (await ev(() => CAD.entities())).length === 4, 'open recent from start page');
+  await page.reload();
+  ok((await page.$$('.doctab[data-doc]')).length >= 3, 'documents persist across reload');
+  const nDocs = (await page.$$('.doctab[data-doc]')).length;
+  await page.click('.doctab.active .close');
+  await ev(() => { if (/닫을까요/.test(CAD.prompt())) CAD.run('Y'); });
+  ok((await page.$$('.doctab[data-doc]')).length === nDocs - 1, 'close tab');
 
   finish();
   function finish() {
