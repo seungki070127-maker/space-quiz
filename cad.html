@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>미니 CAD</title>
-<meta name="claude:search" content="오토캐드처럼 명령줄로 선과 원을 그리는 브라우저용 2D 제도 도구입니다. L, C, E 같은 명령과 @100,0 같은 좌표 입력, 객체 스냅, 직교 모드, 휠 확대·축소를 지원합니다. 모눈이 깔린 어두운 도면 화면 아래에 명령줄과 상태줄이 있습니다. CAD, drafting, AutoCAD-style drawing tool.">
+<meta name="claude:search" content="오토캐드처럼 홈 리본 버튼이나 명령줄로 선, 폴리선, 원을 그리는 브라우저용 2D 제도 도구입니다. L, C, E 같은 명령과 @100,0 같은 좌표 입력, 객체 스냅, 직교 모드, 휠 확대·축소를 지원합니다. 모눈이 깔린 어두운 도면 화면 아래에 명령줄과 상태줄이 있습니다. CAD, drafting, AutoCAD-style drawing tool.">
 <style>
 :root{
   --bg:#1e2229;--panel:#14171c;--line:#2b313b;--text:#d8dee9;--muted:#8a93a3;
@@ -30,13 +30,26 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
-body{display:grid;grid-template-rows:auto 1fr auto auto;height:100vh;background:var(--panel);color:var(--text);
+body{display:grid;grid-template-rows:auto auto 1fr auto auto;height:100vh;background:var(--panel);color:var(--text);
   font:14px/1.4 system-ui,-apple-system,"Malgun Gothic","Apple SD Gothic Neo",sans-serif}
 header{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.4rem .6rem;border-bottom:1px solid var(--line)}
 header h1{font-size:1rem;margin:0 .5rem 0 0}
 button{font:inherit;color:var(--text);background:transparent;border:1px solid var(--line);border-radius:4px;padding:.25rem .6rem;cursor:pointer}
 button:hover{border-color:var(--accent)}
 button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.grow{flex:1}
+.tab{border:none;border-bottom:2px solid transparent;border-radius:0;padding:.3rem .8rem}
+.tab[aria-expanded="true"]{border-bottom-color:var(--accent);color:var(--accent)}
+#ribbon{display:flex;flex-wrap:wrap;gap:.2rem;padding:.3rem .5rem;border-bottom:1px solid var(--line);overflow-x:auto}
+#ribbon[hidden]{display:none}
+.grp{display:flex;flex-direction:column;align-items:center;padding:0 .5rem;border-right:1px solid var(--line)}
+.grp:last-child{border-right:none}
+.btns{display:flex;gap:.15rem}
+.gl{font-size:11px;color:var(--muted);margin-top:.1rem}
+#ribbon button{display:flex;flex-direction:column;align-items:center;gap:.15rem;min-width:3.6rem;min-height:44px;padding:.3rem .4rem;border-color:transparent;font-size:12px}
+#ribbon button:hover{border-color:var(--line)}
+#ribbon button[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+#ribbon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #wrap{position:relative;min-height:0;background:var(--bg)}
 #help{position:absolute;z-index:1;top:.5rem;right:.5rem;max-width:min(26rem,calc(100% - 1rem));max-height:calc(100% - 1rem);overflow:auto;
@@ -63,16 +76,48 @@ button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);
 <body>
 <header>
   <h1>미니 CAD</h1>
+  <button id="tab-home" class="tab" type="button" aria-expanded="true" aria-controls="ribbon">홈</button>
+  <span class="grow"></span>
   <button id="btn-new" type="button">새 도면</button>
   <button id="btn-svg" type="button">SVG 내보내기</button>
   <button id="btn-dxf" type="button">DXF 내보내기</button>
   <button id="btn-help" type="button" aria-expanded="false" aria-controls="help">도움말</button>
 </header>
+<nav id="ribbon" aria-label="홈 리본">
+  <div class="grp" role="group" aria-labelledby="g-draw">
+    <div class="btns">
+      <button type="button" data-cmd="LINE" aria-pressed="false" title="선 (L)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 20 4"/><circle cx="4" cy="20" r="1.6"/><circle cx="20" cy="4" r="1.6"/></svg><span>선</span></button>
+      <button type="button" data-cmd="PLINE" aria-pressed="false" title="폴리선 (PL)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19 9 8l6 7 6-10"/></svg><span>폴리선</span></button>
+      <button type="button" data-cmd="CIRCLE" aria-pressed="false" title="원 (C)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.2"/></svg><span>원</span></button>
+    </div>
+    <span class="gl" id="g-draw">그리기</span>
+  </div>
+  <div class="grp" role="group" aria-labelledby="g-mod">
+    <div class="btns">
+      <button type="button" data-cmd="ERASE" aria-pressed="false" title="지우기 (E)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 15 9-9 7 7-6 6H8z"/><path d="M9 10l7 7M8 19h12"/></svg><span>지우기</span></button>
+    </div>
+    <span class="gl" id="g-mod">수정</span>
+  </div>
+  <div class="grp" role="group" aria-labelledby="g-edit">
+    <div class="btns">
+      <button type="button" data-cmd="UNDO" title="되돌리기 (U, Ctrl+Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span>되돌리기</span></button>
+      <button type="button" data-cmd="REDO" title="다시 실행 (Ctrl+Y)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg><span>다시 실행</span></button>
+    </div>
+    <span class="gl" id="g-edit">편집</span>
+  </div>
+  <div class="grp" role="group" aria-labelledby="g-view">
+    <div class="btns">
+      <button type="button" data-cmd="ZOOM_E" title="전체 보기 (Z → E)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><rect x="9" y="9" width="6" height="6"/></svg><span>전체 보기</span></button>
+    </div>
+    <span class="gl" id="g-view">보기</span>
+  </div>
+</nav>
 <div id="wrap">
   <section id="help" hidden aria-label="도움말">
     <h2>명령</h2>
     <dl>
       <dt>L / LINE</dt><dd>선. 점을 계속 찍으면 이어서 그립니다. 엔터로 종료.</dd>
+      <dt>PL / PLINE</dt><dd>폴리선. 점을 이어 찍어 하나의 객체로. C=닫기, U=마지막 점 취소, 엔터=종료.</dd>
       <dt>C / CIRCLE</dt><dd>원. 중심점 → 반지름(숫자 또는 클릭).</dd>
       <dt>E / ERASE</dt><dd>지우기. 객체 클릭 후 엔터. 미리 선택 후 Delete도 됩니다.</dd>
       <dt>U, Ctrl+Z</dt><dd>되돌리기</dd>
@@ -142,8 +187,19 @@ function snapCandidates(entities) {
                { x: (e.x1 + e.x2) / 2, y: (e.y1 + e.y2) / 2, kind: "mid" });
     } else if (e.type === "circle") {
       out.push({ x: e.cx, y: e.cy, kind: "center" });
+    } else if (e.type === "pline") {
+      for (const p of e.pts) out.push({ x: p.x, y: p.y, kind: "end" });
+      for (const [a, b] of segments(e)) out.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, kind: "mid" });
     }
   }
+  return out;
+}
+
+// 폴리선의 선분 목록 (닫힌 폴리선은 마지막→첫 점 포함)
+function segments(e) {
+  const out = [], p = e.pts;
+  for (let i = 1; i < p.length; i++) out.push([p[i - 1], p[i]]);
+  if (e.closed && p.length > 2) out.push([p[p.length - 1], p[0]]);
   return out;
 }
 
@@ -167,6 +223,7 @@ function extents(entities) {
   for (const e of entities) {
     if (e.type === "line") { add(e.x1, e.y1); add(e.x2, e.y2); }
     else if (e.type === "circle") { add(e.cx - e.r, e.cy - e.r); add(e.cx + e.r, e.cy + e.r); }
+    else if (e.type === "pline") e.pts.forEach(p => add(p.x, p.y));
   }
   return { minX, minY, maxX, maxY };
 }
@@ -176,6 +233,11 @@ function toDXF(entities) {
   for (const e of entities) {
     if (e.type === "line") L.push("0", "LINE", "8", "0", "10", e.x1, "20", e.y1, "30", 0, "11", e.x2, "21", e.y2, "31", 0);
     else if (e.type === "circle") L.push("0", "CIRCLE", "8", "0", "10", e.cx, "20", e.cy, "30", 0, "40", e.r);
+    else if (e.type === "pline") {
+      L.push("0", "POLYLINE", "8", "0", "66", 1, "10", 0, "20", 0, "30", 0, "70", e.closed ? 1 : 0);
+      for (const p of e.pts) L.push("0", "VERTEX", "8", "0", "10", p.x, "20", p.y, "30", 0);
+      L.push("0", "SEQEND", "8", "0");
+    }
   }
   L.push("0", "ENDSEC", "0", "EOF");
   return L.join("\n") + "\n";
@@ -185,9 +247,12 @@ function toSVG(entities) {
   const ex = extents(entities) || { minX: 0, minY: 0, maxX: 100, maxY: 100 };
   const pad = 10, w = ex.maxX - ex.minX + pad * 2, h = ex.maxY - ex.minY + pad * 2;
   const X = x => +(x - ex.minX + pad).toFixed(6), Y = y => +(ex.maxY - y + pad).toFixed(6);
-  const body = entities.map(e => e.type === "line"
-    ? `<line x1="${X(e.x1)}" y1="${Y(e.y1)}" x2="${X(e.x2)}" y2="${Y(e.y2)}"/>`
-    : `<circle cx="${X(e.cx)}" cy="${Y(e.cy)}" r="${+e.r.toFixed(6)}"/>`).join("\n");
+  const body = entities.map(e => {
+    if (e.type === "line") return `<line x1="${X(e.x1)}" y1="${Y(e.y1)}" x2="${X(e.x2)}" y2="${Y(e.y2)}"/>`;
+    if (e.type === "circle") return `<circle cx="${X(e.cx)}" cy="${Y(e.cy)}" r="${+e.r.toFixed(6)}"/>`;
+    const pts = e.pts.map(p => `${X(p.x)},${Y(p.y)}`).join(" ");
+    return e.closed ? `<polygon points="${pts}"/>` : `<polyline points="${pts}"/>`;
+  }).join("\n");
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${+w.toFixed(6)} ${+h.toFixed(6)}" fill="none" stroke="black" stroke-width="${Math.max(w, h) / 1000}" vector-effect="non-scaling-stroke">\n${body}\n</svg>\n`;
 }
 
@@ -205,7 +270,7 @@ function hangulToKeys(str) {
   });
 }
 
-return { parsePoint, hangulToKeys, snapCandidates, nearestSnap, ortho, extents, toDXF, toSVG };
+return { parsePoint, hangulToKeys, segments, snapCandidates, nearestSnap, ortho, extents, toDXF, toSVG };
 })();
 
 /* ===== 앱 상태 ===== */
@@ -273,6 +338,9 @@ function drawEntity(e) {
   } else if (e.type === "circle") {
     const c = w2s({ x: e.cx, y: e.cy });
     ctx.arc(c.x, c.y, e.r * view.scale, 0, Math.PI * 2);
+  } else if (e.type === "pline") {
+    e.pts.forEach((p, i) => { const q = w2s(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); });
+    if (e.closed) ctx.closePath();
   }
   ctx.stroke();
 }
@@ -380,16 +448,19 @@ function change(fn) {
 }
 function addEntity(e) { e.id = nextId++; entities.push(e); }
 
+function segDist(p, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy;
+  const t = L2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L2)) : 0;
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
 function hitTest(raw) {
   const tol = 6 / view.scale;
   let best = null, bd = tol;
   for (const e of entities) {
     let d;
-    if (e.type === "line") {
-      const dx = e.x2 - e.x1, dy = e.y2 - e.y1, L2 = dx * dx + dy * dy;
-      const t = L2 ? Math.max(0, Math.min(1, ((raw.x - e.x1) * dx + (raw.y - e.y1) * dy) / L2)) : 0;
-      d = Math.hypot(raw.x - (e.x1 + t * dx), raw.y - (e.y1 + t * dy));
-    } else d = Math.abs(Math.hypot(raw.x - e.cx, raw.y - e.cy) - e.r);
+    if (e.type === "line") d = segDist(raw, { x: e.x1, y: e.y1 }, { x: e.x2, y: e.y2 });
+    else if (e.type === "pline") d = Math.min(Infinity, ...CAD.segments(e).map(([a, b]) => segDist(raw, a, b)));
+    else d = Math.abs(Math.hypot(raw.x - e.cx, raw.y - e.cy) - e.r);
     if (d <= bd) { bd = d; best = e; }
   }
   return best;
@@ -430,6 +501,35 @@ const COMMANDS = {
       },
       text(t) { const p = pointFromText(t, start); if (!p) return log("잘못된 점 입력입니다."); st.point(p); },
       preview: () => start ? [{ type: "line", x1: start.x, y1: start.y, x2: mouse.w.x, y2: mouse.w.y }] : null,
+    };
+    return st;
+  },
+  PLINE() {
+    const pts = [];
+    const last = () => pts[pts.length - 1] || null;
+    const done = closed => {
+      if (pts.length >= 2) { const list = pts.map(p => ({ x: p.x, y: p.y })); change(() => addEntity({ type: "pline", pts: list, closed })); }
+      finish();
+    };
+    const st = {
+      prompt: () => pts.length ? "다음 점 지정 또는 [닫기(C)/점 취소(U)/엔터=종료]:" : "시작점 지정:",
+      base: last,
+      point(p) {
+        lastPt = p;
+        const l = last();
+        if (l && p.x === l.x && p.y === l.y) return log("같은 점은 건너뜁니다.");
+        pts.push(p);
+      },
+      text(t) {
+        const k = t.toUpperCase();
+        if (pts.length && k === "C") { if (pts.length < 3) return log("닫으려면 점이 3개 이상 필요합니다."); return done(true); }
+        if (pts.length && k === "U") { pts.pop(); lastPt = last(); return; }
+        const p = pointFromText(t, last());
+        if (!p) return log("잘못된 점 입력입니다.");
+        st.point(p);
+      },
+      enter() { done(false); },
+      preview: () => pts.length ? [{ type: "pline", pts: [...pts, mouse.w], closed: false }] : null,
     };
     return st;
   },
@@ -483,7 +583,7 @@ const COMMANDS = {
     };
   },
 };
-const ALIASES = { L: "LINE", C: "CIRCLE", E: "ERASE", U: "UNDO", Z: "ZOOM" };
+const ALIASES = { L: "LINE", PL: "PLINE", C: "CIRCLE", E: "ERASE", U: "UNDO", Z: "ZOOM" };
 
 function toggleSelect(raw) {
   const e = hitTest(raw);
@@ -499,14 +599,22 @@ function eraseSelected() {
   log(`${n}개 객체를 지웠습니다.`);
 }
 
-function finish() { cmd = null; setPrompt(IDLE); render(); }
+function finish() { cmd = null; setPrompt(IDLE); syncRibbon(); render(); }
+let activeName = null;
+function syncRibbon() {
+  if (!cmd) activeName = null;
+  document.querySelectorAll("#ribbon [data-cmd]").forEach(b => {
+    if (b.hasAttribute("aria-pressed")) b.setAttribute("aria-pressed", String(b.dataset.cmd === activeName));
+  });
+}
 function refreshPrompt() { setPrompt(cmd ? cmd.prompt() : IDLE); }
 
 function start(name) {
   lastCmd = name;
   const st = COMMANDS[name]();
   cmd = st || null;
-  refreshPrompt(); render();
+  activeName = cmd ? name : null;
+  refreshPrompt(); syncRibbon(); render();
 }
 
 function run(text) {
@@ -523,7 +631,7 @@ function run(text) {
   if (!t) { if (cmd.enter) cmd.enter(); else finish(); return; }
   if (cmd.text) cmd.text(t);
   if (cmd) refreshPrompt();
-  render();
+  syncRibbon(); render();
 }
 
 function click(raw) {
@@ -534,7 +642,7 @@ function click(raw) {
 
 function esc() {
   if (cmd) { cmd = null; log("*취소*"); }
-  selected.clear(); setPrompt(IDLE); render();
+  selected.clear(); setPrompt(IDLE); syncRibbon(); render();
 }
 
 overlay = () => (cmd && cmd.preview && mouse.inside) ? cmd.preview() : null;
@@ -602,7 +710,8 @@ function load() {
   try { data = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { data = null; }
   const valid = e => e && typeof e.id === "number" && (
     (e.type === "line" && [e.x1, e.y1, e.x2, e.y2].every(Number.isFinite)) ||
-    (e.type === "circle" && [e.cx, e.cy, e.r].every(Number.isFinite) && e.r > 0));
+    (e.type === "circle" && [e.cx, e.cy, e.r].every(Number.isFinite) && e.r > 0) ||
+    (e.type === "pline" && Array.isArray(e.pts) && e.pts.length >= 2 && e.pts.every(p => p && Number.isFinite(p.x) && Number.isFinite(p.y))));
   entities = data && Array.isArray(data.entities) ? data.entities.filter(valid) : [];
   nextId = entities.reduce((m, e) => Math.max(m, e.id + 1), 1);
 }
@@ -634,6 +743,20 @@ $("btn-new").addEventListener("click", () => {
   }
   cmdInput.focus();
 });
+$("tab-home").addEventListener("click", () => {
+  const r = $("ribbon"), open = r.hidden;
+  r.hidden = !open; $("tab-home").setAttribute("aria-expanded", open);
+  cmdInput.focus();
+});
+$("ribbon").addEventListener("click", ev => {
+  const b = ev.target.closest("[data-cmd]");
+  if (!b) return;
+  const name = b.dataset.cmd;
+  if (cmd) esc();
+  if (name === "ZOOM_E") { log(`${IDLE} ZOOM 전체`); zoomExtents(); }
+  else { log(`${IDLE} ${name}`); start(name); }
+  cmdInput.focus();
+});
 $("btn-help").addEventListener("click", () => {
   const h = $("help"), open = h.hidden;
   h.hidden = !open; $("btn-help").setAttribute("aria-expanded", open);
@@ -647,7 +770,7 @@ new MutationObserver(() => { readColors(); render(); }).observe(document.documen
 new ResizeObserver(resize).observe(cv);
 resize();
 if (entities.length) zoomExtents();
-log("명령을 입력하세요. 예: L(선), C(원), E(지우기). 도움말 버튼에서 전체 목록을 볼 수 있습니다.");
+log("위쪽 홈 리본 버튼을 누르거나 명령을 입력하세요. 예: L(선), PL(폴리선), C(원), E(지우기). 도움말 버튼에서 전체 목록을 볼 수 있습니다.");
 
 Object.assign(CAD, {
   view, w2s, s2w, zoomAt, zoomExtents, render, run, click, esc,

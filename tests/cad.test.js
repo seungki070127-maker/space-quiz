@@ -157,6 +157,57 @@ const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
   ok(await ev(() => document.activeElement.id) === 'cmd', 'focus returns to command line after help');
   await page.click('#btn-help');
 
+  console.log('Home ribbon + PLINE');
+  await ev(() => { CAD.esc(); CAD._setEntities([]); CAD.view.scale = 1; CAD.view.ox = 60; CAD.view.oy = 500; });
+  // 폴리선 코어
+  const pl = { id: 1, type: 'pline', pts: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }], closed: true };
+  const pc = await ev(e => CAD.snapCandidates([e]), pl);
+  ok(pc.some(c => c.x === 10 && c.y === 10 && c.kind === 'end') && pc.some(c => c.x === 5 && c.y === 0 && c.kind === 'mid') && pc.some(c => c.x === 5 && c.y === 5 && c.kind === 'mid'), 'pline snaps (incl. closing segment mid)');
+  const pdxf = await ev(e => CAD.toDXF([e]), pl);
+  ok(pdxf.includes('\nPOLYLINE\n') && (pdxf.match(/\nVERTEX\n/g) || []).length === 3 && pdxf.includes('\nSEQEND\n') && /\n70\n1\n/.test(pdxf), 'pline DXF');
+  ok((await ev(e => CAD.toSVG([e]), pl)).includes('<polygon'), 'closed pline SVG polygon');
+  ok(JSON.stringify(await ev(e => CAD.extents([e]), pl)) === '{"minX":0,"minY":0,"maxX":10,"maxY":10}', 'pline extents');
+  // PL 명령
+  ents = await runAll(['PL', '0,0', '@100,0', '@0,50', '']);
+  ok(ents.length === 1 && ents[0].type === 'pline' && ents[0].pts.length === 3 && !ents[0].closed, 'PL open');
+  ents = await runAll(['PL', '200,0', '@50,0', '@0,50', 'C']);
+  ok(ents.length === 2 && ents[1].closed === true && (await ev(() => CAD.prompt())) === '명령:', 'PL close with C');
+  ents = await runAll(['PL', '0,100', '@10,0', '@99,99', 'U', '@0,10', '']);
+  ok(ents.length === 3 && ents[2].pts.length === 3 && ents[2].pts[2].x === 10 && ents[2].pts[2].y === 110, 'PL U removes last point');
+  ents = await runAll(['PL', '0,300', '']);
+  ok(ents.length === 3, 'PL with one point makes nothing');
+  ents = await runAll(['U']);
+  ok(ents.length === 2, 'UNDO removes whole pline');
+  ents = await ev(() => { CAD.run('E'); CAD.click({ x: 225, y: 0 }); CAD.run(''); return CAD.entities(); });
+  ok(ents.length === 1, 'ERASE pline by clicking segment');
+  // 홈 리본
+  ok(await page.isVisible('#ribbon'), 'ribbon visible at start');
+  await page.click('#tab-home');
+  ok(!(await page.isVisible('#ribbon')) && (await page.getAttribute('#tab-home', 'aria-expanded')) === 'false', 'home tab collapses ribbon');
+  await page.click('#tab-home');
+  ok(await page.isVisible('#ribbon'), 'home tab expands ribbon');
+  await page.click('[data-cmd="PLINE"]');
+  ok((await ev(() => CAD.prompt())) === '시작점 지정:' && (await ev(() => document.activeElement.id)) === 'cmd', 'PLINE button starts command, focus to cmd');
+  ok((await page.getAttribute('[data-cmd="PLINE"]', 'aria-pressed')) === 'true', 'active command button pressed');
+  await page.click('[data-cmd="CIRCLE"]');
+  ok((await ev(() => CAD.prompt())) === '원의 중심점 지정:' && (await page.getAttribute('[data-cmd="PLINE"]', 'aria-pressed')) === 'false', 'switching command via button');
+  await page.click('[data-cmd="LINE"]');
+  ok((await ev(() => CAD.prompt())) === '첫 번째 점 지정:', 'LINE button');
+  await page.keyboard.press('Escape');
+  ok((await page.getAttribute('[data-cmd="LINE"]', 'aria-pressed')) === 'false', 'esc clears pressed');
+  const before = (await ev(() => CAD.entities())).length;
+  await page.click('[data-cmd="UNDO"]');
+  ok((await ev(() => CAD.entities())).length === before + 1, 'UNDO button');
+  await page.click('[data-cmd="REDO"]');
+  ok((await ev(() => CAD.entities())).length === before, 'REDO button');
+  await page.click('[data-cmd="ZOOM_E"]');
+  ok((await ev(() => CAD.prompt())) === '명령:', 'zoom extents button');
+  // 폴리선 저장 유지
+  await ev(() => { CAD._setEntities([]); ['PL', '0,0', '5,0', '5,5', ''].forEach(x => CAD.run(x)); });
+  await page.reload();
+  const kept = await ev(() => CAD.entities());
+  ok(kept.length === 1 && kept[0].type === 'pline', 'pline persists');
+
   finish();
   function finish() {
     ok(errors.length === 0, 'no page errors ' + errors.join(' | '));
