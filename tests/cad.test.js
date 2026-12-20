@@ -615,6 +615,69 @@ const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
   ok((await ev(() => CAD.prompt())) === '삽입점 지정 또는 [축척(S)/회전(R)]:', 'insert from dropdown');
   await page.keyboard.press('Escape');
 
+  console.log('Review fixes');
+  // 1. 도면층 이름 칸에서 Backspace는 객체를 지우지 않음
+  await set([L0]);
+  await ev(() => CAD.click({ x: 5, y: 0 }));
+  await page.click('#ribbon [data-cmd="LAYER"]');
+  await page.click('#layer-new');
+  await page.focus('#layers tr[data-name="도면층1"] input.lname');
+  await page.keyboard.press('End'); await page.keyboard.press('Backspace');
+  ok((await ev(() => CAD.entities())).length === 1 && (await page.inputValue('#layers tr[data-name="도면층1"] input.lname')) === '도면층', 'Backspace in layer name edits text, not drawing');
+  await page.click('#layers-close');
+  // 2. 블록 편집기 안에서 도면층 이름 바꾸기 → 원래 도면과 블록에도 반영
+  await set([{ ...L0, layer: '0' }]);
+  await ev(() => { CAD.run('LA'); });
+  await page.click('#layer-new'); await page.click('#layers-close');
+  await set([]);
+  await ev(() => { ['LA'].forEach(x => CAD.run(x)); });
+  await page.click('#layer-new'); await page.click('#layers-close');
+  await ev(() => CAD._setEntitiesKeep([{ id: 1, type: 'line', x1: 0, y1: 0, x2: 10, y2: 0, layer: '도면층1' }, { id: 2, type: 'circle', cx: 0, cy: 0, r: 2, layer: '도면층1' }]));
+  await ev(() => { ['B', 'K', '0,0'].forEach(x => CAD.run(x)); CAD.click({ x: 2, y: 0 }); CAD.run(''); });
+  await go(['BE', 'K']);
+  await ev(() => CAD.run('LA'));
+  await page.fill('#layers tr[data-name="도면층1"] input.lname', 'WALL');
+  await page.press('#layers tr[data-name="도면층1"] input.lname', 'Enter');
+  await page.click('#layers-close');
+  await page.click('#bedit-close');
+  ents = await ev(() => CAD.entities());
+  ok(ents.find(e => e.type === 'line').layer === 'WALL' && (await ev(() => CAD.blocks().K.ents[0].layer)) === 'WALL', 'rename layer covers main drawing + blocks');
+  await ev(() => CAD.run('LA'));
+  await page.click('#layers tr[data-name="0"] button.lcur');
+  await ev(() => CAD._setEntitiesKeep([{ id: 9, type: 'insert', name: 'K', x: 0, y: 0, sx: 1, sy: 1, rot: 0, attrs: {} }]));
+  await page.click('#layers tr[data-name="WALL"] button.ldel');
+  ok((await ev(() => CAD.layers().map(l => l.name))).includes('WALL'), 'layer used inside a block cannot be deleted');
+  await page.click('#layers-close');
+  // 3. 속성 위치
+  await set([]);
+  await go(['ATT', 'A', '', '', '0,0', 'ATT', 'B', '', '', '0,-5']);
+  await ev(() => { ['B', 'AB', '0,0'].forEach(x => CAD.run(x)); CAD.boxSelect({ x: 20, y: 10 }, { x: -1, y: -10 }); CAD.run(''); });
+  await go(['I', 'AB', '10,10', '', '']);
+  const adxf = await ev(() => CAD.toDXF(CAD.entities(), CAD.layers()));
+  const atts = adxf.split('\nATTRIB\n').slice(-2).map(t => { const m = t.match(/\n20\n([-\d.]+)\n/); return m && +m[1]; });
+  ok(atts.length === 2 && atts.includes(10) && atts.includes(5), 'ATTRIB positions follow attdefs ' + JSON.stringify(atts));
+  // 4. 특수 이름
+  await set([L0]);
+  await go(['I', 'constructor']);
+  ok((await ev(() => CAD.log())).slice(-1)[0] === '블록을 찾을 수 없습니다: constructor', 'prototype names are not blocks');
+  await ev(() => CAD.esc());
+  ents = await ev(() => { ['B', 'toString', '0,0'].forEach(x => CAD.run(x)); CAD.click({ x: 5, y: 0 }); CAD.run(''); return CAD.entities(); });
+  ok(ents[0].type === 'insert' && ents[0].name === 'toString', 'block named toString works');
+  // 5. 자기 자신 삽입 금지
+  await go(['BE', 'toString', 'I', 'toString']);
+  ok(/자기 자신/.test((await ev(() => CAD.log())).slice(-1)[0]), 'cannot insert block into itself');
+  await ev(() => CAD.esc());
+  // 8. 블록 편집기 안 내보내기 = 원래 도면
+  ok((await ev(() => CAD._exportEntities().some(e => e.type === 'insert'))), 'export in block editor uses main drawing');
+  await page.click('#bedit-close');
+  // 속성 정의 고치기, LTYPE
+  await set([{ id: 1, type: 'attdef', x: 0, y: 0, h: 5, rot: 0, tag: 'T1', prompt: 'p', def: '' }]);
+  ents = await go(['ED', { pick: { x: 2, y: 2 } }]);
+  ok((await ev(() => CAD.prompt())) === '새 문자 입력 <T1>:', 'TEXTEDIT attdef shows tag');
+  ents = await go(['T2']);
+  ok(ents[0].tag === 'T2', 'TEXTEDIT attdef edits tag');
+  ok((await ev(() => CAD.toDXF([], CAD.layers()))).includes('\nLTYPE\n2\nCONTINUOUS\n'), 'DXF has LTYPE table');
+
   finish();
   function finish() {
     ok(errors.length === 0, 'no page errors ' + errors.join(' | '));

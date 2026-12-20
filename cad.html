@@ -85,7 +85,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 #help dl{display:grid;grid-template-columns:auto 1fr;gap:.2rem .8rem;margin:0}
 #help dt{font-family:ui-monospace,Consolas,monospace;color:var(--accent)}
 #help dd{margin:0}
-#bedit-bar{position:absolute;z-index:3;top:.5rem;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;
+#bedit-bar{position:absolute;z-index:3;bottom:.5rem;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;
   padding:.35rem .7rem;background:#5b3a00;color:#ffe9b8;border-radius:6px;font-size:13px}
 #bedit-bar[hidden]{display:none}
 #bedit-bar button{color:#ffe9b8;border-color:#b8862b}
@@ -555,22 +555,36 @@ TYPES.table = annotType(e => fin(e.x, e.y, e.cw, e.rh) && e.cw > 0 && e.rh > 0 &
 
 /* ===== 블록: BLOCKS[name] = { ents: [...] } (기준점 = 원점), 삽입 = { name, x, y, sx, sy, rot, attrs } ===== */
 let BLOCKS = {};
+const hasBlock = n => Object.prototype.hasOwnProperty.call(BLOCKS, n);
 function expand(e, depth = 0) {
-  const def = BLOCKS[e.name];
+  const def = hasBlock(e.name) ? BLOCKS[e.name] : null;
   if (!def || depth > 8) return [];
   const out = [];
   for (const c0 of def.ents) {
-    let c = c0.type === "attdef" ? { type: "text", x: c0.x, y: c0.y, h: c0.h, rot: c0.rot || 0, value: (e.attrs && e.attrs[c0.tag] != null) ? e.attrs[c0.tag] : (c0.def || ""), layer: c0.layer } : c0;
-    if (e.sy < 0) c = transform(c, XF.mirror({ x: 0, y: 0 }, { x: 1, y: 0 }));
-    c = transform(c, XF.scale({ x: 0, y: 0 }, e.sx));
-    c = transform(c, XF.rotate({ x: 0, y: 0 }, e.rot || 0));
-    c = transform(c, XF.move(e.x, e.y));
-    c.layer = !c.layer || c.layer === "0" ? (e.layer || "0") : c.layer; // 도면층 0의 객체는 삽입한 도면층을 따름
+    const c = place(e, c0);
     if (c.type === "insert") out.push(...expand(c, depth + 1)); else out.push(c);
   }
   return out;
 }
-const attdefsOf = name => (BLOCKS[name] ? BLOCKS[name].ents.filter(c => c.type === "attdef") : []);
+// 블록 안의 객체 하나를 삽입 위치로 (속성 정의는 값이 든 문자로)
+function place(e, c0) {
+  let c = c0.type === "attdef" ? { type: "text", x: c0.x, y: c0.y, h: c0.h, rot: c0.rot || 0, value: (e.attrs && e.attrs[c0.tag] != null) ? e.attrs[c0.tag] : (c0.def || ""), layer: c0.layer } : c0;
+  if (e.sy < 0) c = transform(c, XF.mirror({ x: 0, y: 0 }, { x: 1, y: 0 }));
+  c = transform(c, XF.scale({ x: 0, y: 0 }, e.sx));
+  c = transform(c, XF.rotate({ x: 0, y: 0 }, e.rot || 0));
+  c = transform(c, XF.move(e.x, e.y));
+  c.layer = !c.layer || c.layer === "0" ? (e.layer || "0") : c.layer; // 도면층 0의 객체는 삽입한 도면층을 따름
+  return c;
+}
+const attdefsOf = name => (hasBlock(name) ? BLOCKS[name].ents.filter(c => c.type === "attdef") : []);
+// 블록 정의가 (중첩 포함) name을 참조하는지
+function refersTo(ents, name, seen = new Set()) {
+  for (const c of ents) if (c.type === "insert") {
+    if (c.name === name) return true;
+    if (!seen.has(c.name) && hasBlock(c.name)) { seen.add(c.name); if (refersTo(BLOCKS[c.name].ents, name, seen)) return true; }
+  }
+  return false;
+}
 TYPES.insert = {
   segs: e => expand(e).flatMap(c => segments(c)),
   snaps: e => [{ x: e.x, y: e.y, kind: "end" }, ...snapCandidates(expand(e))],
@@ -581,8 +595,7 @@ TYPES.insert = {
     const defs = attdefsOf(e.name);
     if (defs.length) {
       out.splice(2, 0); out.push("66", 1);
-      const texts = expand({ ...e, name: e.name }).filter(c => c.type === "text");
-      defs.forEach(d => { const v = e.attrs && e.attrs[d.tag] != null ? e.attrs[d.tag] : (d.def || ""), t = texts.find(x => x.value === v) || { x: e.x, y: e.y, h: d.h, rot: 0 };
+      defs.forEach(d => { const t = place(e, d), v = t.value;
         out.push("0", "ATTRIB", "8", "0", "10", f(t.x), "20", f(t.y), "30", 0, "40", f(t.h), "1", dxfStr(v), "2", dxfStr(d.tag), "70", 0, "50", f(norm(t.rot || 0) * 180 / Math.PI)); });
       out.push("0", "SEQEND", "8", "0");
     }
@@ -696,7 +709,9 @@ const fnum = n => Math.abs(n) < 1e-10 ? 0 : +n.toFixed(10);
 // 오토캐드 색상 번호(ACI) → 화면 색 (7은 배경에 따라 흰/검)
 const ACI = { 1: "#ff0000", 2: "#ffff00", 3: "#00ff00", 4: "#00ffff", 5: "#0000ff", 6: "#ff00ff", 7: null, 8: "#808080", 9: "#c0c0c0" };
 function toDXF(entities, layers = [{ name: "0", color: 7, on: true, frozen: false, locked: false }]) {
-  const L = ["0", "SECTION", "2", "TABLES", "0", "TABLE", "2", "LAYER", "70", layers.length];
+  const L = ["0", "SECTION", "2", "TABLES",
+    "0", "TABLE", "2", "LTYPE", "70", 1, "0", "LTYPE", "2", "CONTINUOUS", "70", 0, "3", "Solid line", "72", 65, "73", 0, "40", 0, "0", "ENDTAB",
+    "0", "TABLE", "2", "LAYER", "70", layers.length];
   for (const l of layers) L.push("0", "LAYER", "2", l.name, "70", (l.frozen ? 1 : 0) | (l.locked ? 4 : 0), "62", l.on ? l.color : -l.color, "6", "CONTINUOUS");
   L.push("0", "ENDTAB", "0", "ENDSEC", "0", "SECTION", "2", "BLOCKS");
   const withLayer = (part, lay) => { for (let i = 0; i < part.length - 1; i += 2) if (part[i] === "8") part[i + 1] = lay; return part; };
@@ -1015,7 +1030,7 @@ function hangulToKeys(str) {
 
 return { TYPES, TAU, norm, ang, dist, parsePoint, hangulToKeys, segments, snapCandidates, nearestSnap, ortho, extents,
          segDist, distTo, inRect, circle3p, arc3p, arcFrom, ellipsePoint, toDXF, toSVG,
-         expand, attdefsOf, detectMatches, setBlocks: b => { BLOCKS = b; }, GEOM, ANNOT, dimValue, dimText: dimValue, textCorners, setMeasure: fn => { measure = fn; }, ACI, PATTERNS, hatchLines, findBoundary, inLoop, filletLines, chamferLines, XF, transform, prims, lineHits, circleHits, cutsOn, trimAt, extendAt, offsetEntity };
+         expand, attdefsOf, refersTo, hasBlock, detectMatches, setBlocks: b => { BLOCKS = b; }, GEOM, ANNOT, dimValue, dimText: dimValue, textCorners, setMeasure: fn => { measure = fn; }, ACI, PATTERNS, hatchLines, findBoundary, inLoop, filletLines, chamferLines, XF, transform, prims, lineHits, circleHits, cutsOn, trimAt, extendAt, offsetEntity };
 })();
 
 /* ===== 앱 상태 ===== */
@@ -1024,7 +1039,7 @@ const cv = $("cv"), ctx = cv.getContext("2d");
 let entities = [], nextId = 1;
 let layers = [{ name: "0", color: 7, on: true, frozen: false, locked: false }], curLayer = "0";
 let blocks = {}, bedit = null; // bedit = 블록 편집기 상태
-const setBlocks = b => { blocks = b; CAD.setBlocks(b); };
+const setBlocks = b => { blocks = Object.assign(Object.create(null), b); CAD.setBlocks(blocks); };
 const layerOf = e => layers.find(l => l.name === (e.layer || "0")) || layers[0];
 const isVisible = e => { const l = layerOf(e); return l.on && !l.frozen; };
 const isPickable = e => isVisible(e) && !layerOf(e).locked;
@@ -1529,7 +1544,7 @@ const COMMANDS = {
       raw: () => name === null,
       prompt: () => name === null ? "블록 이름 입력:" : !base ? "기준점 지정:" : "객체 선택 [엔터=완료]:",
       text(t) {
-        if (name === null) { if (blocks[t]) return log(`이미 있는 블록 이름입니다: ${t}`); name = t; return; }
+        if (name === null) { if (CAD.hasBlock(t)) return log(`이미 있는 블록 이름입니다: ${t}`); name = t; return; }
         if (!base) { const p = CAD.parsePoint(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다."); return; }
         log("화면에서 객체를 클릭하거나 드래그해 선택하세요.");
       },
@@ -1541,15 +1556,19 @@ const COMMANDS = {
   },
   INSERT(opt) {
     let name = opt || null, sc = 1, rot = 0, at = null, ask = null, vals = [], defs = [];
-    if (name && !blocks[name]) name = null;
+    if (name && !CAD.hasBlock(name)) name = null;
     const ins = () => ({ type: "insert", name, x: (at || mouse.w).x, y: (at || mouse.w).y, sx: sc, sy: sc, rot, attrs: Object.fromEntries(defs.map((d, i) => [d.tag, vals[i] != null ? vals[i] : (d.def || "")])) });
     const make = () => { change(() => addEntity(ins())); finish(); };
     const st = {
       raw: () => name === null || (at && !ask),
-      prompt: () => name === null ? `블록 이름 입력${lastBlock && blocks[lastBlock] ? ` <${lastBlock}>` : ""}:` : ask ? ask.prompt
+      prompt: () => name === null ? `블록 이름 입력${lastBlock && CAD.hasBlock(lastBlock) ? ` <${lastBlock}>` : ""}:` : ask ? ask.prompt
         : !at ? "삽입점 지정 또는 [축척(S)/회전(R)]:" : `${defs[vals.length].prompt || defs[vals.length].tag} <${defs[vals.length].def || ""}>:`,
       text(t) {
-        if (name === null) { if (!blocks[t]) return log(`블록을 찾을 수 없습니다: ${t}`); name = lastBlock = t; defs = CAD.attdefsOf(t); return; }
+        if (name === null) {
+          if (!CAD.hasBlock(t)) return log(`블록을 찾을 수 없습니다: ${t}`);
+          if (bedit && (t === bedit.name || CAD.refersTo(blocks[t].ents, bedit.name))) return log("편집 중인 블록은 자기 자신 안에 삽입할 수 없습니다.");
+          name = lastBlock = t; defs = CAD.attdefsOf(t); return;
+        }
         if (ask) { ask.set(t); return; }
         if (at) { vals.push(t); if (vals.length >= defs.length) make(); return; }
         const k = t.toUpperCase();
@@ -1563,13 +1582,14 @@ const COMMANDS = {
         if (!defs.length) make();
       },
       enter() {
-        if (name === null) { if (lastBlock && blocks[lastBlock]) { name = lastBlock; defs = CAD.attdefsOf(name); } else finish(); return; }
+        if (name === null) { if (lastBlock && CAD.hasBlock(lastBlock) && !(bedit && (lastBlock === bedit.name || CAD.refersTo(blocks[lastBlock].ents, bedit.name)))) { name = lastBlock; defs = CAD.attdefsOf(name); } else finish(); return; }
         if (ask) { ask = null; return; }
         if (at) { vals.push(null); if (vals.length >= defs.length) make(); return; }
         finish();
       },
       preview: () => name !== null && !at ? [ins()] : null,
     };
+    if (name && bedit && (name === bedit.name || CAD.refersTo(blocks[name].ents, bedit.name))) { log("편집 중인 블록은 자기 자신 안에 삽입할 수 없습니다."); return null; }
     if (name) { lastBlock = name; defs = CAD.attdefsOf(name); }
     return st;
   },
@@ -1597,7 +1617,7 @@ const COMMANDS = {
   BEDIT(opt) {
     const sel = selEnts().find(e => e.type === "insert");
     const go = name => {
-      if (!blocks[name]) { log(`블록을 찾을 수 없습니다: ${name}`); return false; }
+      if (!CAD.hasBlock(name)) { log(`블록을 찾을 수 없습니다: ${name}`); return false; }
       bedit = { name, main: entities, undo: undoStack.splice(0), redo: redoStack.splice(0) };
       selected.clear();
       entities = blocks[name].ents.map(c => ({ ...JSON.parse(JSON.stringify(c)), id: nextId++ }));
@@ -1615,7 +1635,7 @@ const COMMANDS = {
       const group = selEnts(), matches = CAD.detectMatches(group, visEnts());
       if (!matches.length) { log("일치하는 항목이 없습니다."); selected.clear(); return null; }
       log(`${matches.length}개의 일치 항목을 찾았습니다.`);
-      let k = 1; while (blocks["탐지" + k]) k++;
+      let k = 1; while (CAD.hasBlock("탐지" + k)) k++;
       const defName = "탐지" + k;
       let yes = false;
       const st = {
@@ -1623,7 +1643,7 @@ const COMMANDS = {
         prompt: () => yes ? `블록 이름 입력 <${defName}>:` : "블록으로 바꾸시겠습니까? [예(Y)/아니오(N)] <Y>:",
         text(t) {
           if (!yes) { const u = t.toUpperCase(); if (u === "Y") yes = true; else if (u === "N") { selected.clear(); finish(); } else log("Y 또는 N을 입력하세요."); return; }
-          if (blocks[t]) return log(`이미 있는 블록 이름입니다: ${t}`);
+          if (CAD.hasBlock(t)) return log(`이미 있는 블록 이름입니다: ${t}`);
           make(t);
         },
         enter() { if (!yes) { yes = true; return; } make(defName); },
@@ -1740,6 +1760,7 @@ const COMMANDS = {
     const current = () => {
       if (ent.type === "table") return ent.cells[cellRC[0]][cellRC[1]];
       if (ent.type === "dim") return CAD.dimValue(ent);
+      if (ent.type === "attdef") return ent.tag;
       return ent.type === "mtext" ? ent.value.replace(/\n/g, "\\P") : ent.value;
     };
     const choose = (e, p) => {
@@ -1762,6 +1783,7 @@ const COMMANDS = {
           if (e.id !== id) return e;
           if (e.type === "table") return { ...e, cells: e.cells.map((row, r) => r === rc[0] ? row.map((v, c) => c === rc[1] ? t : v) : row) };
           if (e.type === "dim") return { ...e, text: t };
+          if (e.type === "attdef") return { ...e, tag: t.replace(/\s+/g, "_") };
           return { ...e, value: e.type === "mtext" ? t.replace(/\\P/g, "\n") : t };
         }); });
         finish();
@@ -2286,7 +2308,8 @@ document.addEventListener("keydown", ev => {
   }
   if (ev.key === "F3") { ev.preventDefault(); setSnap(!snapOn); return; }
   if (ev.key === "F8") { ev.preventDefault(); setOrtho(!orthoOn); return; }
-  const inField = ev.target === cmdInput && cmdInput.value !== "";
+  // 다른 입력칸(도면층 이름 등)이나 글자가 든 명령줄에서는 단축키를 쓰지 않음
+  const inField = /INPUT|SELECT|TEXTAREA/.test(ev.target.tagName) && !(ev.target === cmdInput && cmdInput.value === "");
   if ((ev.ctrlKey || ev.metaKey) && !inField) {
     const k = ev.key.toLowerCase();
     if (k === "z" && !ev.shiftKey) { ev.preventDefault(); if (cmd) esc(); run("U"); return; }
@@ -2493,9 +2516,12 @@ function renameLayer(oldName, newName) {
   if (oldName === "0") { log("도면층 0의 이름은 바꿀 수 없습니다."); refreshLayerUI(); return; }
   if (!newName || /[<>\/\\":;?*|,=`]/.test(newName)) { log("도면층 이름이 올바르지 않습니다."); refreshLayerUI(); return; }
   if (layers.some(x => x.name === newName)) { log(`이미 있는 이름입니다: ${newName}`); refreshLayerUI(); return; }
+  const ren = list => list.map(e => (e.layer || "0") === oldName ? { ...e, layer: newName } : e);
   change(() => {
     layers = layers.map(x => x.name === oldName ? { ...x, name: newName } : x);
-    entities = entities.map(e => (e.layer || "0") === oldName ? { ...e, layer: newName } : e);
+    entities = ren(entities);
+    if (bedit) bedit.main = ren(bedit.main);
+    setBlocks(Object.fromEntries(Object.entries(blocks).map(([n, d]) => [n, { ents: ren(d.ents) }])));
     if (curLayer === oldName) curLayer = newName;
   });
   refreshLayerUI();
@@ -2510,7 +2536,8 @@ function newLayer() {
 function deleteLayer(name) {
   if (name === "0") return log("도면층 0은 삭제할 수 없습니다.");
   if (name === curLayer) return log("현재 도면층은 삭제할 수 없습니다.");
-  if (entities.some(e => (e.layer || "0") === name)) return log(`도면층 ${name}은(는) 사용 중이라 삭제할 수 없습니다.`);
+  const uses = list => list.some(e => (e.layer || "0") === name);
+  if (uses(entities) || (bedit && uses(bedit.main)) || Object.values(blocks).some(d => uses(d.ents))) return log(`도면층 ${name}은(는) 사용 중이라 삭제할 수 없습니다.`);
   change(() => { layers = layers.filter(x => x.name !== name); });
   refreshLayerUI();
 }
@@ -2561,6 +2588,7 @@ function closeBedit(saveIt) {
   if (!bedit) return;
   if (cmd) esc();
   const { name, main, undo, redo } = bedit, edited = entities.map(e => { const q = JSON.parse(JSON.stringify(e)); delete q.id; return q; });
+  if (saveIt && CAD.refersTo(edited, name)) { log("블록이 자기 자신을 포함하고 있어 저장할 수 없습니다. 해당 삽입을 지우고 다시 저장하세요."); return; }
   bedit = null;
   entities = main; undoStack.length = 0; undoStack.push(...undo); redoStack.length = 0; redoStack.push(...redo);
   $("bedit-bar").hidden = true; selected.clear();
@@ -2608,8 +2636,9 @@ async function download(name, text, type) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   log(`${name} 로 내보냈습니다.`);
 }
-$("btn-svg").addEventListener("click", () => { download("drawing.svg", CAD.toSVG(entities, layers), "image/svg+xml"); cmdInput.focus(); });
-$("btn-dxf").addEventListener("click", () => { download("drawing.dxf", CAD.toDXF(entities, layers), "application/dxf"); cmdInput.focus(); });
+const exportEnts = () => bedit ? bedit.main : entities; // 블록 편집기 안에서도 원래 도면을 내보냄
+$("btn-svg").addEventListener("click", () => { download("drawing.svg", CAD.toSVG(exportEnts(), layers), "image/svg+xml"); cmdInput.focus(); });
+$("btn-dxf").addEventListener("click", () => { download("drawing.dxf", CAD.toDXF(exportEnts(), layers), "application/dxf"); cmdInput.focus(); });
 $("btn-new").addEventListener("click", () => {
   // 확인창 대신 되돌리기로 복구 (artifact 안에서는 confirm이 막혀 있음)
   if (entities.length) {
@@ -2653,6 +2682,8 @@ Object.assign(CAD, {
   selected: () => [...selected].sort((a, b) => a - b),
   layers: () => JSON.parse(JSON.stringify(layers)), currentLayer: () => curLayer,
   blocks: () => JSON.parse(JSON.stringify(blocks)),
+  _exportEntities: () => JSON.parse(JSON.stringify(exportEnts())),
+  _setEntitiesKeep(list) { selected.clear(); entities = JSON.parse(JSON.stringify(list)); nextId = entities.reduce((m, e) => Math.max(m, e.id + 1), nextId); save(); render(); },
   boxSelect: (wa, wb) => boxSelectScreen(w2s(wa), w2s(wb)),
   _setEntities(list) { selected.clear(); if (!list.length) { setBlocks({}); layers = [{ name: "0", color: 7, on: true, frozen: false, locked: false }]; curLayer = "0"; refreshLayerUI(); } entities = JSON.parse(JSON.stringify(list)); nextId = entities.reduce((m, e) => Math.max(m, e.id + 1), 1); save(); render(); },
 });
