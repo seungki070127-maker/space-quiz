@@ -327,8 +327,71 @@ const TYPES = {
   },
 };
 
+/* 해치: loops = 닫힌 경계 점 목록들(짝홀 규칙), pattern, scale, angle(라디안) */
+const PATTERNS = { ANSI31: [[45, 3.175]], ANSI37: [[45, 3.175], [135, 3.175]], LINE: [[0, 3.175]], SOLID: [] };
+function hatchLines(e, cap = 4000) {
+  const out = [], edges = [];
+  for (const L of e.loops) for (let i = 0; i < L.length; i++) edges.push([L[i], L[(i + 1) % L.length]]);
+  for (const [deg, sp0] of PATTERNS[e.pattern] || []) {
+    const a = deg * Math.PI / 180 + (e.angle || 0), sp = sp0 * e.scale;
+    const d = { x: Math.cos(a), y: Math.sin(a) }, n = { x: -d.y, y: d.x };
+    let lo = Infinity, hi = -Infinity;
+    for (const L of e.loops) for (const p of L) { const v = p.x * n.x + p.y * n.y; lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    if ((hi - lo) / sp > cap) return null;
+    for (let k = Math.ceil(lo / sp); k * sp <= hi; k++) {
+      const c = k * sp, ts = [];
+      for (const [p, q] of edges) {
+        const s1 = p.x * n.x + p.y * n.y - c, s2 = q.x * n.x + q.y * n.y - c;
+        if ((s1 > 0) !== (s2 > 0)) { const t = s1 / (s1 - s2); ts.push((p.x + (q.x - p.x) * t) * d.x + (p.y + (q.y - p.y) * t) * d.y); }
+      }
+      ts.sort((x, y) => x - y);
+      for (let i = 0; i + 1 < ts.length; i += 2) out.push([{ x: n.x * c + d.x * ts[i], y: n.y * c + d.y * ts[i] }, { x: n.x * c + d.x * ts[i + 1], y: n.y * c + d.y * ts[i + 1] }]);
+      if (out.length > cap) return null;
+    }
+  }
+  return out;
+}
+TYPES.hatch = {
+  segs: e => e.loops.flatMap(L => L.map((p, i) => [p, L[(i + 1) % L.length]])),
+  snaps: () => [],
+  box: e => e.loops.flat(),
+  dxf: (e, f) => e.pattern === "SOLID"
+    ? e.loops.flatMap(L => TYPES.pline.dxf({ pts: L, closed: true }, f))
+    : (hatchLines(e) || []).flatMap(([a, b]) => TYPES.line.dxf({ x1: a.x, y1: a.y, x2: b.x, y2: b.y }, f)),
+  svg: (e, X, Y) => e.pattern === "SOLID"
+    ? `<path fill="currentColor" fill-rule="evenodd" stroke="none" d="${e.loops.map(L => "M " + L.map(p => `${X(p.x)} ${Y(p.y)}`).join(" L ") + " Z").join(" ")}"/>`
+    : `<path d="${(hatchLines(e) || []).map(([a, b]) => `M ${X(a.x)} ${Y(a.y)} L ${X(b.x)} ${Y(b.y)}`).join(" ")}"/>`,
+  valid: e => Array.isArray(e.loops) && e.loops.length > 0 && e.loops.every(L => Array.isArray(L) && L.length >= 3 && L.every(p => p && Number.isFinite(p.x) && Number.isFinite(p.y)))
+    && PATTERNS.hasOwnProperty(e.pattern) && e.scale > 0,
+};
+const loopArea = L => Math.abs(L.reduce((s, p, i) => { const q = L[(i + 1) % L.length]; return s + p.x * q.y - q.x * p.y; }, 0)) / 2;
+function inLoop(p, L) {
+  let c = false;
+  for (let i = 0, j = L.length - 1; i < L.length; j = i++) {
+    const a = L[i], b = L[j];
+    if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) c = !c;
+  }
+  return c;
+}
+// 닫힌 객체를 점 목록으로
+function closedLoop(e) {
+  if (e.type === "circle") return TYPES.circle.poly(e).pts;
+  if (e.type === "ellipse") return TYPES.ellipse.poly(e).pts;
+  if (e.type === "pline" && e.closed && e.pts.length >= 3) return e.pts;
+  return null;
+}
+// 점 p를 둘러싼 가장 작은 닫힌 경계 + 그 안의 섬
+function findBoundary(p, entities) {
+  const cands = entities.map(e => ({ e, L: closedLoop(e) })).filter(c => c.L);
+  const outer = cands.filter(c => inLoop(p, c.L)).sort((a, b) => loopArea(a.L) - loopArea(b.L))[0];
+  if (!outer) return null;
+  const islands = cands.filter(c => c !== outer && !inLoop(p, c.L) && c.L.every(q => inLoop(q, outer.L)));
+  return [outer, ...islands];
+}
+
 // 폴리선의 선분 목록 (닫힌 폴리선은 마지막→첫 점 포함)
 function segments(e) {
+  if (e.type && TYPES[e.type] && TYPES[e.type].segs) return TYPES[e.type].segs(e);
   const { pts: p, closed } = e.type && e.type !== "pline" ? TYPES[e.type].poly(e) : { pts: e.pts, closed: e.closed };
   const out = [];
   for (let i = 1; i < p.length; i++) out.push([p[i - 1], p[i]]);
@@ -437,6 +500,10 @@ function transform(e, f) {
   } else if (e.type === "ellipse") {
     const c = P(e.cx, e.cy), m = P(e.cx + e.mx, e.cy + e.my);
     Object.assign(q, { cx: c.x, cy: c.y, mx: m.x - c.x, my: m.y - c.y });
+  } else if (e.type === "hatch") {
+    q.loops = e.loops.map(L => L.map(p => f.pt(p)));
+    q.angle = f.mir !== null ? 2 * f.mir - (e.angle || 0) : (e.angle || 0) + f.rot;
+    q.scale = e.scale * f.s;
   }
   return q;
 }
@@ -531,6 +598,7 @@ function cutsOn(e, others) {
 // 자르기: 성공 시 남는 조각 배열, 실패 시 문자열(이유)
 function trimAt(e, p, others) {
   if (e.type === "ellipse") return "타원은 아직 자를 수 없습니다.";
+  if (e.type === "hatch") return "해치는 자를 수 없습니다.";
   const L = paramLen(e), tp = paramOf(e, p), eps = 1e-7;
   const cyclic = e.type === "circle" || (e.type === "pline" && e.closed);
   let cuts = cutsOn(e, others);
@@ -582,6 +650,47 @@ function extendAt(e, p, others) {
     return q;
   }
   return "닫힌 객체는 연장할 수 없습니다.";
+}
+
+/* ===== 모서리: 모깎기 / 모따기 (선 두 개) ===== */
+function corner(l1, p1, l2, p2) {
+  const A = { x: l1.x1, y: l1.y1 }, B = { x: l1.x2, y: l1.y2 }, C = { x: l2.x1, y: l2.y1 }, D = { x: l2.x2, y: l2.y2 };
+  const X = lineX(A, sub(B, A), C, sub(D, C));
+  if (!X) return null;
+  const side = (P, Q, pk) => {
+    const d = sub(Q, P), L2 = d.x * d.x + d.y * d.y, t = ((pk.x - P.x) * d.x + (pk.y - P.y) * d.y) / L2;
+    const q = { x: P.x + d.x * t, y: P.y + d.y * t };
+    let u = sub(q, X), L = Math.hypot(u.x, u.y);
+    if (L < 1e-9) { const far = dist(P, X) > dist(Q, X) ? P : Q; u = sub(far, X); L = Math.hypot(u.x, u.y); }
+    u = { x: u.x / L, y: u.y / L };
+    const far = (P.x - X.x) * u.x + (P.y - X.y) * u.y >= (Q.x - X.x) * u.x + (Q.y - X.y) * u.y ? P : Q;
+    return { u, far, len: (far.x - X.x) * u.x + (far.y - X.y) * u.y };
+  };
+  return { X, s1: side(A, B, p1), s2: side(C, D, p2) };
+}
+const lineE = (a, b) => ({ type: "line", x1: a.x, y1: a.y, x2: b.x, y2: b.y });
+function filletLines(l1, p1, l2, p2, r) {
+  const k = corner(l1, p1, l2, p2);
+  if (!k) return "평행한 선은 모깎기할 수 없습니다.";
+  const { X, s1, s2 } = k;
+  if (r <= 0) return { a: lineE(X, s1.far), b: lineE(X, s2.far), extra: null };
+  const phi = Math.acos(Math.max(-1, Math.min(1, s1.u.x * s2.u.x + s1.u.y * s2.u.y))), th = phi / 2;
+  const t = r / Math.tan(th);
+  if (t > s1.len + 1e-9 || t > s2.len + 1e-9) return "반지름이 너무 커서 모깎기할 수 없습니다.";
+  const T1 = { x: X.x + s1.u.x * t, y: X.y + s1.u.y * t }, T2 = { x: X.x + s2.u.x * t, y: X.y + s2.u.y * t };
+  const bl = Math.hypot(s1.u.x + s2.u.x, s1.u.y + s2.u.y), bis = { x: (s1.u.x + s2.u.x) / bl, y: (s1.u.y + s2.u.y) / bl };
+  const Cn = { x: X.x + bis.x * r / Math.sin(th), y: X.y + bis.y * r / Math.sin(th) };
+  let arc = arcFrom(Cn, r, ang(Cn, T1), ang(Cn, T2));
+  if (arc.a1 - arc.a0 > Math.PI) arc = arcFrom(Cn, r, ang(Cn, T2), ang(Cn, T1));
+  return { a: lineE(T1, s1.far), b: lineE(T2, s2.far), extra: arc };
+}
+function chamferLines(l1, p1, l2, p2, d1, d2) {
+  const k = corner(l1, p1, l2, p2);
+  if (!k) return "평행한 선은 모따기할 수 없습니다.";
+  const { X, s1, s2 } = k;
+  if (d1 > s1.len + 1e-9 || d2 > s2.len + 1e-9) return "모따기 거리가 선보다 깁니다.";
+  const P1 = { x: X.x + s1.u.x * d1, y: X.y + s1.u.y * d1 }, P2 = { x: X.x + s2.u.x * d2, y: X.y + s2.u.y * d2 };
+  return { a: lineE(P1, s1.far), b: lineE(P2, s2.far), extra: d1 > 0 || d2 > 0 ? lineE(P1, P2) : null };
 }
 
 /* ===== 간격띄우기 ===== */
@@ -636,7 +745,7 @@ function hangulToKeys(str) {
 
 return { TYPES, TAU, norm, ang, dist, parsePoint, hangulToKeys, segments, snapCandidates, nearestSnap, ortho, extents,
          segDist, distTo, inRect, circle3p, arc3p, arcFrom, ellipsePoint, toDXF, toSVG,
-         ACI, XF, transform, prims, lineHits, circleHits, cutsOn, trimAt, extendAt, offsetEntity };
+         ACI, PATTERNS, hatchLines, findBoundary, inLoop, filletLines, chamferLines, XF, transform, prims, lineHits, circleHits, cutsOn, trimAt, extendAt, offsetEntity };
 })();
 
 /* ===== 앱 상태 ===== */
@@ -720,6 +829,15 @@ function drawEntity(e) {
   } else if (e.type === "pline") {
     e.pts.forEach((p, i) => { const q = w2s(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); });
     if (e.closed) ctx.closePath();
+  } else if (e.type === "hatch") {
+    if (e.pattern === "SOLID") {
+      for (const L of e.loops) L.forEach((p, i) => { const q = w2s(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }), ctx.closePath();
+      ctx.save(); ctx.globalAlpha *= 0.55; ctx.fillStyle = ctx.strokeStyle; ctx.fill("evenodd"); ctx.restore();
+      return;
+    }
+    for (const [a, b] of CAD.hatchLines(e) || []) { const p = w2s(a), q = w2s(b); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); }
+    ctx.save(); ctx.lineWidth = 0.8; ctx.stroke(); ctx.restore();
+    return;
   }
   ctx.stroke();
 }
@@ -818,6 +936,8 @@ cv.addEventListener("pointerleave", () => { mouse.inside = false; render(); });
 const cmdInput = $("cmd"), promptEl = $("prompt"), histEl = $("hist");
 const logLines = [];
 let cmd = null, lastCmd = null, lastPt = null, snapOn = true, orthoOn = false, offsetDist = null;
+let filletR = 0, chamD = [0, 0], lastWindow = null;
+const hatchDef = { pattern: "ANSI31", scale: null, angle: 0 };
 const undoStack = [], redoStack = [];
 let save = () => {};
 const IDLE = "명령:";
@@ -849,7 +969,7 @@ function hitTest(raw) {
   let best = null, bd = tol;
   for (const e of entities) {
     if (!isPickable(e)) continue;
-    const d = CAD.distTo(e, raw);
+    const d = CAD.distTo(e, raw) + (e.type === "hatch" ? 1e-6 : 0); // 경계가 겹치면 해치보다 선을 먼저
     if (d <= bd) { bd = d; best = e; }
   }
   return best;
@@ -1061,11 +1181,11 @@ const COMMANDS = {
   EXTEND() { return pickEach("연장할 객체 선택 [엔터=종료]:", (e, p, o) => CAD.extendAt(e, p, o)); },
   EXPLODE() {
     return selectThen(() => {
-      const src = selEnts(), pl = src.filter(e => e.type === "pline");
+      const src = selEnts(), pl = src.filter(e => e.type === "pline" || e.type === "hatch");
       if (pl.length) change(() => {
         const ids = new Set(pl.map(e => e.id));
         entities = entities.filter(e => !ids.has(e.id));
-        for (const e of pl) for (const [a, b] of CAD.segments(e)) addEntity({ type: "line", x1: a.x, y1: a.y, x2: b.x, y2: b.y, layer: e.layer });
+        for (const e of pl) for (const [a, b] of (e.type === "hatch" ? CAD.hatchLines(e) || [] : CAD.segments(e))) addEntity({ type: "line", x1: a.x, y1: a.y, x2: b.x, y2: b.y, layer: e.layer });
       });
       const rest = src.length - pl.length;
       log(`${pl.length}개를 분해했습니다.` + (rest ? ` ${rest}개는 분해할 수 없는 객체입니다.` : ""));
@@ -1074,6 +1194,65 @@ const COMMANDS = {
     });
   },
   LAYER() { openLayers(); return null; },
+  FILLET() { return cornerCmd("fillet"); },
+  CHAMFER() { return cornerCmd("chamfer"); },
+  STRETCH() {
+    lastWindow = null;
+    if (selected.size) return stretchSteps(null);
+    const st = selectThen(() => stretchSteps(lastWindow), "걸침 윈도우로 신축할 객체 선택 [엔터=완료]:");
+    return st;
+  },
+  ARRAY() {
+    return selectThen(() => ({
+      prompt: () => "배열 유형 입력 [직사각형(R)/원형(PO)] <직사각형>:",
+      text(t) { const k = t.toUpperCase(); if (k === "R") cmd = arrayRect(); else if (k === "PO") cmd = arrayPolar(); else log("R 또는 PO를 입력하세요."); },
+      enter() { cmd = arrayRect(); },
+    }));
+  },
+  ARRAYRECT() { return selectThen(() => arrayRect()); },
+  ARRAYPOLAR() { return selectThen(() => arrayPolar()); },
+  HATCH() {
+    const loops = [], used = new Set();
+    const prompt = () => `내부 점 선택 또는 [패턴(P)/축척(S)/각도(A)] <${hatchDef.pattern}>:`;
+    let ask = null;
+    const addAt = p => {
+      const b = CAD.findBoundary(p, visEnts().filter(e => e.type !== "hatch"));
+      if (!b) return log("닫힌 경계를 찾을 수 없습니다.");
+      let n = 0;
+      for (const { e, L } of b) if (!used.has(e.id)) { used.add(e.id); loops.push(L.map(q => ({ x: q.x, y: q.y }))); n++; }
+      log(n ? `경계 ${n}개를 찾았습니다. 더 고르거나 엔터로 완료하세요.` : "이미 고른 경계입니다.");
+      render();
+    };
+    const autoScale = () => {
+      const ex = CAD.extents([{ type: "hatch", loops }]), size = Math.max(ex.maxX - ex.minX, ex.maxY - ex.minY);
+      const raw = size / 40 / 3.175, p10 = Math.pow(10, Math.floor(Math.log10(raw)));
+      return [1, 2, 5, 10].map(m => m * p10).find(v => v >= raw) || raw;
+    };
+    const st = {
+      prompt: () => ask ? ask.prompt : prompt(),
+      pickOne(raw) { if (!ask) addAt(raw); },
+      text(t) {
+        const k = t.toUpperCase();
+        if (ask) { ask.set(t); ask = null; return; }
+        if (k === "P") { ask = { prompt: "패턴 이름 입력 [ANSI31/ANSI37/LINE/SOLID]:", set: v => { const u = v.toUpperCase(); if (CAD.PATTERNS[u]) hatchDef.pattern = u; else log("지원하는 패턴: ANSI31, ANSI37, LINE, SOLID"); } }; return; }
+        if (k === "S") { ask = { prompt: "패턴 축척 입력 (0=자동):", set: v => { if (isNum(v) && +v >= 0) hatchDef.scale = +v || null; else log("0 이상의 숫자를 입력하세요."); } }; return; }
+        if (k === "A") { ask = { prompt: "패턴 각도 입력 (도):", set: v => { if (isNum(v)) hatchDef.angle = +v; else log("각도를 숫자로 입력하세요."); } }; return; }
+        const p = CAD.parsePoint(t, lastPt);
+        if (p) addAt(p); else log("잘못된 점 입력입니다.");
+      },
+      enter() {
+        if (ask) { ask = null; return; }
+        if (loops.length) {
+          const h = { type: "hatch", loops, pattern: hatchDef.pattern, scale: hatchDef.scale || autoScale(), angle: hatchDef.angle * Math.PI / 180 };
+          if (h.pattern !== "SOLID" && !CAD.hatchLines(h)) { log("해치 간격이 너무 촘촘합니다. 축척(S)을 키우세요."); return; }
+          change(() => addEntity(h));
+        }
+        finish();
+      },
+      preview: () => loops.length ? [{ type: "hatch", loops, pattern: hatchDef.pattern, scale: hatchDef.scale || autoScale(), angle: hatchDef.angle * Math.PI / 180 }] : null,
+    };
+    return st;
+  },
   LAYMCUR() {
     return { prompt: () => "현재로 설정할 도면층의 객체 선택:",
       pickOne(raw) { const e = hitTest(raw); if (!e) return log("객체를 찾지 못했습니다."); setCurrentLayer(e.layer || "0"); log(`${curLayer}이(가) 현재 도면층이 되었습니다.`); finish(); },
@@ -1140,12 +1319,11 @@ const COMMANDS = {
   },
 };
 const ALIASES = { LA: "LAYER", L: "LINE", PL: "PLINE", C: "CIRCLE", A: "ARC", REC: "RECTANG", EL: "ELLIPSE", E: "ERASE", U: "UNDO", Z: "ZOOM",
+  H: "HATCH", BH: "HATCH", F: "FILLET", CHA: "CHAMFER", S: "STRETCH", AR: "ARRAY",
   M: "MOVE", CO: "COPY", CP: "COPY", RO: "ROTATE", SC: "SCALE", MI: "MIRROR", O: "OFFSET", TR: "TRIM", EX: "EXTEND", X: "EXPLODE" };
 
 /* 아직 없는 명령: 이름, 단계 */
 const TODO = {
-  HATCH: ["해치", 4, "H"], FILLET: ["모깎기", 4, "F"], CHAMFER: ["모따기", 4, "CHA"],
-  STRETCH: ["신축", 4, "S"], ARRAY: ["배열", 4, "AR"],
   TEXT: ["문자", 5, "DT"], MTEXT: ["여러 줄 문자", 5, "T"], DIM: ["치수", 5, "DIM"], DIMLINEAR: ["선형 치수", 5, "DLI"], MLEADER: ["지시선", 5, "MLD"], TABLE: ["테이블", 5, "TB"],
   INSERT: ["삽입", 6, "I"], DETECT: ["탐지", 6, ""], BLOCK: ["블록 작성", 6, "B"], BEDIT: ["블록 편집", 6, "BE"], EATTEDIT: ["속성 편집", 6, ""],
 };
@@ -1212,6 +1390,112 @@ function modifySteps(kind) {
   ]);
 }
 
+/* 모깎기 / 모따기 */
+function cornerCmd(kind) {
+  const isF = kind === "fillet";
+  let first = null, p1 = null, ask = null;
+  log(isF ? `현재 설정: 모드 = 자르기, 반지름 = ${filletR}` : `현재 설정: 거리1 = ${chamD[0]}, 거리2 = ${chamD[1]}`);
+  const st = {
+    prompt: () => ask ? ask.prompt() : first ? (isF ? "두 번째 객체 선택:" : "두 번째 선 선택:") : (isF ? "첫 번째 객체 선택 또는 [반지름(R)]:" : "첫 번째 선 선택 또는 [거리(D)]:"),
+    text(t) {
+      const k = t.toUpperCase();
+      if (ask) return ask.set(t);
+      if (!first && isF && k === "R") { ask = { prompt: () => `모깎기 반지름 지정 <${filletR}>:`, set: v => { if (isNum(v) && +v >= 0) { filletR = +v; ask = null; } else log("0 이상의 숫자를 입력하세요."); } }; return; }
+      if (!first && !isF && k === "D") {
+        ask = { prompt: () => `첫 번째 모따기 거리 지정 <${chamD[0]}>:`, set: v => {
+          if (!(isNum(v) && +v >= 0)) return log("0 이상의 숫자를 입력하세요.");
+          chamD[0] = +v; chamD[1] = +v;
+          ask = { prompt: () => `두 번째 모따기 거리 지정 <${chamD[1]}>:`, set: w => { if (isNum(w) && +w >= 0) { chamD[1] = +w; ask = null; } else log("0 이상의 숫자를 입력하세요."); } };
+        } };
+        return;
+      }
+      log("화면에서 선을 클릭하세요.");
+    },
+    enter() { if (ask) { ask = null; return; } finish(); },
+    pickOne(raw) {
+      if (ask) return;
+      const e = hitTest(raw);
+      if (!e) return log("객체를 찾지 못했습니다.");
+      if (e.type !== "line") return log("지금은 선(LINE)만 모깎기/모따기할 수 있습니다.");
+      if (!first) { first = e; p1 = raw; selected.clear(); selected.add(e.id); render(); return; }
+      if (e.id === first.id) return log("다른 선을 고르세요.");
+      const r = isF ? CAD.filletLines(first, p1, e, raw, filletR) : CAD.chamferLines(first, p1, e, raw, chamD[0], chamD[1]);
+      if (typeof r === "string") return log(r);
+      const a = first, lay = first.layer;
+      change(() => {
+        entities = entities.map(o => o.id === a.id ? { ...r.a, id: a.id, layer: a.layer } : o.id === e.id ? { ...r.b, id: e.id, layer: e.layer } : o);
+        if (r.extra) addEntity({ ...r.extra, layer: lay });
+      });
+      selected.clear(); finish();
+    },
+  };
+  return st;
+}
+
+/* 신축: 걸침 윈도우 안의 꼭짓점만 이동, 완전히 들어간 객체는 통째로 */
+function stretchSteps(win) {
+  let base = null;
+  const src = selEnts();
+  const stretch = (e, dx, dy) => {
+    const mv = CAD.XF.move(dx, dy);
+    if (!win || CAD.inRect(e, win.r, "window")) return CAD.transform(e, mv);
+    const inside = p => p.x >= win.r.minX && p.x <= win.r.maxX && p.y >= win.r.minY && p.y <= win.r.maxY;
+    const m = p => inside(p) ? mv.pt(p) : p;
+    if (e.type === "line") { const a = m({ x: e.x1, y: e.y1 }), b = m({ x: e.x2, y: e.y2 }); return { ...e, x1: a.x, y1: a.y, x2: b.x, y2: b.y }; }
+    if (e.type === "pline") return { ...e, pts: e.pts.map(m) };
+    if (e.type === "hatch") return { ...e, loops: e.loops.map(L => L.map(m)) };
+    return inside({ x: e.cx, y: e.cy }) ? CAD.transform(e, mv) : e;
+  };
+  return stepper([
+    { prompt: "기준점 지정:", point: q => { base = q; return true; } },
+    { prompt: "두 번째 점 지정:", base: () => base,
+      point: q => {
+        const dx = q.x - base.x, dy = q.y - base.y, ids = new Set(src.map(e => e.id));
+        change(() => { entities = entities.map(e => ids.has(e.id) ? stretch(e, dx, dy) : e); });
+        selected.clear(); finish(); return true;
+      },
+      preview: () => src.map(e => stretch(e, mouse.w.x - base.x, mouse.w.y - base.y)) },
+  ]);
+}
+
+/* 배열 */
+function arrayRect() {
+  const src = selEnts(), ex = CAD.extents(src);
+  const w = ex ? Math.max(ex.maxX - ex.minX, 1) : 1, h = ex ? Math.max(ex.maxY - ex.minY, 1) : 1;
+  const v = { rows: 3, cols: 4, dy: +(h * 1.5).toPrecision(4), dx: +(w * 1.5).toPrecision(4) };
+  const make = () => {
+    if (v.rows * v.cols > 10000) { log("항목이 너무 많습니다 (최대 10000)."); return false; }
+    change(() => { for (let r = 0; r < v.rows; r++) for (let c = 0; c < v.cols; c++) if (r || c) src.forEach(e => addEntity(CAD.transform(e, CAD.XF.move(c * v.dx, r * v.dy)))); });
+    log(`${v.rows}행 × ${v.cols}열 배열을 만들었습니다.`); selected.clear(); finish(); return true;
+  };
+  const int = (k, next) => ({ get prompt() { return `${k === "rows" ? "행" : "열"} 수 입력 <${v[k]}>:`; },
+    value: x => { if (Number.isInteger(x) && x >= 1) { v[k] = x; return next ? next() : true; } log("1 이상의 정수를 입력하세요."); return false; },
+    enter: () => { st.goto(k === "rows" ? 1 : 2); refreshPrompt(); }, bad: "정수를 입력하세요." });
+  const num = (k, label, last) => ({ get prompt() { return `${label} 사이의 거리 지정 <${v[k]}>:`; },
+    value: x => { v[k] = x; return last ? make() : true; },
+    enter: () => { if (last) make(); else { st.goto(3); refreshPrompt(); } }, bad: "거리를 숫자로 입력하세요." });
+  const st = stepper([int("rows"), int("cols"), num("dy", "행"), num("dx", "열", true)]);
+  return st;
+}
+function arrayPolar() {
+  const src = selEnts();
+  let c = null, n = 6, fill = 360;
+  const make = () => {
+    if (n < 2 || n > 10000) { log("항목 수는 2~10000이어야 합니다."); return false; }
+    const step = (Math.abs(fill) >= 360 ? fill / n : fill / (n - 1)) * Math.PI / 180;
+    change(() => { for (let i = 1; i < n; i++) src.forEach(e => addEntity(CAD.transform(e, CAD.XF.rotate(c, step * i)))); });
+    log(`원형 배열 ${n}개를 만들었습니다.`); selected.clear(); finish(); return true;
+  };
+  const st = stepper([
+    { prompt: "배열의 중심점 지정:", point: q => { c = q; return true; } },
+    { get prompt() { return `항목 수 입력 <${n}>:`; }, value: x => { if (Number.isInteger(x) && x >= 2) { n = x; return true; } log("2 이상의 정수를 입력하세요."); return false; },
+      enter: () => { st.goto(2); refreshPrompt(); }, bad: "정수를 입력하세요." },
+    { get prompt() { return `채울 각도 지정 (+=시계 반대 방향) <${fill}>:`; }, value: x => { if (x === 0) { log("0이 아닌 각도를 입력하세요."); return false; } fill = x; return make(); },
+      enter: () => make(), bad: "각도를 숫자로 입력하세요." },
+  ]);
+  return st;
+}
+
 /* 한 객체씩 골라 처리하는 명령(자르기/연장) */
 function pickEach(promptText, fn) {
   return {
@@ -1219,7 +1503,7 @@ function pickEach(promptText, fn) {
     pickOne(raw) {
       const e = hitTest(raw);
       if (!e) return log("객체를 찾지 못했습니다.");
-      const others = entities.filter(o => o.id !== e.id), r = fn(e, raw, others);
+      const others = entities.filter(o => o.id !== e.id && o.type !== "hatch" && isVisible(o)), r = fn(e, raw, others);
       if (typeof r === "string") return log(r);
       change(() => {
         const i = entities.findIndex(o => o.id === e.id), list = Array.isArray(r) ? r : [r];
@@ -1243,6 +1527,7 @@ function boxSelectScreen(a, b) {
   const wa = s2w(a), wb = s2w(b), mode = b.x >= a.x ? "window" : "crossing";
   const r = { minX: Math.min(wa.x, wb.x), minY: Math.min(wa.y, wb.y), maxX: Math.max(wa.x, wb.x), maxY: Math.max(wa.y, wb.y) };
   let n = 0;
+  lastWindow = { r, mode };
   for (const e of entities) if (isPickable(e) && CAD.inRect(e, r, mode)) { if (!selected.has(e.id)) n++; selected.add(e.id); }
   selBox = null;
   if (cmd && cmd.pick) log(`${n}개를 찾음`);
@@ -1431,7 +1716,7 @@ const RIBBON = [
       { cmd: "ROTATE", label: "회전", icon: "rotate", key: "RO" }, { cmd: "MIRROR", label: "대칭", icon: "mirror", key: "MI" }, { cmd: "SCALE", label: "축척", icon: "scale", key: "SC" },
       { cmd: "TRIM", label: "자르기", icon: "trim", key: "TR", menu: [["TRIM", "자르기"], ["EXTEND", "연장"]] },
       { cmd: "FILLET", label: "모깎기", icon: "fillet", key: "F", menu: [["FILLET", "모깎기"], ["CHAMFER", "모따기"]] },
-      { cmd: "ARRAY", label: "배열", icon: "array", key: "AR" },
+      { cmd: "ARRAY", label: "배열", icon: "array", key: "AR", menu: [["ARRAYRECT", "직사각형 배열"], ["ARRAYPOLAR", "원형 배열"]] },
       { cmd: "ERASE", label: "지우기", icon: "erase", key: "E" }, { cmd: "EXPLODE", label: "분해", icon: "explode", key: "X" }, { cmd: "OFFSET", label: "간격띄우기", icon: "offset", key: "O" }] },
   { title: "주석", large: [
       { cmd: "TEXT", label: "문자", icon: "text", key: "DT", menu: [["TEXT", "단일 행 문자"], ["MTEXT", "여러 줄 문자"]] },
