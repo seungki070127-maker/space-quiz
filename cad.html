@@ -28,6 +28,12 @@ button:hover{border-color:var(--accent)}
 button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #wrap{position:relative;min-height:0;background:var(--bg)}
+#help{position:absolute;z-index:1;top:.5rem;right:.5rem;max-width:min(26rem,calc(100% - 1rem));max-height:calc(100% - 1rem);overflow:auto;
+  background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:.4rem .9rem;font-size:13px}
+#help h2{font-size:.9rem;margin:.6rem 0 .3rem}
+#help dl{display:grid;grid-template-columns:auto 1fr;gap:.2rem .8rem;margin:0}
+#help dt{font-family:ui-monospace,Consolas,monospace;color:var(--accent)}
+#help dd{margin:0}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:none;touch-action:none}
 #console{border-top:1px solid var(--line);padding:.3rem .6rem;font-family:ui-monospace,Consolas,monospace;font-size:13px}
 #hist{margin:0;padding:0;list-style:none;height:4.2em;overflow-y:auto;color:var(--muted)}
@@ -52,6 +58,31 @@ button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);
   <button id="btn-help" type="button" aria-expanded="false" aria-controls="help">도움말</button>
 </header>
 <div id="wrap">
+  <section id="help" hidden aria-label="도움말">
+    <h2>명령</h2>
+    <dl>
+      <dt>L / LINE</dt><dd>선. 점을 계속 찍으면 이어서 그립니다. 엔터로 종료.</dd>
+      <dt>C / CIRCLE</dt><dd>원. 중심점 → 반지름(숫자 또는 클릭).</dd>
+      <dt>E / ERASE</dt><dd>지우기. 객체 클릭 후 엔터. 미리 선택 후 Delete도 됩니다.</dd>
+      <dt>U, Ctrl+Z</dt><dd>되돌리기</dd>
+      <dt>REDO, Ctrl+Y</dt><dd>다시 실행</dd>
+      <dt>Z → E</dt><dd>전체 보기</dd>
+    </dl>
+    <h2>점 입력</h2>
+    <dl>
+      <dt>x,y</dt><dd>절대 좌표 (예: 100,50)</dd>
+      <dt>@dx,dy</dt><dd>마지막 점 기준 상대 좌표 (예: @100,0)</dd>
+      <dt>@거리&lt;각도</dt><dd>극좌표 (예: @50&lt;45, 0°=오른쪽, 반시계)</dd>
+      <dt>숫자만</dt><dd>커서 방향으로 그 거리만큼 (선 그리는 중)</dd>
+    </dl>
+    <h2>조작</h2>
+    <dl>
+      <dt>엔터 / 스페이스 / 오른쪽 클릭</dt><dd>확인, 명령 종료, 빈 상태면 직전 명령 반복</dd>
+      <dt>Esc</dt><dd>취소</dd>
+      <dt>휠 / 가운데 버튼 드래그</dt><dd>확대·축소 / 화면 이동</dd>
+      <dt>F3 / F8</dt><dd>객체 스냅(끝점·중점·중심) / 직교 모드</dd>
+    </dl>
+  </section>
   <canvas id="cv" aria-label="도면 영역. 명령줄로 조작합니다." role="img"></canvas>
 </div>
 <section id="console" aria-label="명령줄">
@@ -525,16 +556,52 @@ document.addEventListener("keydown", ev => {
   }
 });
 
+/* ===== 저장 / 내보내기 ===== */
+const KEY = "minicad.v1";
+save = () => { try { localStorage.setItem(KEY, JSON.stringify({ entities })); } catch (e) { /* 저장 공간 부족 등은 무시 */ } };
+function load() {
+  let data = null;
+  try { data = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { data = null; }
+  const valid = e => e && typeof e.id === "number" && (
+    (e.type === "line" && [e.x1, e.y1, e.x2, e.y2].every(Number.isFinite)) ||
+    (e.type === "circle" && [e.cx, e.cy, e.r].every(Number.isFinite) && e.r > 0));
+  entities = data && Array.isArray(data.entities) ? data.entities.filter(valid) : [];
+  nextId = entities.reduce((m, e) => Math.max(m, e.id + 1), 1);
+}
+function download(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement("a");
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+$("btn-svg").addEventListener("click", () => { download("drawing.svg", CAD.toSVG(entities), "image/svg+xml"); log("drawing.svg 로 내보냈습니다."); });
+$("btn-dxf").addEventListener("click", () => { download("drawing.dxf", CAD.toDXF(entities), "application/dxf"); log("drawing.dxf 로 내보냈습니다."); });
+$("btn-new").addEventListener("click", () => {
+  if (!entities.length || confirm("도면을 모두 지울까요? (U로 되돌릴 수 있습니다)")) {
+    if (cmd) esc();
+    change(() => { entities = []; });
+    selected.clear(); log("새 도면");
+  }
+  cmdInput.focus();
+});
+$("btn-help").addEventListener("click", () => {
+  const h = $("help"), open = h.hidden;
+  h.hidden = !open; $("btn-help").setAttribute("aria-expanded", open);
+});
+
+load();
 readColors();
 matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => { readColors(); render(); });
 new ResizeObserver(resize).observe(cv);
 resize();
+if (entities.length) zoomExtents();
+log("명령을 입력하세요. 예: L(선), C(원), E(지우기). 도움말 버튼에서 전체 목록을 볼 수 있습니다.");
 
 Object.assign(CAD, {
   view, w2s, s2w, zoomAt, zoomExtents, render, run, click, esc,
   log: () => logLines.slice(), prompt: () => promptEl.textContent,
   entities: () => JSON.parse(JSON.stringify(entities)),
-  _setEntities(list) { selected.clear(); entities = JSON.parse(JSON.stringify(list)); nextId = entities.reduce((m, e) => Math.max(m, e.id + 1), 1); render(); },
+  _setEntities(list) { selected.clear(); entities = JSON.parse(JSON.stringify(list)); nextId = entities.reduce((m, e) => Math.max(m, e.id + 1), 1); save(); render(); },
 });
 window.CAD = CAD;
 </script>
