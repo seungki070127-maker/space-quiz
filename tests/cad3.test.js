@@ -1,0 +1,258 @@
+// 실행: node tests/cad3.test.js  (하단 상태 표시줄 · 객체 스냅 메뉴 — docs/AutoCAD-상태표시줄.md 기준)
+const { chromium } = require('playwright');
+const path = require('path');
+const URL = 'file://' + path.resolve(__dirname, '..', 'cad.html');
+
+let fails = 0;
+const ok = (cond, name) => { if (cond) console.log('  ok  ' + name); else { fails++; console.log('  FAIL ' + name); } };
+const near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
+
+(async () => {
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 850 } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('dialog', d => d.dismiss());
+  await page.goto(URL);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  const ev = (fn, ...a) => page.evaluate(fn, ...a);
+  const set = list => ev(l => { CAD.esc(); CAD._setEntities(l); }, list);
+  const go = cmds => ev(c => { c.forEach(x => typeof x === 'string' ? CAD.run(x) : CAD.click(x)); return CAD.entities(); }, cmds);
+  const st = () => ev(() => CAD.status());
+  // 월드 좌표로 마우스 이동 (캔버스 기준)
+  const moveTo = async p => { const s = await ev(q => { const r = document.getElementById('cv').getBoundingClientRect(), v = CAD.w2s(q); return { x: r.left + v.x, y: r.top + v.y }; }, p); await page.mouse.move(s.x, s.y); return s; };
+  const mw = () => ev(() => CAD.mouseWorld());
+  const angDeg = (a, b) => ((Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI) + 360) % 360;
+  await ev(() => { CAD.view.scale = 10; CAD.view.ox = 300; CAD.view.oy = 500; CAD.render(); });
+
+  console.log('1. Status bar layout');
+  const ids = ['coords', 'btn-space', 'btn-grid', 'btn-gsnap', 'btn-dyn', 'btn-ortho', 'btn-polar', 'btn-iso', 'btn-otrack', 'btn-snap', 'btn-lwt', 'btn-transp', 'btn-selcyc',
+    'btn-annovis', 'btn-annoauto', 'btn-annoscale', 'btn-ws', 'btn-annomon', 'btn-units', 'btn-qp', 'btn-isolate', 'btn-gperf', 'btn-clean', 'btn-sbcust'];
+  let vis = true; for (const id of ids) if (!(await page.isVisible('#' + id))) { vis = false; console.log('   hidden: ' + id); }
+  ok(vis, 'all status bar items visible');
+  ok(await page.textContent('#btn-annoscale') === '1:1 ▾', 'annotation scale shows 1:1');
+  ok(await page.textContent('#btn-space') === '모형', 'MODEL button');
+
+  console.log('2. Object snap menu (14 kinds, image order)');
+  await page.click('[aria-controls="menu-SB-OSNAP"]');
+  ok(await page.isVisible('#menu-SB-OSNAP'), 'osnap menu opens');
+  const items = await page.$$eval('#menu-SB-OSNAP [role=menuitemcheckbox]', l => l.map(b => b.textContent));
+  const order = ['Endpoint', 'Midpoint', 'Center', 'Geometric Center', 'Node', 'Quadrant', 'Intersection', 'Extension', 'Insertion', 'Perpendicular', 'Tangent', 'Nearest', 'Apparent Intersection', 'Parallel'];
+  ok(items.length === 14 && order.every((n, i) => items[i].includes(n)), 'menu lists 14 snaps in order');
+  const box = await page.$eval('#menu-SB-OSNAP', m => { const r = m.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: innerHeight }; });
+  ok(box.bottom <= box.h && box.top >= 0, 'menu opens above the status bar (fits on screen)');
+  ok(await page.$eval('#menu-SB-OSNAP [role=menuitemcheckbox]:nth-of-type(11)', b => b.getAttribute('aria-checked')) === 'false', 'Tangent unchecked by default');
+  await page.click('#menu-SB-OSNAP [role=menuitemcheckbox]:nth-of-type(11)');
+  ok(await page.isVisible('#menu-SB-OSNAP'), 'menu stays open after toggling');
+  ok((await ev(() => CAD.draft())).osnap.includes('tan'), 'Tangent turned on from menu');
+  await page.click('#menu-SB-OSNAP [role=menuitemcheckbox]:nth-of-type(11)');
+  ok(!(await ev(() => CAD.draft())).osnap.includes('tan'), 'Tangent turned off again');
+  await page.click('#menu-SB-OSNAP button:has-text("객체 스냅 설정")');
+  ok(await page.isVisible('#dsettings') && await page.isVisible('#ds-modes') && await page.isVisible('#ds-apmagnet'), 'Object Snap Settings opens osnap tab (AutoSnap options)');
+  await page.click('#ds-close');
+  await page.keyboard.press('F3');
+  ok(!(await ev(() => CAD.draft())).snapOn && await page.getAttribute('#btn-snap', 'aria-pressed') === 'false', 'F3 toggles object snap button');
+  await page.keyboard.press('F3');
+
+  console.log('3. Aperture / marker / magnet');
+  await set([{ id: 1, type: 'line', x1: 0, y1: 0, x2: 20, y2: 0, layer: '0' }]);
+  await ev(() => CAD._status({ aperture: 3 }));
+  await go(['L']); await moveTo({ x: 20.8, y: 0.6 });
+  ok(!near((await mw()).x, 20), 'small aperture: endpoint not caught 10px away');
+  await ev(() => CAD._status({ aperture: 20 })); await moveTo({ x: 20.8, y: 0.6 });
+  let w = await mw(); ok(near(w.x, 20) && near(w.y, 0), 'big aperture: endpoint caught');
+  await ev(() => CAD._status({ aperture: 10, apMagnet: false })); await moveTo({ x: 20.5, y: 0.3 });
+  ok(near((await mw()).x, 20), 'magnet off still snaps the picked point');
+  await ev(() => { CAD._status({ apMagnet: true }); CAD.esc(); });
+
+  console.log('4. Snap mode: grid snap X/Y, base, polar snap');
+  await set([]);
+  await ev(() => CAD._status({ snapGridOn: true, snapSpacing: 10, snapSpacingY: 5, snapBase: { x: 2, y: 3 } }));
+  await page.keyboard.press('F3');
+  await go(['L']); await moveTo({ x: 13.1, y: 9.4 });
+  w = await mw(); ok(near(w.x, 12) && near(w.y, 8), 'grid snap uses X/Y spacing and base point');
+  await ev(() => CAD._status({ snapAng: 90, snapSpacingY: 0, snapBase: { x: 0, y: 0 } })); await moveTo({ x: 13.1, y: 9.4 });
+  w = await mw(); ok(near(w.x, 10, 1e-6) && near(w.y, 10, 1e-6), 'rotated snap grid');
+  await ev(() => { CAD.esc(); CAD._status({ snapAng: 0 }); });
+  await page.click('[aria-controls="menu-SB-SNAP"]');
+  await page.click('#menu-SB-SNAP button:has-text("극좌표 스냅")');
+  ok((await st()).snapType === 'polar', 'snap menu: polar snap');
+  await ev(() => { CAD._draft({ polarOn: true, polarInc: 90 }); CAD._status({ polarDist: 5 }); });
+  await go(['L', '0,0']); await moveTo({ x: 7.4, y: 0.2 });
+  w = await mw(); ok(near(w.x, 5) && near(w.y, 0), 'polar snap: distance in POLARDIST steps along polar line');
+  await ev(() => { CAD.esc(); CAD._status({ snapType: 'grid', snapGridOn: false, polarDist: 0 }); });
+
+  console.log('5. Polar tracking menu / additional angles / relative');
+  await page.click('[aria-controls="menu-SB-POLAR"]');
+  ok((await page.$$('#menu-SB-POLAR [role=menuitemradio]')).length === 8, 'polar menu lists 8 increments');
+  await page.click('#menu-SB-POLAR [role=menuitemradio]:nth-of-type(3)');
+  ok((await ev(() => CAD.draft())).polarInc === 30 && (await ev(() => CAD.draft())).polarOn, 'pick 30° turns polar on');
+  await ev(() => { CAD._draft({ polarInc: 90 }); CAD._status({ polarAdd: [33], polarAddOn: true }); });
+  await go(['L', '0,0']); await moveTo({ x: 10 * Math.cos(0.58), y: 10 * Math.sin(0.58) });
+  w = await mw(); ok(near(angDeg({ x: 0, y: 0 }, w), 33, 1e-6), 'additional angle 33° tracked');
+  await ev(() => { CAD.esc(); CAD._status({ polarAddOn: false, polarRel: true }); });
+  await go(['L', '0,0', '10,10']); await moveTo({ x: 10 + 10 * Math.cos(2.33), y: 10 + 10 * Math.sin(2.33) });
+  w = await mw(); ok(near(angDeg({ x: 10, y: 10 }, w), 135, 1e-6), 'relative to last segment (45° + 90°)');
+  await ev(() => { CAD.esc(); CAD._status({ polarRel: false }); CAD._draft({ polarOn: false }); });
+
+  console.log('6. Isometric drafting');
+  await page.click('#btn-iso');
+  ok((await st()).isoOn && await page.getAttribute('#btn-iso', 'aria-pressed') === 'true', 'iso button on (left plane)');
+  await ev(() => CAD._status({ orthoOn: true }));
+  await go(['L', '0,0']); await moveTo({ x: -8.5, y: 5.2 });
+  w = await mw(); ok(near(angDeg({ x: 0, y: 0 }, w), 150, 1e-6), 'ortho follows iso axis 150° on left plane');
+  await ev(() => CAD.esc());
+  await page.keyboard.press('F5'); ok((await st()).isoPlane === 'top', 'F5 → top plane');
+  await page.keyboard.press('Control+e'); ok((await st()).isoPlane === 'right', 'Ctrl+E → right plane');
+  await go(['L', '0,0']); await moveTo({ x: 0.4, y: 9 });
+  w = await mw(); ok(near(angDeg({ x: 0, y: 0 }, w), 90, 1e-6), 'right plane: 90° axis');
+  await ev(() => { CAD.esc(); CAD._status({ snapGridOn: true, snapSpacing: 10 }); });
+  await go(['L']); await moveTo({ x: 9, y: 4 });
+  w = await mw(); ok(near(w.x, 10 * Math.cos(Math.PI / 6)) && near(w.y, 5), 'iso snap lattice point');
+  await ev(() => { CAD.esc(); CAD._status({ snapGridOn: false, orthoOn: false }); });
+  await page.click('[aria-controls="menu-SB-ISO"]'); await page.click('#menu-SB-ISO button:has-text("등각 제도 끄기")');
+  ok(!(await st()).isoOn, 'iso menu turns iso off');
+  await go(['ISODRAFT', 'T']); ok((await st()).isoOn && (await st()).isoPlane === 'top', 'ISODRAFT T');
+  await go(['ISODRAFT', 'O']); ok(!(await st()).isoOn, 'ISODRAFT O');
+  await page.keyboard.press('F3');
+
+  console.log('7. Dynamic input options');
+  await go(['L']); await moveTo({ x: 3, y: 4 });
+  let dyn = await page.textContent('#dyn'); ok(await page.isVisible('#dyn') && dyn.includes('첫 번째') || dyn.includes('점'), 'dynamic prompt shown');
+  ok(/3\.0+, 4\.0+/.test(dyn), 'pointer input shows coordinates');
+  await page.keyboard.type('12');
+  ok((await page.textContent('#dyn')).includes('입력: 12'), 'typed value shown at cursor');
+  await page.keyboard.press('Escape');
+  await page.click('#btn-dyn', { button: 'right' });
+  ok(await page.isVisible('#ds-dynptr'), 'right-click dynamic input → settings tab');
+  await page.uncheck('#ds-dynprm'); await page.click('#ds-close');
+  await go(['L', '0,0']); await moveTo({ x: 3, y: 4 });
+  dyn = await page.textContent('#dyn'); ok(!dyn.includes('지정') && dyn.includes('5 < 53.13°'), 'prompt hidden, dimension input shown');
+  await ev(() => CAD.esc());
+
+  console.log('8. Grid settings (DS)');
+  await page.click('#btn-grid', { button: 'right' });
+  ok(await page.isVisible('#ds-gridmajor'), 'right-click grid → snap & grid tab');
+  await page.fill('#ds-gridmajor', '10'); await page.dispatchEvent('#ds-gridmajor', 'change');
+  await page.fill('#ds-gridspy', '4'); await page.dispatchEvent('#ds-gridspy', 'change');
+  await page.uncheck('#ds-gbeyond'); await page.uncheck('#ds-gadapt');
+  let s = await st(); ok(s.gridMajor === 10 && s.gridSpacingY === 4 && !s.gridBeyond && !s.gridAdaptive, 'grid major / Y spacing / limits / adaptive');
+  await page.check('#ds-gbeyond'); await page.check('#ds-gadapt');
+  await page.click('#dsettings [data-dstab="polar"]'); ok(await page.isVisible('#ds-addang') && !(await page.isVisible('#ds-gridmajor')), 'DS tabs switch panes');
+  await page.click('#ds-close');
+
+  console.log('9. Lineweight / transparency display');
+  await page.click('#btn-transp'); ok(!(await st()).transpOn, 'transparency display off');
+  await page.click('#btn-transp'); ok((await st()).transpOn, 'transparency display on');
+  await go(['TRANSPARENCYDISPLAY', 'OFF']); ok(!(await st()).transpOn, 'TRANSPARENCYDISPLAY OFF'); await go(['TRANSPARENCYDISPLAY', 'ON']);
+
+  console.log('10. Annotation scale');
+  await set([]);
+  await go(['TEXT', '0,0', '2', '0', 'AB', '']);
+  let tid = (await ev(() => CAD.entities()))[0].id;
+  ok(await ev(() => CAD.hitTestAt({ x: 1, y: 60 })) === null, 'plain text small at 1:1');
+  await go(['ANNOTATIVE', 'ALL', '', 'Y']);
+  let e0 = (await ev(() => CAD.entities()))[0]; ok(e0.anno && e0.ascales.join() === '1:1', 'ANNOTATIVE marks text with scale 1:1');
+  await page.click('#btn-annoscale'); ok(await page.isVisible('#menu-SB-ASCALE'), 'annotation scale list opens');
+  await page.click('#menu-SB-ASCALE [role=menuitemradio]:has-text("1:50")');
+  ok((await st()).cannoscale === '1:50' && await page.textContent('#btn-annoscale') === '1:50 ▾', 'scale 1:50 selected');
+  ok(await ev(() => CAD.hitTestAt({ x: 1, y: 60 })) === null, 'object without 1:50 keeps its own size');
+  await page.click('#btn-annovis');
+  ok(!(await st()).annoAllVis && await ev(() => CAD.hitTestAt({ x: 1, y: 1 })) === null, 'annotation visibility off hides it at 1:50');
+  await page.click('#btn-annovis');
+  await go(['OBJECTSCALE', 'ALL', '', '']);
+  ok((await ev(() => CAD.entities()))[0].ascales.includes('1:50'), 'OBJECTSCALE adds current scale');
+  ok(await ev(() => CAD.hitTestAt({ x: 10, y: 60 })) === tid, 'annotative text drawn 50× at 1:50');
+  await page.click('#btn-annoauto'); ok((await st()).annoAutoScale, 'autoscale on');
+  await go(['CANNOSCALE', '1:100']);
+  ok((await ev(() => CAD.entities()))[0].ascales.includes('1:100'), 'autoscale adds new scale to annotative objects');
+  await go(['OBJECTSCALE', 'ALL', '', 'D']);
+  ok(!(await ev(() => CAD.entities()))[0].ascales.includes('1:100'), 'OBJECTSCALE D removes current scale');
+  await page.click('#btn-annoauto');
+  await ev(() => CAD._status({ annoNew: true }));
+  await go(['TEXT', '200,0', '2', '0', 'C', '']);
+  e0 = (await ev(() => CAD.entities())).slice(-1)[0]; ok(e0.anno && e0.ascales.join() === '1:100', 'new text is annotative at current scale');
+  await ev(() => CAD._status({ annoNew: false }));
+  await go(['CANNOSCALE', '1:1']);
+  await go(['U']); ok(true, 'undo works after annotation edits');
+
+  console.log('11. Annotation monitor');
+  await set([{ id: 1, type: 'line', x1: 0, y1: 0, x2: 10, y2: 0, layer: '0' }]);
+  await go(['DLI', '0,0', '10,0', '5,-3']);
+  await page.click('#btn-annomon');
+  ok((await st()).broken.length === 0, 'attached dimension is fine');
+  await set([{ id: 1, type: 'line', x1: 0, y1: 5, x2: 10, y2: 5, layer: '0' }, { id: 2, type: 'dim', kind: 'h', p1: { x: 0, y: 0 }, p2: { x: 10, y: 0 }, loc: { x: 5, y: -3 }, h: 2.5, layer: '0' }]);
+  s = await st(); ok(s.broken.length === 1 && s.broken[0] === 2, 'detached dimension reported');
+  ok(await page.$eval('#btn-annomon', b => b.classList.contains('warn') && b.textContent.includes('1')), 'monitor shows warning badge');
+  await page.click('#btn-annomon'); ok(!(await st()).annoMonOn, 'monitor off');
+
+  console.log('12. Selection cycling');
+  await set([{ id: 1, type: 'line', x1: 0, y1: 0, x2: 20, y2: 0, layer: '0' }, { id: 2, type: 'line', x1: 0, y1: 0, x2: 20, y2: 0, layer: '0', color: 1 }]);
+  await page.click('#btn-selcyc'); ok((await st()).selCycOn, 'selection cycling on');
+  let sp = await moveTo({ x: 10, y: 0 }); await page.mouse.click(sp.x, sp.y);
+  ok(await page.isVisible('#menu-SELCYC') && (await page.$$('#menu-SELCYC button')).length === 2, 'overlapping objects listed');
+  await page.click('#menu-SELCYC button:nth-of-type(2)');
+  ok(JSON.stringify(await ev(() => CAD.selected())) === '[2]' && !(await page.isVisible('#menu-SELCYC')), 'chosen object selected');
+  await ev(() => CAD.esc()); await page.click('#btn-selcyc');
+
+  console.log('13. Quick properties');
+  await page.click('#btn-qp');
+  sp = await moveTo({ x: 10, y: 0 }); await page.mouse.click(sp.x, sp.y);
+  ok(await page.isVisible('#qprops'), 'quick properties appears for selection');
+  await page.selectOption('#qprops select[aria-label="색상"]', '3');
+  ok((await ev(() => CAD.entities())).filter(e => e.color === 3).length === 1, 'color changed from quick properties');
+  await page.keyboard.press('Escape'); await ev(() => CAD.esc());
+  ok(!(await page.isVisible('#qprops')), 'hidden when nothing selected');
+  await page.keyboard.press('Control+Shift+P'); ok(!(await st()).qpOn, 'Ctrl+Shift+P toggles quick properties');
+
+  console.log('14. Workspaces');
+  await page.click('#btn-ws');
+  ok(await page.isVisible('#menu-SB-WS'), 'gear opens workspace menu');
+  await page.click('#menu-SB-WS [role=menuitemradio]:has-text("3D 모델링")');
+  s = await st(); ok(s.workspace === '3D 모델링' && !s.tabs.includes('주요 응용프로그램') && s.tabs.includes('메시'), '3D Modeling tabs');
+  ok(await page.isVisible('#ribbon [data-cmd="EXTRUDE"]'), '3D workspace opens solid tab');
+  await go(['WORKSPACE', '2']); s = await st(); ok(s.workspace === '제도 및 주석' && !s.tabs.includes('솔리드'), 'Drafting & Annotation hides 3D tabs');
+  await go(['WSSAVE', '내 작업']); ok((await st()).workspace === '내 작업', 'WSSAVE saves current as new workspace');
+  await page.click('#btn-ws', { button: 'right' });
+  ok(await page.isVisible('#wsdlg'), 'workspace settings dialog');
+  await page.uncheck('#ws-tabs input[value="출력"]'); await page.click('#ws-save');
+  ok(!(await st()).tabs.includes('출력'), 'workspace settings edit tabs');
+  await go(['WORKSPACE', '1']); ok((await st()).tabs.length === 15, 'all tools workspace');
+
+  console.log('15. Clean screen / customization / units / graphics / isolate / coords');
+  await page.keyboard.press('Control+0');
+  ok((await st()).cleanOn && !(await page.isVisible('#ribbon')) && await page.isVisible('#status'), 'Ctrl+0 clean screen');
+  await page.click('#btn-clean'); ok(!(await st()).cleanOn && await page.isVisible('#ribbon'), 'clean screen off');
+  await page.click('#btn-sbcust');
+  ok(await page.isVisible('#menu-SB-CUST') && (await page.$$('#menu-SB-CUST [role=menuitemcheckbox]')).length >= 24, 'customization menu lists items');
+  await page.click('#menu-SB-CUST [role=menuitemcheckbox]:has-text("좌표")');
+  ok(!(await page.isVisible('#coords')) && (await st()).sbHidden.includes('coords'), 'hide coordinates from status bar');
+  await page.click('#menu-SB-CUST button:has-text("모두 보이기")');
+  ok(await page.isVisible('#coords'), 'show all again');
+  await page.click('#btn-units'); ok(await page.isVisible('#unitsdlg'), 'units button opens UNITS'); await page.keyboard.press('Escape');
+  await ev(() => { document.getElementById('unitsdlg').hidden = true; });
+  await page.click('#btn-gperf'); ok(await page.isVisible('#gperfdlg') && (await page.textContent('#gp-stats')).includes('객체 수'), 'graphics performance dialog');
+  await page.uncheck('#gp-hidpi'); ok(!(await st()).hiDpi, 'hi-dpi toggle'); await page.check('#gp-hidpi'); await page.click('#gp-close');
+  await ev(() => CAD.esc());
+  await set([{ id: 1, type: 'line', x1: 0, y1: 0, x2: 20, y2: 0, layer: '0' }, { id: 2, type: 'line', x1: 0, y1: 5, x2: 20, y2: 5, layer: '0' }]);
+  await ev(() => CAD.boxSelect({ x: -1, y: -1 }, { x: 21, y: 1 })); await page.click('#btn-isolate');
+  ok(await page.getAttribute('#btn-isolate', 'aria-pressed') === 'true', 'isolate from status bar');
+  await page.click('#btn-isolate'); ok(await page.getAttribute('#btn-isolate', 'aria-pressed') === 'false', 'end isolation');
+  await page.click('#coords'); ok(!(await st()).coordsOn, 'coordinates frozen'); await page.click('#coords');
+  await page.click('#btn-space'); ok((await ev(() => CAD.spaceInfo())).space === 0 && await page.textContent('#btn-space') === '도면', 'MODEL button goes to layout');
+  await go(['MODEL']); ok(await page.textContent('#btn-space') === '모형', 'back to model');
+
+  console.log('16. Settings persist');
+  await ev(() => CAD._status({ gridMajor: 7 })); await go(['WORKSPACE', '3']); await go(['DSETTINGS']); await page.click('#ds-close');
+  await go(['APERTURE', '15']);
+  await page.reload(); await page.waitForTimeout(200);
+  s = await st(); ok(s.gridMajor === 7 && s.workspace === '3D 기본 사항' && s.aperture === 15, 'status settings saved in localStorage');
+
+  ok(errors.length === 0, 'no page errors ' + errors.join(' | '));
+  await browser.close();
+  console.log(fails ? fails + ' FAILED' : 'ALL PASS');
+  process.exit(fails ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

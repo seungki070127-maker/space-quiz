@@ -245,6 +245,34 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
 #status{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;padding:.25rem .6rem;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
 #coords{font-family:ui-monospace,Consolas,monospace;min-width:16ch}
 #status button{padding:.1rem .5rem;font-size:12px}
+#status{gap:.15rem}
+#status [hidden]{display:none!important}
+#status .sbi{display:inline-flex;align-items:center;justify-content:center;gap:.2rem;min-width:28px;height:26px;padding:0 .3rem;border-color:transparent;color:var(--text)}
+#status .sbi:hover{border-color:var(--line)}
+#status .sbi svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#status .sbi[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+#status .sbd{display:inline-flex;align-items:center}
+#status .sbd>.drop{border-color:transparent;padding:0 .15rem;min-width:14px;height:26px;font-size:10px;color:var(--muted)}
+#status .sbsep{width:1px;height:18px;background:var(--line);margin:0 .25rem;flex:none}
+#status .sbi.warn{color:#c27c00}
+#status .badge{font-size:10px;font-weight:700}
+#btn-annoscale{min-width:3.2rem}
+#coords{cursor:pointer}
+#coords[aria-pressed="false"]{opacity:.55}
+.menu .chk::before{content:"";display:inline-block;width:1.2em}
+.menu .chk[aria-checked="true"]::before{content:"✓"}
+.menu hr{border:none;border-top:1px solid var(--line);margin:.2rem 0;width:100%}
+.menu.sbmenu{max-height:70vh;overflow-y:auto}
+.dstabs{display:flex;flex-wrap:wrap;gap:.2rem;margin-bottom:.4rem}
+.dstabs button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.dspane label{display:inline-block;margin:.15rem .6rem .15rem 0}
+.dspane input[type=number]{width:6rem}
+body.clean{grid-template-rows:1fr auto auto}
+body.clean>header,body.clean>#ribbon,body.clean>#doctabs{display:none}
+#qprops{position:fixed;z-index:4;min-width:14rem;max-width:20rem;padding:.4rem .6rem;background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.25);font-size:12px}
+#qprops h2{font-size:12px;margin:0 0 .3rem}
+#qprops label{display:flex;justify-content:space-between;gap:.5rem;margin:.15rem 0}
+#qprops select{max-width:10rem}
 @media (pointer:coarse){#ribbon .sm>button.main{min-height:40px}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 </style>
@@ -424,6 +452,20 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
       <dt>UN / LIMITS / OP</dt><dd>단위(십진·공학·건축·분수·과학, 각도 형식) / 도면 한계(ON=밖 점 막기, 플롯 영역 "한계") / 옵션(십자선·선택 상자·표식 크기·배경색)</dd>
       <dt>D / ST / CUI</dt><dd>치수 스타일(화살표·간격·정밀도·머리말·꼬리말) / 문자 스타일(글꼴·폭 비율·기울기) / 명령 별칭 추가·삭제</dd>
       <dt>SAVETEMPLATE / NEW</dt><dd>지금 도면을 템플릿으로 저장 / 템플릿을 골라 새 도면</dd>
+    </dl>
+    <h2>상태 표시줄 (아래쪽)</h2>
+    <dl>
+      <dt>F3 / F7 / F8 / F9</dt><dd>객체 스냅(▾=14가지 종류 고르기) / 모눈 / 직교 / 스냅(▾=그리드·극좌표 스냅)</dd>
+      <dt>F10 / F11 / F12</dt><dd>극좌표 추적(▾=증분 각도) / 객체 스냅 추적 / 동적 입력(커서 옆 좌표·거리·각도·입력값)</dd>
+      <dt>F5 · Ctrl+E / ISODRAFT</dt><dd>등각 평면 바꾸기(왼쪽→위→오른쪽) / 등각 제도 켜기·끄기 — 직교·십자선·모눈·스냅이 등각 축을 따름</dd>
+      <dt>오른쪽 클릭</dt><dd>모눈·스냅·극좌표·추적·객체 스냅·동적 입력·선택 순환 버튼을 오른쪽 클릭하면 해당 설정 탭(DS)이 열림</dd>
+      <dt>DS 설정</dt><dd>스냅 X/Y 간격·각도·기준점·극좌표 거리, 모눈 X/Y·주 눈금선·적응형·한계 밖 표시, 추가 각도·마지막 선분 기준, 마커·자석·툴팁·조준창, 동적 입력 세부</dd>
+      <dt>1:1 ▾ / CANNOSCALE</dt><dd>주석 축척. ANNOTATIVE로 문자·치수·지시선을 주석 객체로 만들면 축척에 따라 크기가 바뀜. OBJECTSCALE=축척 추가·삭제</dd>
+      <dt>주석 표시 / 자동 축척</dt><dd>모든 축척의 주석 보이기 또는 현재 축척만 / 축척을 바꿀 때 주석 객체에 새 축척 자동 추가</dd>
+      <dt>작업공간 (톱니바퀴)</dt><dd>모든 도구 · 제도 및 주석 · 3D 기본 사항 · 3D 모델링, 다른 이름으로 저장(WSSAVE), 탭 고르기(WSSETTINGS)</dd>
+      <dt>+ 주석 모니터</dt><dd>정의점이 어떤 객체에도 붙어 있지 않은 치수에 ! 표시</dd>
+      <dt>선택 순환 / 빠른 특성</dt><dd>겹친 객체를 누르면 목록에서 고르기 / 선택하면 도면층·색·선종류를 바로 바꾸는 작은 창 (Ctrl+Shift+P)</dd>
+      <dt>Ctrl+0 / ☰</dt><dd>화면 정리(리본·탭 숨김) / 상태 표시줄에 보일 항목 고르기</dd>
     </dl>
     <h2>자동화 · 데이터 (관리 · 파라메트릭 탭)</h2>
     <dl>
@@ -645,18 +687,92 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
   </section>
   <section id="dsettings" class="dlg" hidden role="dialog" aria-labelledby="ds-title">
     <div class="lhead"><h2 id="ds-title">제도 설정</h2><button id="ds-close" type="button">닫기</button></div>
+    <div class="dstabs" role="tablist" aria-label="제도 설정 탭">
+      <button type="button" role="tab" data-dstab="snap" aria-selected="true">스냅 및 모눈</button>
+      <button type="button" role="tab" data-dstab="polar" aria-selected="false">극좌표 추적</button>
+      <button type="button" role="tab" data-dstab="osnap" aria-selected="false">객체 스냅</button>
+      <button type="button" role="tab" data-dstab="dyn" aria-selected="false">동적 입력</button>
+      <button type="button" role="tab" data-dstab="etc" aria-selected="false">선택 순환·빠른 특성</button>
+    </div>
     <div class="lscroll dsbody">
-      <fieldset><legend>스냅 및 모눈</legend>
-        <label><input type="checkbox" id="ds-gsnap"> 스냅 켜기 (F9)</label> <label>스냅 간격 <input type="number" id="ds-snapsp" min="0.0001" step="any"></label><br>
-        <label><input type="checkbox" id="ds-grid"> 모눈 켜기 (F7)</label> <label>모눈 간격 (0=자동) <input type="number" id="ds-gridsp" min="0" step="any"></label></fieldset>
-      <fieldset><legend>극좌표 추적</legend>
-        <label><input type="checkbox" id="ds-polar"> 극좌표 추적 켜기 (F10)</label>
-        <label>증분 각도 <select id="ds-polarinc"><option>90</option><option>45</option><option>30</option><option>22.5</option><option>18</option><option>15</option><option>10</option><option>5</option></select></label></fieldset>
+      <div class="dspane" data-pane="snap" role="tabpanel">
+      <fieldset><legend>스냅 (F9)</legend>
+        <label><input type="checkbox" id="ds-gsnap"> 스냅 켜기</label><br>
+        <label>스냅 X 간격 <input type="number" id="ds-snapsp" min="0.0001" step="any"></label>
+        <label>스냅 Y 간격 (0=X와 같음) <input type="number" id="ds-snapspy" min="0" step="any"></label><br>
+        <label>스냅 각도(°) <input type="number" id="ds-snapang" step="any"></label>
+        <label>기준점 X <input type="number" id="ds-basex" step="any"></label>
+        <label>기준점 Y <input type="number" id="ds-basey" step="any"></label><br>
+        <label><input type="radio" name="ds-st" id="ds-st-grid" value="grid"> 그리드 스냅</label>
+        <label><input type="radio" name="ds-st" id="ds-st-polar" value="polar"> 극좌표 스냅</label>
+        <label>극좌표 거리 (0=스냅 X 간격) <input type="number" id="ds-polardist" min="0" step="any"></label><br>
+        <label><input type="radio" name="ds-iso" id="ds-iso-off" value="off"> 직사각형 스냅</label>
+        <label><input type="radio" name="ds-iso" id="ds-iso-on" value="on"> 등각 스냅 (등각 제도)</label></fieldset>
+      <fieldset><legend>모눈 (F7)</legend>
+        <label><input type="checkbox" id="ds-grid"> 모눈 켜기</label><br>
+        <label>모눈 X 간격 (0=자동) <input type="number" id="ds-gridsp" min="0" step="any"></label>
+        <label>모눈 Y 간격 (0=X와 같음) <input type="number" id="ds-gridspy" min="0" step="any"></label><br>
+        <label>주 눈금선 간격 (칸) <input type="number" id="ds-gridmajor" min="1" max="100" step="1"></label><br>
+        <label><input type="checkbox" id="ds-gadapt"> 적응형 모눈 (축소하면 간격을 넓힘)</label>
+        <label><input type="checkbox" id="ds-gbeyond"> 한계(LIMITS) 밖에도 모눈 표시</label></fieldset>
+      </div>
+      <div class="dspane" data-pane="polar" role="tabpanel" hidden>
+      <fieldset><legend>극좌표 추적 (F10)</legend>
+        <label><input type="checkbox" id="ds-polar"> 극좌표 추적 켜기</label><br>
+        <label>증분 각도 <select id="ds-polarinc"><option>90</option><option>45</option><option>30</option><option>22.5</option><option>18</option><option>15</option><option>10</option><option>5</option></select></label><br>
+        <label><input type="checkbox" id="ds-addon"> 추가 각도 사용</label>
+        <label>추가 각도(쉼표로 구분) <input type="text" id="ds-addang" placeholder="예: 12, 75"></label></fieldset>
+      <fieldset><legend>극좌표 각도 측정</legend>
+        <label><input type="radio" name="ds-pm" id="ds-pm-abs" value="abs"> 절대 각도</label>
+        <label><input type="radio" name="ds-pm" id="ds-pm-rel" value="rel"> 마지막 선분 기준</label></fieldset>
+      </div>
+      <div class="dspane" data-pane="osnap" role="tabpanel" hidden>
       <fieldset><legend>객체 스냅</legend>
         <label><input type="checkbox" id="ds-osnap"> 객체 스냅 켜기 (F3)</label> <label><input type="checkbox" id="ds-otrack"> 객체 스냅 추적 켜기 (F11)</label>
         <div id="ds-modes" class="dsmodes"></div>
         <button type="button" id="ds-all">모두 선택</button> <button type="button" id="ds-none">모두 지우기</button></fieldset>
-      <fieldset><legend>동적 입력</legend><label><input type="checkbox" id="ds-dyn"> 동적 입력 켜기 (F12)</label></fieldset>
+      <fieldset><legend>자동 스냅 (AutoSnap)</legend>
+        <label><input type="checkbox" id="ds-apmarker"> 마커 표시</label>
+        <label><input type="checkbox" id="ds-apmagnet"> 자석 (커서를 스냅점에 붙임)</label>
+        <label><input type="checkbox" id="ds-aptip"> 자동 스냅 툴팁 표시</label>
+        <label><input type="checkbox" id="ds-apbox"> 조준창 상자 표시</label><br>
+        <label>조준창 크기 (px) <input type="number" id="ds-aperture" min="2" max="50" step="1"></label>
+        <label>마커 크기 (px) <input type="number" id="ds-markersz" min="3" max="20" step="1"></label></fieldset>
+      </div>
+      <div class="dspane" data-pane="dyn" role="tabpanel" hidden>
+      <fieldset><legend>동적 입력 (F12)</legend>
+        <label><input type="checkbox" id="ds-dyn"> 동적 입력 켜기</label><br>
+        <label><input type="checkbox" id="ds-dynptr"> 포인터 입력 (커서 옆 좌표)</label>
+        <label><input type="checkbox" id="ds-dyndim"> 치수 입력 (거리·각도)</label>
+        <label><input type="checkbox" id="ds-dynprm"> 동적 프롬프트 (명령 안내)</label></fieldset>
+      <fieldset><legend>툴팁 모양</legend>
+        <label>글자 크기 (px) <input type="number" id="ds-dynsize" min="9" max="24" step="1"></label>
+        <label>불투명도 (%) <input type="number" id="ds-dynop" min="20" max="100" step="5"></label></fieldset>
+      </div>
+      <div class="dspane" data-pane="etc" role="tabpanel" hidden>
+      <fieldset><legend>선택 순환</legend>
+        <label><input type="checkbox" id="ds-selcyc"> 겹친 객체를 누르면 목록에서 고르기</label></fieldset>
+      <fieldset><legend>빠른 특성</legend>
+        <label><input type="checkbox" id="ds-qp"> 객체를 선택하면 빠른 특성 창 표시 (Ctrl+Shift+P)</label></fieldset>
+      </div>
+    </div>
+  </section>
+  <section id="gperfdlg" class="dlg" hidden role="dialog" aria-labelledby="gp-title">
+    <div class="lhead"><h2 id="gp-title">그래픽 성능</h2><button id="gp-close" type="button">닫기</button></div>
+    <div class="lscroll dsbody">
+      <fieldset><legend>표시 품질</legend>
+        <label><input type="checkbox" id="gp-hidpi"> 고해상도 화면 (화면 픽셀 배율 사용)</label><br>
+        <label><input type="checkbox" id="gp-bsp"> 3D 면 순서 정밀 계산 (BSP, 면 3000개 이하)</label></fieldset>
+      <fieldset><legend>현재 상태</legend><dl id="gp-stats" class="dnote"></dl></fieldset>
+      <p class="dnote">하드웨어 가속은 브라우저가 자동으로 처리합니다. 느리면 고해상도를 끄면 빨라집니다.</p>
+    </div>
+  </section>
+  <section id="wsdlg" class="dlg" hidden role="dialog" aria-labelledby="ws-title">
+    <div class="lhead"><h2 id="ws-title">작업공간 설정</h2><button id="ws-close" type="button">닫기</button></div>
+    <div class="lscroll dsbody">
+      <p class="dnote">현재 작업공간 <b id="ws-name"></b>에 보일 리본 탭을 고르세요.</p>
+      <div id="ws-tabs" class="dsmodes"></div>
+      <button type="button" id="ws-save">저장</button> <button type="button" id="ws-reset">기본값으로</button> <button type="button" id="ws-del">이 작업공간 삭제</button>
     </div>
   </section>
 </div>
@@ -667,24 +783,41 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
     <input id="cmd" autocomplete="off" spellcheck="false" autofocus>
   </div>
 </section>
-<footer id="status">
-  <span id="spacetabs" role="group" aria-label="모형·배치"></span>
-  <span id="coords">0.0000, 0.0000</span>
-  <button id="btn-grid" type="button" aria-pressed="true" title="모눈 표시 (F7)">모눈 F7</button>
-  <button id="btn-gsnap" type="button" aria-pressed="false" title="그리드 스냅 (F9, SNAP으로 간격)">스냅 F9</button>
-  <button id="btn-ortho" type="button" aria-pressed="false" title="직교 모드 (F8)">직교 F8</button>
-  <button id="btn-polar" type="button" aria-pressed="false" title="극좌표 추적 (F10)">극좌표 F10</button>
-  <button id="btn-snap" type="button" aria-pressed="true" title="객체 스냅 (F3, OS로 종류 설정)">객체 스냅 F3</button>
-  <button id="btn-otrack" type="button" aria-pressed="false" title="객체 스냅 추적 (F11)">추적 F11</button>
-  <button id="btn-dyn" type="button" aria-pressed="true" title="동적 입력 (F12)">동적 입력 F12</button>
-  <button id="btn-lwt" type="button" aria-pressed="false" title="선가중치 표시 (LWT)">선가중치</button>
-  <button type="button" data-cmd="DSETTINGS" title="제도 설정 (DS)">설정</button>
+<footer id="status" aria-label="상태 표시줄">
+  <span id="spacetabs" role="group" aria-label="모형·배치" data-sb="tabs"></span>
+  <span id="coords" data-sb="coords" role="button" tabindex="0" title="좌표 표시 (누르면 켜기/끄기)">0.0000, 0.0000</span>
+  <button id="btn-space" class="sbi" type="button" data-sb="space" title="모형 공간 / 종이 공간 전환">모형</button>
+  <span class="sbsep" aria-hidden="true"></span>
+  <button id="btn-grid" class="sbi" type="button" data-sb="grid" aria-pressed="true" title="모눈 표시 (F7) · 오른쪽 클릭=설정" aria-label="모눈 표시"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16M4 15h16M9 4v16M15 4v16"/></svg></button>
+  <span class="sbd" data-sb="snap"><button id="btn-gsnap" class="sbi" type="button" aria-pressed="false" title="스냅 모드 (F9) · 오른쪽 클릭=설정" aria-label="스냅 모드"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h.01M12 6h.01M18 6h.01M6 12h.01M12 12h.01M18 12h.01M6 18h.01M12 18h.01M18 18h.01" stroke-width="3.2"/></svg></button><button class="drop" type="button" data-menu-for="SB-SNAP" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-SB-SNAP" aria-label="스냅 모드 메뉴">▾</button></span>
+  <button id="btn-dyn" class="sbi" type="button" data-sb="dyn" aria-pressed="true" title="동적 입력 (F12) · 오른쪽 클릭=설정" aria-label="동적 입력"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5M4.5 9.5v5"/><rect x="10" y="8" width="12" height="8" rx="1"/><path d="M13 12h4"/></svg></button>
+  <button id="btn-ortho" class="sbi" type="button" data-sb="ortho" aria-pressed="false" title="직교 모드 (F8)" aria-label="직교 모드"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v15h15"/><path d="M5 15h4v4"/></svg></button>
+  <span class="sbd" data-sb="polar"><button id="btn-polar" class="sbi" type="button" aria-pressed="false" title="극좌표 추적 (F10) · 오른쪽 클릭=설정" aria-label="극좌표 추적"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="13" r="7"/><path d="M11 13 20 4M15.5 4H20v4.5"/></svg></button><button class="drop" type="button" data-menu-for="SB-POLAR" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-SB-POLAR" aria-label="극좌표 추적 각도 메뉴">▾</button></span>
+  <span class="sbd" data-sb="iso"><button id="btn-iso" class="sbi" type="button" aria-pressed="false" title="등각 제도 (F5=평면 바꾸기)" aria-label="등각 제도"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M12 12 4 17M12 12l8 5"/><path d="M4 7l8-4 8 4" stroke-dasharray="2 2"/></svg></button><button class="drop" type="button" data-menu-for="SB-ISO" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-SB-ISO" aria-label="등각 평면 메뉴">▾</button></span>
+  <button id="btn-otrack" class="sbi" type="button" data-sb="otrack" aria-pressed="false" title="객체 스냅 추적 (F11) · 오른쪽 클릭=설정" aria-label="객체 스냅 추적"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M4 19 17 6"/><path d="M10 19a6 6 0 0 0-1.8-4.3"/><path d="M17 6v13" stroke-dasharray="2 2"/></svg></button>
+  <span class="sbd" data-sb="osnap"><button id="btn-snap" class="sbi" type="button" aria-pressed="true" title="2D 객체 스냅 (F3) · ▾=스냅 종류" aria-label="2D 객체 스냅"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="4" width="13" height="13"/><path d="M3 21l7-7"/></svg></button><button class="drop" type="button" data-menu-for="SB-OSNAP" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-SB-OSNAP" aria-label="객체 스냅 종류 메뉴">▾</button></span>
+  <button id="btn-lwt" class="sbi" type="button" data-sb="lwt" aria-pressed="false" title="선가중치 표시 (LWT)" aria-label="선가중치 표시"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16" stroke-width="1"/><path d="M4 12h16" stroke-width="2.2"/><path d="M4 18h16" stroke-width="3.6"/></svg></button>
+  <button id="btn-transp" class="sbi" type="button" data-sb="transp" aria-pressed="true" title="투명도 표시" aria-label="투명도 표시"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="12" height="12"/><rect x="9" y="9" width="12" height="12" fill="currentColor" fill-opacity=".3"/></svg></button>
+  <button id="btn-selcyc" class="sbi" type="button" data-sb="selcyc" aria-pressed="false" title="선택 순환 (겹친 객체 고르기) · 오른쪽 클릭=설정" aria-label="선택 순환"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="10" height="10"/><rect x="8" y="3" width="10" height="10"/><path d="M15 21a6 6 0 0 0 6-6M19 13l2 2 2-2"/></svg></button>
+  <span class="sbsep" aria-hidden="true"></span>
+  <button id="btn-annovis" class="sbi" type="button" data-sb="annovis" aria-pressed="true" title="주석 객체 표시: 모든 축척 / 현재 축척만" aria-label="주석 객체 모두 표시"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 9 6h2l5 14M6.2 14h7.6"/><circle cx="19" cy="6" r="2"/><path d="M19 9v3"/></svg></button>
+  <button id="btn-annoauto" class="sbi" type="button" data-sb="annoauto" aria-pressed="false" title="주석 축척이 바뀌면 주석 객체에 축척 자동 추가" aria-label="주석 축척 자동 추가"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20 8 7h2l5 13M5 15h8"/><path d="M19 3v9M16 9l3 3 3-3"/></svg></button>
+  <span class="sbd" data-sb="annoscale"><button id="btn-annoscale" class="sbi" type="button" data-menu-for="SB-ASCALE" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-SB-ASCALE" title="현재 뷰의 주석 축척" aria-label="주석 축척">1:1 ▾</button></span>
+  <span class="sbd" data-sb="ws"><button id="btn-ws" class="sbi" type="button" title="작업공간 전환" aria-label="작업공간 전환"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button><button class="drop" type="button" data-menu-for="SB-WS" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-SB-WS" aria-label="작업공간 메뉴">▾</button></span>
+  <button id="btn-annomon" class="sbi" type="button" data-sb="annomon" aria-pressed="false" title="주석 모니터 (연결이 끊긴 치수 표시)" aria-label="주석 모니터"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button>
+  <button id="btn-units" class="sbi" type="button" data-sb="units" title="단위 (UNITS)" aria-label="단위" data-cmd="UNITS"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 16h20v-6H2zM6 10v3M10 10v2M14 10v3M18 10v2"/></svg></button>
+  <button id="btn-qp" class="sbi" type="button" data-sb="qp" aria-pressed="false" title="빠른 특성 (Ctrl+Shift+P)" aria-label="빠른 특성"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6M7 17h8"/></svg></button>
+  <span class="sbd" data-sb="isolate"><button id="btn-isolate" class="sbi" type="button" aria-pressed="false" title="객체 격리" aria-label="객체 격리"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M3 3l3.5 3.5M21 3l-3.5 3.5M3 21l3.5-3.5M21 21l-3.5-3.5"/></svg></button><button class="drop" type="button" data-menu-for="SB-ISOOBJ" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-SB-ISOOBJ" aria-label="객체 격리 메뉴">▾</button></span>
+  <button id="btn-gperf" class="sbi" type="button" data-sb="gperf" title="그래픽 성능" aria-label="그래픽 성능"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 16l4-5 3 3 6-8"/><path d="M15 6h3v3"/></svg></button>
+  <button id="btn-clean" class="sbi" type="button" data-sb="clean" aria-pressed="false" title="화면 정리 (Ctrl+0)" aria-label="화면 정리"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <button type="button" data-cmd="ZOOM_E" data-sb="zoome" title="전체 보기 (Z → E)">전체 보기</button>
   <button id="rec-ind" type="button" data-cmd="ACTSTOP" hidden title="동작 기록 중 — 누르면 멈춤">● 기록 중</button>
   <button id="iso-ind" type="button" data-cmd="UNISOLATEOBJECTS" hidden title="격리·숨김 끝내기">격리 중 ✕</button>
   <button id="cmp-ind" type="button" data-cmd="COMPAREEXIT" hidden title="비교 끝내기">비교 중 ✕</button>
   <button id="trace-ind" type="button" data-cmd="TRACE" hidden title="추적 옵션">추적 중</button>
-  <button type="button" data-cmd="ZOOM_E" title="전체 보기 (Z → E)">전체 보기</button>
+  <button id="btn-sbcust" class="sbi" type="button" data-sb="cust" title="상태 표시줄 사용자화" aria-label="상태 표시줄 사용자화" data-menu-for="SB-CUST" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-SB-CUST"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
 </footer>
+<div id="qprops" role="dialog" aria-label="빠른 특성" hidden></div>
 <script>
 "use strict";
 const CAD = (() => {
@@ -2237,7 +2370,7 @@ let layers = [{ name: "0", color: 7, on: true, frozen: false, locked: false }], 
 let blocks = {}, bedit = null, refEditOK = false; // bedit = 블록 편집기 상태
 const setBlocks = b => { blocks = Object.assign(Object.create(null), b); CAD.setBlocks(blocks); };
 const layerOf = e => layers.find(l => l.name === (e.layer || "0")) || layers[0];
-const isVisible = e => { if (hiddenIds.size && hiddenIds.has(e.id)) return false; const l = layerOf(e); return l.on && !l.frozen; };
+const isVisible = e => { if (hiddenIds.size && hiddenIds.has(e.id)) return false; if (e.anno && annoHidden(e)) return false; const l = layerOf(e); return l.on && !l.frozen; };
 const isPickable = e => isVisible(e) && !layerOf(e).locked;
 const visEnts = () => entities.filter(isVisible);
 const view = { ox: 60, oy: 0, scale: 1 };
@@ -2330,7 +2463,7 @@ function drawSolids(list, style = visualStyle, lights = null) {
     const polys = [];
     list.forEach((it, k) => { const info = meshInfo(it.e.mesh); it.e.mesh.f.forEach((f, fi) => { for (const pts of G3.planar(f.map(i => info.V[i]))) if (pts.length >= 3 && G3.len(G3.normalOf(pts)) > 0.5) polys.push(new G3.Poly(pts, null, { k, fi })); }); });
     // 면이 많으면 BSP가 느려 깊이 정렬로 대신함
-    bspCache = { key: keyArr, polys, tree: polys.length && polys.length <= 3000 ? new G3.Node(polys) : null };
+    bspCache = { key: keyArr, polys, tree: polys.length && polys.length <= bspMax ? new G3.Node(polys) : null };
   }
   let order = [];
   if (bspCache.tree) { const walk = node => { if (!node) return; const fr = G3.dot(node.plane.n, V) > 0; walk(fr ? node.back : node.front); order.push(...node.polys); walk(fr ? node.front : node.back); }; walk(bspCache.tree); }
@@ -2493,7 +2626,7 @@ function readColors() {
 
 function resize() {
   const r = cv.getBoundingClientRect();
-  dpr = window.devicePixelRatio || 1;
+  dpr = hiDpi ? window.devicePixelRatio || 1 : 1;
   W = r.width; H = r.height;
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   if (firstLayout) { view.oy = H - 60; firstLayout = false; }
@@ -2616,6 +2749,45 @@ function render() {
 }
 function vpAt(x, y) { if (!vports) return; const k = vports.findIndex(v => x >= v.x * W && x <= (v.x + v.w) * W && y >= v.y * H && y <= (v.y + v.h) * H);
   if (k >= 0 && k !== activeVp) { vports[activeVp].view = { ...view }; activeVp = k; Object.assign(view, vports[k].view); render(); } }
+// 2D 모눈: X/Y 간격 · 주 눈금선 · 적응형 · 한계 밖 표시 · 스냅 기준점/각도 · 등각
+function gridSteps() {
+  if (!(gridSpacing > 0)) { const st = gridStep(); return { sx: st, sy: st }; }
+  let sx = gridSpacing, sy = gridSpacingY || gridSpacing; const mul = gridMajor > 1 ? gridMajor : 5;
+  if (gridAdaptive) { while (sx * view.scale < 8) sx *= mul; while (sy * view.scale < 8) sy *= mul; }
+  else if (sx * view.scale < 3 || sy * view.scale < 3) return null; // 너무 촘촘하면 표시하지 않음
+  return { sx, sy };
+}
+function drawGrid2D() {
+  const st = gridSteps(); if (!st) return;
+  const M = Math.max(1, Math.round(gridMajor) || 1);
+  ctx.save();
+  if (!gridBeyond && limits) { const a = w2s({ x: limits.x0, y: limits.y0 }), b = w2s({ x: limits.x1, y: limits.y1 }); ctx.beginPath(); ctx.rect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y)); ctx.clip(); }
+  const cs = [{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: H }, { x: 0, y: H }].map(s2w);
+  const line = (p, q) => { const a = w2s(p), b = w2s(q); if (Math.abs(a.x - b.x) < 1e-6) { const X = Math.round(a.x) + 0.5; ctx.moveTo(X, a.y); ctx.lineTo(X, b.y); } else if (Math.abs(a.y - b.y) < 1e-6) { const Y = Math.round(a.y) + 0.5; ctx.moveTo(a.x, Y); ctx.lineTo(b.x, Y); } else { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); } };
+  if (isoOn) { // 등각 모눈: 30° · 90° · 150° 세 방향
+    const d = st.sy * Math.cos(Math.PI / 6), R = Math.hypot(W, H) / view.scale;
+    for (const pass of [0, 1]) { ctx.strokeStyle = pass ? colors.grid2 : colors.grid; ctx.beginPath();
+      for (const deg of [30, 90, 150]) { const t = deg * Math.PI / 180, u = { x: Math.cos(t), y: Math.sin(t) }, n = { x: -u.y, y: u.x };
+        const ks = cs.map(p => ((p.x - snapBase.x) * n.x + (p.y - snapBase.y) * n.y) / d), k0 = Math.floor(Math.min(...ks)), k1 = Math.ceil(Math.max(...ks));
+        if (k1 - k0 > 1500) continue;
+        const mid = s2w({ x: W / 2, y: H / 2 });
+        for (let k = k0; k <= k1; k++) { if ((M > 1 && Math.abs(k) % M === 0) !== !!pass) continue;
+          const o = { x: snapBase.x + n.x * k * d, y: snapBase.y + n.y * k * d }, tm = (mid.x - o.x) * u.x + (mid.y - o.y) * u.y;
+          line({ x: o.x + u.x * (tm - R), y: o.y + u.y * (tm - R) }, { x: o.x + u.x * (tm + R), y: o.y + u.y * (tm + R) }); } }
+      ctx.stroke(); }
+    ctx.restore(); return;
+  }
+  const gs = cs.map(gU), x0 = Math.min(...gs.map(p => p.x)), x1 = Math.max(...gs.map(p => p.x)), y0 = Math.min(...gs.map(p => p.y)), y1 = Math.max(...gs.map(p => p.y));
+  const { sx, sy } = st;
+  if ((x1 - x0) / sx > 3000 || (y1 - y0) / sy > 3000) { ctx.restore(); return; }
+  for (const pass of [0, 1]) {
+    ctx.strokeStyle = pass ? colors.grid2 : colors.grid; ctx.beginPath();
+    for (let i = Math.floor(x0 / sx); i * sx <= x1; i++) { if ((Math.abs(i) % M === 0) !== !!pass) continue; line(gW({ x: i * sx, y: y0 }), gW({ x: i * sx, y: y1 })); }
+    for (let j = Math.floor(y0 / sy); j * sy <= y1; j++) { if ((Math.abs(j) % M === 0) !== !!pass) continue; line(gW({ x: x0, y: j * sy }), gW({ x: x1, y: j * sy })); }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 function renderOne() {
   if (space >= 0) { renderPaper(); return; }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -2632,26 +2804,8 @@ function renderOne() {
       for (let x = Math.floor(x0 / st2) * st2; x <= x1; x += st2) { const a = w2s({ x, y: y0 }), b = w2s({ x, y: y1 }); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
       for (let y = Math.floor(y0 / st2) * st2; y <= y1; y += st2) { const a = w2s({ x: x0, y }), b = w2s({ x: x1, y }); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
       ctx.stroke(); }
-  } else if (gridOn && ucsIsWorld()) for (const pass of [0, 1]) {
-    ctx.strokeStyle = pass ? colors.grid2 : colors.grid;
-    ctx.beginPath();
-    for (let x = Math.floor(tl.x / step) * step; x <= br.x; x += step) {
-      if ((Math.abs(Math.round(x / step)) % 5 === 0) !== !!pass) continue;
-      const sx = Math.round(w2s({ x, y: 0 }).x) + 0.5; ctx.moveTo(sx, 0); ctx.lineTo(sx, H);
-    }
-    for (let y = Math.floor(br.y / step) * step; y <= tl.y; y += step) {
-      if ((Math.abs(Math.round(y / step)) % 5 === 0) !== !!pass) continue;
-      const sy = Math.round(w2s({ x: 0, y }).y) + 0.5; ctx.moveTo(0, sy); ctx.lineTo(W, sy);
-    }
-    ctx.stroke();
   }
-  if (gridOn && !ucsIsWorld() && !is3D()) { // UCS 모눈: 회전된 격자
-    const cs = [tl, br, { x: tl.x, y: br.y }, { x: br.x, y: tl.y }].map(toU), x0 = Math.min(...cs.map(p => p.x)), x1 = Math.max(...cs.map(p => p.x)), y0 = Math.min(...cs.map(p => p.y)), y1 = Math.max(...cs.map(p => p.y));
-    for (const pass of [0, 1]) { ctx.strokeStyle = pass ? colors.grid2 : colors.grid; ctx.beginPath();
-      for (let x = Math.floor(x0 / step) * step; x <= x1; x += step) { if ((Math.abs(Math.round(x / step)) % 5 === 0) !== !!pass) continue; const a = w2s(toW({ x, y: y0 })), b = w2s(toW({ x, y: y1 })); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
-      for (let y = Math.floor(y0 / step) * step; y <= y1; y += step) { if ((Math.abs(Math.round(y / step)) % 5 === 0) !== !!pass) continue; const a = w2s(toW({ x: x0, y })), b = w2s(toW({ x: x1, y })); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }
-      ctx.stroke(); }
-  }
+  else if (gridOn) drawGrid2D();
   // 축
   const o = w2s({ x: 0, y: 0 });
   if (is3D()) { const R = Math.hypot(W, H) / view.scale * 2;
@@ -2695,7 +2849,7 @@ function drawEntities() {
     if (!isVisible(e0)) continue;
     if (e0.type === "solid3d") { solids.push({ e: e0, e0, sel: selected.has(e0.id) }); continue; }
     if (e0.type === "viewport") { drawViewport(e0, selected.has(e0.id)); continue; }
-    const sel0 = selected.has(e0.id), isX = e0.type === "insert" && blocks[e0.name] && blocks[e0.name].xref;
+    const sel0 = selected.has(e0.id) || e0.id === cycHi, isX = e0.type === "insert" && blocks[e0.name] && blocks[e0.name].xref;
     const clipOn = e0.type === "insert" && e0.clip && e0.clip.on !== false && e0.clip.pts.length >= 3;
     if (clipOn) { ctx.save(); ctx.beginPath(); e0.clip.pts.forEach((p, i) => { const q = w2s(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.closePath(); ctx.clip(); }
     for (const e of e0.type === "insert" ? CAD.expand(e0) : [e0]) {
@@ -2704,12 +2858,12 @@ function drawEntities() {
     const ci = e.color || e0.color || l.color; // 객체 색 > 블록 색 > 도면층 색
     ctx.strokeStyle = sel ? colors.sel : plotMono ? "#000" : (CAD.ACI[ci] || colors.ent);
     const st = propsOf(e, e0);
-    ctx.globalAlpha = (l.locked || layerOf(e0).locked ? 0.45 : 1) * (1 - st.transp / 100) * (isX ? 0.6 : 1) // 잠긴 도면층 · 외부 참조는 흐리게
+    ctx.globalAlpha = (l.locked || layerOf(e0).locked ? 0.45 : 1) * (1 - (transpOn ? st.transp : 0) / 100) * (isX ? 0.6 : 1) // 잠긴 도면층 · 외부 참조는 흐리게
       * (bedit && bedit.vstate && Array.isArray(e.hideIn) && e.hideIn.includes(bedit.vstate) ? 0.25 : 1); // 블록 편집기: 현재 가시성 상태에서 숨긴 객체
     ctx.lineWidth = plotLw ? Math.max(1, st.lw * plotLw) : lwtOn ? lwPx(st.lw) : 1.2;
     ctx.setLineDash(sel ? [6, 4] : dashPx(st.ltype, st.lts));
     ctx.lineCap = st.ltype && CAD.LTYPES[st.ltype].p.includes(0) ? "round" : "butt";
-    drawEntity(e);
+    drawEntity(annoEff(e));
     }
     if (clipOn) { ctx.restore(); if (sel0) { ctx.save(); ctx.strokeStyle = colors.sel; ctx.setLineDash([2, 3]); ctx.beginPath(); e0.clip.pts.forEach((p, i) => { const q = w2s(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.closePath(); ctx.stroke(); ctx.restore(); } }
   }
@@ -2728,9 +2882,10 @@ function drawMarks() {
     ctx.setLineDash([]);
   }
   // 스냅 마커
-  if (mouse.snap && mouse.inside) {
+  if (mouse.snap && mouse.inside && (apMarker || apTip)) {
     const p = w2s(mouse.snap), r = opts.marker, k = mouse.snap.kind;
     ctx.strokeStyle = colors.snap; ctx.lineWidth = 2; ctx.beginPath();
+    if (!apMarker) { /* 마커 숨김: 툴팁만 */ } else
     if (k === "end") ctx.rect(p.x - r, p.y - r, r * 2, r * 2);
     else if (k === "mid") { ctx.moveTo(p.x, p.y - r); ctx.lineTo(p.x + r, p.y + r); ctx.lineTo(p.x - r, p.y + r); ctx.closePath(); }
     else if (k === "quad") { ctx.moveTo(p.x, p.y - r); ctx.lineTo(p.x + r, p.y); ctx.lineTo(p.x, p.y + r); ctx.lineTo(p.x - r, p.y); ctx.closePath(); }
@@ -2746,7 +2901,7 @@ function drawMarks() {
     else ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
     ctx.stroke();
     ctx.font = `11px ${FONT}`; ctx.fillStyle = colors.snap; ctx.textAlign = "left"; ctx.textBaseline = "top";
-    if (OSNAP_NAME[k]) ctx.fillText(OSNAP_NAME[k], p.x + 10, p.y + 10);
+    if (apTip && OSNAP_NAME[k]) ctx.fillText(OSNAP_NAME[k], p.x + 10, p.y + 10);
   }
   // 구속조건 표시 (CONSTRAINTBAR)
   if (consBar && cons.length) {
@@ -2772,6 +2927,12 @@ function drawMarks() {
     ctx.stroke(); ctx.restore();
     const q = w2s(mouse.track.p); ctx.strokeStyle = colors.snap; ctx.beginPath(); ctx.moveTo(q.x - 5, q.y - 5); ctx.lineTo(q.x + 5, q.y + 5); ctx.moveTo(q.x + 5, q.y - 5); ctx.lineTo(q.x - 5, q.y + 5); ctx.stroke();
   }
+  // 주석 모니터: 연결이 끊긴 치수에 ! 표시
+  if (annoMonOn && space < 0 || annoMonOn && msVp) for (const d of brokenDims()) {
+    const q = w2s(d.loc || d.c || d.p || d.p1 || { x: 0, y: 0 });
+    ctx.save(); ctx.fillStyle = "#f2b01e"; ctx.strokeStyle = "#7a5200"; ctx.beginPath(); ctx.arc(q.x + 10, q.y - 10, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#000"; ctx.font = `bold 11px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("!", q.x + 10, q.y - 10); ctx.restore();
+  }
   // UCS 아이콘
   if (ucsIconOn && is3D()) { // 3D: X·Y·Z 축 표시
     const P = { x: 34, y: H - 34 }, L = 26, ax = [["X", { x: 1, y: 0, z: 0 }, colors.axisx], ["Y", { x: 0, y: 1, z: 0 }, colors.axisy], ["Z", { x: 0, y: 0, z: 1 }, "#3b82f6"]];
@@ -2792,11 +2953,14 @@ function drawMarks() {
   }
   // 십자선
   if (mouse.s && mouse.inside) {
-    const c = w2s(mouse.w), L = Math.max(8, Math.min(W, H) * opts.cross / 100), b = 4;
+    const c = w2s(!apMagnet && mouse.snap && mouse.raw ? mouse.raw : mouse.w), L = Math.max(8, Math.min(W, H) * opts.cross / 100), b = 4;
     ctx.strokeStyle = colors.ent; ctx.lineWidth = 1; ctx.beginPath();
+    if (isoOn && !is3D()) { for (const deg of ISO_AXES[isoPlane]) { const t = deg * Math.PI / 180, ux = Math.cos(t), uy = -Math.sin(t); ctx.moveTo(c.x - ux * L, c.y - uy * L); ctx.lineTo(c.x - ux * b, c.y - uy * b); ctx.moveTo(c.x + ux * b, c.y + uy * b); ctx.lineTo(c.x + ux * L, c.y + uy * L); } }
+    else {
     ctx.moveTo(c.x - L, c.y); ctx.lineTo(c.x - b, c.y); ctx.moveTo(c.x + b, c.y); ctx.lineTo(c.x + L, c.y);
-    ctx.moveTo(c.x, c.y - L); ctx.lineTo(c.x, c.y - b); ctx.moveTo(c.x, c.y + b); ctx.lineTo(c.x, c.y + L);
+    ctx.moveTo(c.x, c.y - L); ctx.lineTo(c.x, c.y - b); ctx.moveTo(c.x, c.y + b); ctx.lineTo(c.x, c.y + L); }
     ctx.rect(c.x - b, c.y - b, b * 2, b * 2);
+    if (apBox && (snapOn || osnapOnce)) ctx.rect(c.x - aperture, c.y - aperture, aperture * 2, aperture * 2); // 조준창 상자
     ctx.stroke();
   }
 }
@@ -2957,12 +3121,20 @@ const nextGroup = () => 1 + Math.max(0, ...entities.map(e => e.group || 0), ...(
 // 복사본 추가: 색·그룹을 원본대로 유지
 function addCopies(list) { regroup(list).forEach(e => addEntity({ ...e, _keepColor: true, color: e.color })); }
 
+// 커서 아래 모든 객체 (선택 순환용, 가까운 순)
+function hitAll(raw) {
+  const tol = opts.pick / view.scale, sp = is3D() ? w2s(raw) : null, out = [];
+  for (const e of entities) { if (!isPickable(e)) continue;
+    const d = (sp || (e.type === "solid3d" && /음영|숨김|X-레이/.test(visualStyle)) ? screenDist(e, sp || w2s(raw)) : CAD.distTo(annoEff(e), raw));
+    if (d <= tol) out.push({ e, d }); }
+  return out.sort((a, b) => a.d - b.d).map(o => o.e);
+}
 function hitTest(raw, opt) {
   const tol = opts.pick / view.scale, sp = is3D() ? w2s(raw) : null;
   let best = null, bd = tol;
   for (const e of entities) {
     if (!isPickable(e) && !(opt && opt.locked && isVisible(e))) continue;
-    const d = (sp || (e.type === "solid3d" && /음영|숨김|X-레이/.test(visualStyle)) ? screenDist(e, sp || w2s(raw)) : CAD.distTo(e, raw)) + (e.type === "hatch" ? 1e-6 : 0); // 경계가 겹치면 해치보다 선을 먼저
+    const d = (sp || (e.type === "solid3d" && /음영|숨김|X-레이/.test(visualStyle)) ? screenDist(e, sp || w2s(raw)) : CAD.distTo(annoEff(e), raw)) + (e.type === "hatch" ? 1e-6 : 0); // 경계가 겹치면 해치보다 선을 먼저
     if (d <= bd) { bd = d; best = e; }
   }
   return best;
@@ -2977,6 +3149,33 @@ const OSNAP_KEY = Object.fromEntries(OSNAP_KINDS.map(([k, , c]) => [c, k]));
 let osnapModes = new Set(["end", "mid", "cen", "quad", "int", "node", "ins", "gcen"]);
 let osnapOnce = null; // 한 번만 쓰는 스냅 (명령 중 END, PER 등 입력)
 let polarOn = false, polarInc = 90, otrackOn = false, dynOn = true, gridOn = true, gridSpacing = 0, snapGridOn = false, snapSpacing = 10;
+// 상태 표시줄 세부 설정
+let gridMajor = 5, gridAdaptive = true, gridBeyond = true, gridSpacingY = 0, snapSpacingY = 0, snapType = "grid", snapAng = 0, snapBase = { x: 0, y: 0 }, polarDist = 0;
+let polarAdd = [], polarAddOn = false, polarRel = false, isoOn = false, isoPlane = "left", prevPt = null;
+let apMarker = true, apMagnet = true, apTip = true, apBox = false, aperture = 10;
+let dynPointer = true, dynDimIn = true, dynPrompt = true, dynSize = 12, dynOpacity = 92;
+let transpOn = true, selCycOn = false, qpOn = false, annoMonOn = false, cycHi = null, keepMenuOnce = false, coordsOn = true;
+let cannoscale = "1:1", annoAllVis = true, annoAutoScale = false, annoNew = false, hiDpi = true, bspMax = 3000;
+let workspace = "모든 도구", userWs = {}, sbHidden = new Set(), cleanOn = false, lastRenderMs = 0;
+const SCALE_LIST = ["1:1", "1:2", "1:4", "1:5", "1:8", "1:10", "1:16", "1:20", "1:30", "1:40", "1:50", "1:100", "2:1", "4:1", "8:1", "10:1", "100:1"];
+let scaleList = [...SCALE_LIST];
+const ANNO_TYPES = new Set(["text", "mtext", "dim", "leader", "fcf"]);
+// 주석 축척 "1:50" → 모형 공간 배율 50 (종이 높이 × 50)
+const scaleFactor = t => { const m = String(t).match(/^\s*(\d*\.?\d+)\s*:\s*(\d*\.?\d+)\s*$/); return m && +m[1] > 0 ? +m[2] / +m[1] : 1; };
+const annoScalesOf = e => Array.isArray(e.ascales) && e.ascales.length ? e.ascales : ["1:1"];
+const annoHidden = e => e.anno && !annoAllVis && !annoScalesOf(e).includes(cannoscale);
+// 주석 객체를 현재 주석 축척 크기로 (지원하지 않는 축척이면 첫 축척)
+function annoEff(e) {
+  if (!e || !e.anno || !(e.h > 0)) return e;
+  const sc = annoScalesOf(e), f = scaleFactor(sc.includes(cannoscale) ? cannoscale : sc[0]);
+  if (f === 1) return e;
+  const o = { ...e, h: e.h * f }; if (e.type === "mtext" && e.w) o.w = e.w * f; return o;
+}
+// 스냅 기준 좌표계 (UCS + 스냅 기준점·각도)
+const gU = p => { const u = toU(p), a = snapAng * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), dx = u.x - snapBase.x, dy = u.y - snapBase.y; return { x: dx * c + dy * s, y: -dx * s + dy * c }; };
+const gW = q => { const a = snapAng * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return toW({ x: snapBase.x + q.x * c - q.y * s, y: snapBase.y + q.x * s + q.y * c }); };
+// 등각 평면의 두 축 (도)
+const ISO_AXES = { left: [90, 150], top: [30, 150], right: [30, 90] }, ISO_NAME = { left: "왼쪽", top: "위", right: "오른쪽" };
 let ucs = { x: 0, y: 0, rot: 0 }, ucsPrev = [], ucsIconOn = true;
 const acquired = []; // 추적용으로 잡은 점 {p, e}
 const ANNOT_INS = new Set(["text", "mtext", "attdef", "table", "insert"]);
@@ -3086,7 +3285,9 @@ function osnapFind(raw, tol, base) {
 function trackFind(raw, base) {
   const tol = 10 / view.scale, lines = [];
   const angs = [];
-  if (polarOn) for (let a = 0; a < 360 - 1e-9; a += polarInc) angs.push(a * Math.PI / 180 + ucs.rot);
+  const rel = polarRel && base && prevPt && lastPt && CAD.dist(base, lastPt) < 1e-9 && CAD.dist(prevPt, lastPt) > 1e-9 ? CAD.ang(prevPt, lastPt) : ucs.rot;
+  if (polarOn) for (let a = 0; a < 360 - 1e-9; a += polarInc) angs.push(a * Math.PI / 180 + rel);
+  if (polarOn && polarAddOn) for (const a of polarAdd) angs.push(a * Math.PI / 180 + rel);
   if (polarOn && base) for (const a of angs) lines.push({ p: base, u: { x: Math.cos(a), y: Math.sin(a) }, ray: true, label: "극좌표", ang: a });
   if (otrackOn) for (const q of acquired) for (const a of polarOn ? angs : [ucs.rot, ucs.rot + Math.PI / 2, ucs.rot + Math.PI, ucs.rot + 3 * Math.PI / 2])
     lines.push({ p: q.p, u: { x: Math.cos(a), y: Math.sin(a) }, ray: true, label: "추적", ang: a });
@@ -3106,8 +3307,16 @@ function trackFind(raw, base) {
   }
   return { p: h0.F, lines: [h0.L], label: h0.L.label };
 }
-function gridSnapPt(raw) { const u = toU(raw); return toW({ x: Math.round(u.x / snapSpacing) * snapSpacing, y: Math.round(u.y / snapSpacing) * snapSpacing }); }
-function orthoPt(b, raw) { const ub = toU(b), ur = toU(raw); return toW(CAD.ortho(ub, ur)); }
+function gridSnapPt(raw) {
+  if (isoOn) { // 등각 격자: 30°축과 세로축 기준
+    const sp = snapSpacingY || snapSpacing, U = { x: Math.cos(Math.PI / 6) * sp, y: 0.5 * sp }, V = { x: 0, y: sp }, q = { x: raw.x - snapBase.x, y: raw.y - snapBase.y };
+    const a = q.x / U.x, bb = (q.y - a * U.y) / V.y, ar = Math.round(a);
+    let best = null; for (const ia of [ar - 1, ar, ar + 1]) for (const ib of [Math.round(bb) - 1, Math.round(bb), Math.round(bb) + 1]) { const P = { x: snapBase.x + ia * U.x, y: snapBase.y + ia * U.y + ib * V.y }; const d = CAD.dist(P, raw); if (!best || d < best.d) best = { P, d }; }
+    return best.P; }
+  const q = gU(raw), sx = snapSpacing, sy = snapSpacingY || snapSpacing; return gW({ x: Math.round(q.x / sx) * sx, y: Math.round(q.y / sy) * sy }); }
+function orthoPt(b, raw) {
+  if (isoOn) { let best = null; for (const deg of ISO_AXES[isoPlane]) { const a = deg * Math.PI / 180, u = { x: Math.cos(a), y: Math.sin(a) }, t = (raw.x - b.x) * u.x + (raw.y - b.y) * u.y, F = { x: b.x + u.x * t, y: b.y + u.y * t }, d = CAD.dist(F, raw); if (!best || d < best.d) best = { F, d }; } return best.F; }
+  const ub = toU(b), ur = toU(raw); return toW(CAD.ortho(ub, ur)); }
 let acqTimer = null, acqKey = "";
 function acquireLater(sn) {
   const key = sn ? `${sn.x},${sn.y}` : "";
@@ -3129,11 +3338,15 @@ function basePoint() { return cmd && cmd.base ? cmd.base() : null; }
 function resolve(raw, keepOnce) {
   const b = basePoint();
   mouse.track = null;
-  if (snapOn || osnapOnce) { const s = osnapFind(raw, 10 / view.scale, b); if (!keepOnce) osnapOnce = null; if (s) return s; }
+  if (snapOn || osnapOnce) { const s = osnapFind(raw, aperture / view.scale, b); if (!keepOnce) osnapOnce = null; if (s) return s; }
   if (osnapOnce && !keepOnce) osnapOnce = null;
   if (orthoOn && b) return orthoPt(b, raw);
-  if (cmd && (polarOn || otrackOn)) { const t = trackFind(raw, b); if (t) { mouse.track = t; return t.p; } }
-  if (snapGridOn) return gridSnapPt(raw);
+  if (cmd && (polarOn || otrackOn)) { const t = trackFind(raw, b); if (t) {
+    if (snapGridOn && snapType === "polar" && t.lines.length === 1 && t.lines[0].label === "극좌표") { // 극좌표 스냅: 정렬선 위에서 거리 단위로
+      const L = t.lines[0], d = polarDist || snapSpacing, k = Math.round(((t.p.x - L.p.x) * L.u.x + (t.p.y - L.p.y) * L.u.y) / d) * d;
+      t.p = { x: L.p.x + L.u.x * k, y: L.p.y + L.u.y * k }; }
+    mouse.track = t; return t.p; } }
+  if (snapGridOn && snapType === "grid") return gridSnapPt(raw);
   return raw;
 }
 
@@ -5589,7 +5802,7 @@ Object.assign(COMMANDS, {
   },
 });
 let lastCalc = 0;
-function isoIndicator() { const b = $("iso-ind"); if (b) { b.hidden = !hiddenIds.size; b.textContent = `${isoMode || "격리"} 중 ✕`; } }
+function isoIndicator() { const b = $("iso-ind"); if (b) { b.hidden = !hiddenIds.size; b.textContent = `${isoMode || "격리"} 중 ✕`; } const ib = $("btn-isolate"); if (ib) ib.setAttribute("aria-pressed", String(!!hiddenIds.size)); }
 function openQsel(kind) {
   $("qs-title").textContent = kind === "FILTER" ? "객체 선택 필터" : "빠른 선택";
   const types = [...new Set(entities.map(e => e.type))];
@@ -6719,6 +6932,7 @@ function renderSpaceTabs() {
   const mk = (label, k) => { const b = el("button", { type: "button", class: "sptab", "aria-pressed": String(space === k), text: label }); b.addEventListener("click", () => { if (cmd) esc(); setSpace(k); cmdInput.focus(); }); return b; };
   const add = el("button", { type: "button", class: "sptab", title: "새 배치", "aria-label": "새 배치", text: "+" });
   add.addEventListener("click", () => { if (cmd) esc(); newLayout(); cmdInput.focus(); });
+  syncSpaceBtn();
   box.replaceChildren(mk("모형", -1), ...layouts.map((L, i) => mk(L.name + (i === space && msVp ? " (모형)" : ""), i)), add);
 }
 function newLayout(name) {
@@ -7272,6 +7486,7 @@ function pickEach(promptText, fn) {
 
 const groupOf = e => e.group ? entities.filter(x => x.group === e.group && isPickable(x)) : [e];
 function toggleSelect(raw) {
+  if (selCycOn) { const all = hitAll(raw); if (all.length > 1) { openSelCycle(all); return true; } }
   const e = hitTest(raw);
   if (!e) return false;
   const on = !selected.has(e.id);
@@ -7287,7 +7502,7 @@ function boxSelectScreen(a, b) {
   const sr = { minX: Math.min(a.x, b.x), maxX: Math.max(a.x, b.x), minY: Math.min(a.y, b.y), maxY: Math.max(a.y, b.y) };
   const in3 = e => { const P = pts3(e).map(w2s), inside = p => p.x >= sr.minX && p.x <= sr.maxX && p.y >= sr.minY && p.y <= sr.maxY;
     return mode === "window" ? P.length && P.every(inside) : P.some(inside) || segs3(e).some(([p, q]) => { const A = w2s(p), B = w2s(q); return CAD.segDist({ x: (sr.minX + sr.maxX) / 2, y: (sr.minY + sr.maxY) / 2 }, A, B) <= Math.hypot(sr.maxX - sr.minX, sr.maxY - sr.minY) / 2 && [A, B].some(inside); }); };
-  for (const e of entities) if (isPickable(e) && (is3D() || e.type === "solid3d" ? in3(e) : CAD.inRect(e, r, mode))) for (const m of groupOf(e)) { if (!selected.has(m.id)) n++; selected.add(m.id); }
+  for (const e of entities) if (isPickable(e) && (is3D() || e.type === "solid3d" ? in3(e) : CAD.inRect(annoEff(e), r, mode))) for (const m of groupOf(e)) { if (!selected.has(m.id)) n++; selected.add(m.id); }
   selBox = null;
   if (cmd && cmd.pick) log(`${n}개를 찾음`);
   render();
@@ -7377,10 +7592,10 @@ function updateMouse(ev) {
   mouse.s = { x: ev.offsetX, y: ev.offsetY };
   mouse.inside = true;
   const raw = s2w(mouse.s);
-  mouse.snap = (snapOn || osnapOnce) && !selBox ? osnapFind(raw, 10 / view.scale, basePoint()) : null;
+  mouse.snap = (snapOn || osnapOnce) && !selBox ? osnapFind(raw, aperture / view.scale, basePoint()) : null; mouse.raw = raw;
   acquireLater(mouse.snap && ["end", "mid", "cen", "int", "quad", "node", "gcen", "ins"].includes(mouse.snap.kind) ? mouse.snap : null);
   mouse.w = selBox ? raw : resolve(raw, true);
-  { const u = toU(mouse.w); $("coords").textContent = `${fmtLen(u.x)}, ${fmtLen(u.y)}`; }
+  if (coordsOn) { const u = toU(mouse.w); $("coords").textContent = `${fmtLen(u.x)}, ${fmtLen(u.y)}`; }
   showDyn();
   return raw;
 }
@@ -7433,17 +7648,20 @@ $("btn-grid").addEventListener("click", () => { setGrid(!gridOn); cmdInput.focus
 $("btn-gsnap").addEventListener("click", () => { setGSnap(!snapGridOn); cmdInput.focus(); });
 $("btn-otrack").addEventListener("click", () => { setOtrack(!otrackOn); cmdInput.focus(); });
 $("btn-dyn").addEventListener("click", () => { setDyn(!dynOn); cmdInput.focus(); });
-function setLwt(v) { lwtOn = v; $("btn-lwt").setAttribute("aria-pressed", v); log(v ? "<선가중치 표시 켜기>" : "<선가중치 표시 끄기>"); render(); }
+function setLwt(v) { lwtOn = v; $("btn-lwt").setAttribute("aria-pressed", v); saveSettings(); log(v ? "<선가중치 표시 켜기>" : "<선가중치 표시 끄기>"); render(); }
 $("btn-lwt").addEventListener("click", () => { setLwt(!lwtOn); cmdInput.focus(); });
 // 동적 입력: 커서 옆에 질문과 거리·각도
 function showDyn() {
   const d = $("dyn"); if (!d) return;
   if (!dynOn || !mouse.inside || !mouse.s || !cmd) { d.hidden = true; return; }
-  const b = basePoint();
-  let t = promptEl.textContent;
-  if (b) { const L = CAD.dist(b, mouse.w), a = (CAD.norm(CAD.ang(b, mouse.w) - ucs.rot) * 180 / Math.PI); t += `  ${+L.toFixed(4)} < ${+a.toFixed(2)}°`; }
-  if (mouse.track) t += `  (${mouse.track.label})`;
-  d.textContent = t; d.hidden = false;
+  const b = basePoint(), parts = [];
+  if (dynPrompt) parts.push(promptEl.textContent);
+  if (b && dynDimIn) { const L = CAD.dist(b, mouse.w), a = (CAD.norm(CAD.ang(b, mouse.w) - ucs.rot) * 180 / Math.PI); parts.push(`${+L.toFixed(4)} < ${+a.toFixed(2)}°`); }
+  else if (!b && dynPointer) { const u = toU(mouse.w); parts.push(`${fmtLen(u.x)}, ${fmtLen(u.y)}`); }
+  if (cmdInput.value) parts.push(`입력: ${cmdInput.value}▏`);
+  if (mouse.track) parts.push(`(${mouse.track.label})`);
+  if (!parts.length) { d.hidden = true; return; }
+  d.textContent = parts.join("  "); d.hidden = false; d.style.fontSize = dynSize + "px"; d.style.opacity = String(dynOpacity / 100);
   const r = cv.getBoundingClientRect(), x = Math.min(mouse.s.x + 18, r.width - d.offsetWidth - 4), y = Math.min(mouse.s.y + 20, r.height - d.offsetHeight - 4);
   d.style.left = (cv.offsetLeft + Math.max(0, x)) + "px"; d.style.top = (cv.offsetTop + Math.max(0, y)) + "px";
 }
@@ -7453,6 +7671,14 @@ function syncDS() {
   $("ds-gsnap").checked = snapGridOn; $("ds-snapsp").value = snapSpacing; $("ds-grid").checked = gridOn; $("ds-gridsp").value = gridSpacing;
   $("ds-polar").checked = polarOn; $("ds-polarinc").value = String(polarInc); $("ds-osnap").checked = snapOn; $("ds-otrack").checked = otrackOn; $("ds-dyn").checked = dynOn;
   for (const cb of $("ds-modes").querySelectorAll("input")) cb.checked = osnapModes.has(cb.value);
+  $("ds-snapspy").value = snapSpacingY; $("ds-snapang").value = snapAng; $("ds-basex").value = snapBase.x; $("ds-basey").value = snapBase.y;
+  $("ds-st-grid").checked = snapType === "grid"; $("ds-st-polar").checked = snapType === "polar"; $("ds-polardist").value = polarDist;
+  $("ds-iso-off").checked = !isoOn; $("ds-iso-on").checked = isoOn;
+  $("ds-gridspy").value = gridSpacingY; $("ds-gridmajor").value = gridMajor; $("ds-gadapt").checked = gridAdaptive; $("ds-gbeyond").checked = gridBeyond;
+  $("ds-addon").checked = polarAddOn; if (document.activeElement !== $("ds-addang")) $("ds-addang").value = polarAdd.join(", "); $("ds-pm-abs").checked = !polarRel; $("ds-pm-rel").checked = polarRel;
+  $("ds-apmarker").checked = apMarker; $("ds-apmagnet").checked = apMagnet; $("ds-aptip").checked = apTip; $("ds-apbox").checked = apBox; $("ds-aperture").value = aperture; $("ds-markersz").value = opts.marker;
+  $("ds-dynptr").checked = dynPointer; $("ds-dyndim").checked = dynDimIn; $("ds-dynprm").checked = dynPrompt; $("ds-dynsize").value = dynSize; $("ds-dynop").value = dynOpacity;
+  $("ds-selcyc").checked = selCycOn; $("ds-qp").checked = qpOn;
 }
 (() => {
   const box = $("ds-modes");
@@ -7465,10 +7691,27 @@ function syncDS() {
   on("ds-otrack", t => setOtrack(t.checked)); on("ds-dyn", t => setDyn(t.checked));
   on("ds-snapsp", t => { if (+t.value > 0) snapSpacing = +t.value; }); on("ds-gridsp", t => { if (+t.value >= 0) { gridSpacing = +t.value; render(); } });
   on("ds-polarinc", t => { polarInc = +t.value; render(); });
+  const num = (id, fn) => on(id, t => { if (t.value !== "" && Number.isFinite(+t.value)) { fn(+t.value); render(); } });
+  num("ds-snapspy", v => { if (v >= 0) snapSpacingY = v; }); num("ds-snapang", v => { snapAng = v; }); num("ds-basex", v => { snapBase = { ...snapBase, x: v }; }); num("ds-basey", v => { snapBase = { ...snapBase, y: v }; });
+  num("ds-polardist", v => { if (v >= 0) polarDist = v; }); num("ds-gridspy", v => { if (v >= 0) gridSpacingY = v; }); num("ds-gridmajor", v => { if (v >= 1) gridMajor = Math.round(v); });
+  num("ds-aperture", v => { aperture = Math.max(2, Math.min(50, Math.round(v))); }); num("ds-markersz", v => { opts.marker = Math.max(3, Math.min(20, Math.round(v))); savePrefs(); });
+  num("ds-dynsize", v => { dynSize = Math.max(9, Math.min(24, Math.round(v))); }); num("ds-dynop", v => { dynOpacity = Math.max(20, Math.min(100, Math.round(v))); });
+  on("ds-st-grid", () => setSnapType("grid")); on("ds-st-polar", () => setSnapType("polar"));
+  on("ds-iso-off", () => setIso(false)); on("ds-iso-on", () => setIso(true));
+  on("ds-gadapt", t => { gridAdaptive = t.checked; render(); }); on("ds-gbeyond", t => { gridBeyond = t.checked; render(); });
+  on("ds-addon", t => { polarAddOn = t.checked; }); on("ds-addang", t => { polarAdd = t.value.split(/[,\s]+/).filter(isNum).map(Number).filter(a => a > -360 && a < 360); });
+  on("ds-pm-abs", () => { polarRel = false; }); on("ds-pm-rel", () => { polarRel = true; });
+  on("ds-apmarker", t => { apMarker = t.checked; render(); }); on("ds-apmagnet", t => { apMagnet = t.checked; }); on("ds-aptip", t => { apTip = t.checked; render(); }); on("ds-apbox", t => { apBox = t.checked; render(); });
+  on("ds-dynptr", t => { dynPointer = t.checked; }); on("ds-dyndim", t => { dynDimIn = t.checked; }); on("ds-dynprm", t => { dynPrompt = t.checked; });
+  on("ds-selcyc", t => setSelCyc(t.checked)); on("ds-qp", t => setQP(t.checked));
+  document.querySelectorAll("#dsettings [data-dstab]").forEach(b => b.addEventListener("click", () => showDSTab(b.dataset.dstab)));
   $("ds-close").addEventListener("click", closeDS);
   $("dsettings").addEventListener("keydown", ev => { if (ev.key === "Escape") { ev.stopPropagation(); closeDS(); } });
 })();
-function openDS(focusModes) { syncDS(); $("dsettings").hidden = false; (focusModes ? $("ds-osnap") : $("ds-gsnap")).focus(); }
+function openDS(tab) { tab = tab === true ? "osnap" : typeof tab === "string" ? tab : "snap"; syncDS(); showDSTab(tab); $("dsettings").hidden = false;
+  const f = { snap: "ds-gsnap", polar: "ds-polar", osnap: "ds-osnap", dyn: "ds-dyn", etc: "ds-selcyc" }[tab]; $(f).focus(); }
+function showDSTab(tab) { document.querySelectorAll("#dsettings [data-dstab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.dstab === tab)));
+  document.querySelectorAll("#dsettings [data-pane]").forEach(p => { p.hidden = p.dataset.pane !== tab; }); }
 function closeDS() { $("dsettings").hidden = true; cmdInput.focus(); }
 // 플롯 · 페이지 설정 대화상자
 (() => {
@@ -7596,9 +7839,9 @@ function closeDS() { $("dsettings").hidden = true; cmdInput.focus(); }
   $("render").addEventListener("keydown", ev => { if (ev.key === "Escape") { ev.stopPropagation(); $("render").hidden = true; cmdInput.focus(); } });
   $("render-save").addEventListener("click", () => { const c = $("render-out").querySelector("canvas"); if (c) c.toBlob(b => b && download(docName() + "-렌더.png", b, "image/png"), "image/png"); });
 })();
-function saveSettings() { try { localStorage.setItem("minicad.settings", JSON.stringify({ osnap: [...osnapModes], polarInc, snapSpacing, gridSpacing, ltscale })); } catch (e) { /* 저장 불가 */ } }
+function saveSettings() { try { localStorage.setItem("minicad.settings", JSON.stringify({ osnap: [...osnapModes], polarInc, snapSpacing, gridSpacing, ltscale, ext: extSettings() })); } catch (e) { /* 저장 불가 */ } }
 try { const st = JSON.parse(localStorage.getItem("minicad.settings") || "null");
-  if (st) { if (Array.isArray(st.osnap)) osnapModes = new Set(st.osnap.filter(k => OSNAP_NAME[k])); if (+st.polarInc > 0) polarInc = +st.polarInc; if (+st.snapSpacing > 0) snapSpacing = +st.snapSpacing; if (+st.gridSpacing >= 0) gridSpacing = +st.gridSpacing; if (+st.ltscale > 0) ltscale = +st.ltscale; } } catch (e) { /* 무시 */ }
+  if (st) { if (Array.isArray(st.osnap)) osnapModes = new Set(st.osnap.filter(k => OSNAP_NAME[k])); if (+st.polarInc > 0) polarInc = +st.polarInc; if (+st.snapSpacing > 0) snapSpacing = +st.snapSpacing; if (+st.gridSpacing >= 0) gridSpacing = +st.gridSpacing; if (+st.ltscale > 0) ltscale = +st.ltscale; if (st.ext) loadExt(st.ext); } } catch (e) { /* 무시 */ }
 $("btn-snap").addEventListener("click", () => { setSnap(!snapOn); cmdInput.focus(); });
 $("btn-ortho").addEventListener("click", () => { setOrtho(!orthoOn); cmdInput.focus(); });
 
@@ -8064,6 +8307,7 @@ function openMenu() {
   return m ? { m, btn: document.querySelector(`[aria-controls="${m.id}"]`) } : null;
 }
 function closeMenus() {
+  if (cycHi !== null) { cycHi = null; render(); }
   document.querySelectorAll(".menu").forEach(m => { m.hidden = true; });
   document.querySelectorAll("[data-menu-for]").forEach(b => b.setAttribute("aria-expanded", "false"));
 }
@@ -8086,9 +8330,12 @@ document.addEventListener("click", ev => {
       if (drop.dataset.menuFor === "UNDO" || drop.dataset.menuFor === "REDO") refreshHistoryMenu(drop.dataset.menuFor);
       if (drop.dataset.menuFor === "DOCS") $("menu-DOCS").replaceChildren(...docs.map((d, i) => {
         const b = el("button", { type: "button", role: "menuitem", text: d.name + (d.dirty ? "*" : "") }); b.addEventListener("click", () => { closeMenus(); switchDoc(i); }); return b; }));
-      const r = (drop.closest(".big, .sm, .qdrop") || drop).getBoundingClientRect();
+      if (MENU_REFRESH[drop.dataset.menuFor]) MENU_REFRESH[drop.dataset.menuFor]();
+      const r = (drop.closest(".big, .sm, .qdrop, .sbd") || drop).getBoundingClientRect();
       m.style.left = Math.max(4, Math.min(r.left, innerWidth - 200)) + "px"; m.style.top = r.bottom + 2 + "px";
       m.hidden = false; drop.setAttribute("aria-expanded", "true");
+      if (r.bottom + 2 + m.offsetHeight > innerHeight) m.style.top = Math.max(4, r.top - m.offsetHeight - 2) + "px"; // 아래 공간이 없으면 위로
+      if (r.left + m.offsetWidth > innerWidth) m.style.left = Math.max(4, innerWidth - m.offsetWidth - 4) + "px";
       m.querySelector("button").focus();
     }
     return;
@@ -8097,7 +8344,7 @@ document.addEventListener("click", ev => {
   if (mi) { runFromUI(mi.dataset.mcmd, mi.dataset.opt); return; }
   const b = ev.target.closest("[data-cmd]");
   if (b) { runFromUI(b.dataset.cmd, b.dataset.opt); return; }
-  if (!ev.target.closest(".menu")) closeMenus();
+  if (!ev.target.closest(".menu")) { if (keepMenuOnce) keepMenuOnce = false; else closeMenus(); }
   if (!ev.target.closest(".slide, .ptitle")) closeSlides(false);
 });
 // 메뉴 안에서 위/아래 화살표
@@ -8613,6 +8860,317 @@ $("btn-help").addEventListener("click", () => {
   cmdInput.focus();
 });
 
+
+/* ===== 상태 표시줄 (AutoCAD 하단 상태 표시줄) ===== */
+function extSettings() {
+  return { gridMajor, gridAdaptive, gridBeyond, gridSpacingY, snapSpacingY, snapType, snapAng, snapBase, polarDist, polarAdd, polarAddOn, polarRel, isoPlane,
+    apMarker, apMagnet, apTip, apBox, aperture, dynPointer, dynDimIn, dynPrompt, dynSize, dynOpacity, transpOn, selCycOn, qpOn, annoMonOn,
+    cannoscale, annoAllVis, annoAutoScale, annoNew, hiDpi, bspMax, workspace, userWs, sbHidden: [...sbHidden], scaleList, coordsOn };
+}
+function loadExt(o) {
+  if (!o || typeof o !== "object") return;
+  const n = (v, f) => v !== null && v !== "" && Number.isFinite(+v) ? +v : f, b = (v, f) => typeof v === "boolean" ? v : f;
+  gridMajor = Math.max(1, Math.round(n(o.gridMajor, 5))); gridAdaptive = b(o.gridAdaptive, true); gridBeyond = b(o.gridBeyond, true); gridSpacingY = Math.max(0, n(o.gridSpacingY, 0));
+  snapSpacingY = Math.max(0, n(o.snapSpacingY, 0)); snapType = o.snapType === "polar" ? "polar" : "grid"; snapAng = n(o.snapAng, 0);
+  snapBase = o.snapBase && Number.isFinite(+o.snapBase.x) && Number.isFinite(+o.snapBase.y) ? { x: +o.snapBase.x, y: +o.snapBase.y } : { x: 0, y: 0 };
+  polarDist = Math.max(0, n(o.polarDist, 0)); polarAdd = Array.isArray(o.polarAdd) ? o.polarAdd.map(Number).filter(Number.isFinite) : []; polarAddOn = b(o.polarAddOn, false); polarRel = b(o.polarRel, false);
+  isoPlane = ISO_AXES[o.isoPlane] ? o.isoPlane : "left";
+  apMarker = b(o.apMarker, true); apMagnet = b(o.apMagnet, true); apTip = b(o.apTip, true); apBox = b(o.apBox, false); aperture = Math.max(2, Math.min(50, n(o.aperture, 10)));
+  dynPointer = b(o.dynPointer, true); dynDimIn = b(o.dynDimIn, true); dynPrompt = b(o.dynPrompt, true); dynSize = Math.max(9, Math.min(24, n(o.dynSize, 12))); dynOpacity = Math.max(20, Math.min(100, n(o.dynOpacity, 92)));
+  transpOn = b(o.transpOn, true); selCycOn = b(o.selCycOn, false); qpOn = b(o.qpOn, false); annoMonOn = b(o.annoMonOn, false);
+  cannoscale = typeof o.cannoscale === "string" && /:/.test(o.cannoscale) ? o.cannoscale : "1:1"; annoAllVis = b(o.annoAllVis, true); annoAutoScale = b(o.annoAutoScale, false); annoNew = b(o.annoNew, false);
+  hiDpi = b(o.hiDpi, true); bspMax = n(o.bspMax, 3000) > 0 ? 3000 : 0; coordsOn = b(o.coordsOn, true);
+  if (typeof o.workspace === "string") workspace = o.workspace;
+  userWs = {}; if (o.userWs && typeof o.userWs === "object") for (const [k, v] of Object.entries(o.userWs)) if (Array.isArray(v) && v.every(x => typeof x === "string")) userWs[k] = v.slice();
+  sbHidden = new Set(Array.isArray(o.sbHidden) ? o.sbHidden.filter(x => typeof x === "string") : []);
+  const sl = Array.isArray(o.scaleList) ? o.scaleList.filter(x => typeof x === "string" && /:/.test(x)) : []; scaleList = sl.length ? sl : [...SCALE_LIST];
+}
+// 주석 모니터: 치수의 정의점이 어떤 객체에도 붙어 있지 않으면 "연결 끊김"
+let brokenCache = { key: "", list: [] };
+function dimDefPts(e) {
+  if (e.kind === "o" && e.p) return [e.p];
+  if (e.p1 && e.p2) return [e.p1, e.p2];
+  if (e.c && e.kind !== "ang") return [e.c];
+  return [];
+}
+function brokenDims() {
+  const key = `${undoStack.length}/${redoStack.length}/${entities.length}/${space}/${curDoc}/${layers.map(l => +l.on + "" + +l.frozen).join("")}`;
+  if (key === brokenCache.key && brokenCache.arr === entities) return brokenCache.list;
+  const geo = entities.filter(e => !CAD.ANNOT.has(e.type) && e.type !== "viewport" && isVisible(e));
+  const onGeo = p => geo.some(g => { const eps = 1e-6 * Math.max(1, Math.abs(p.x), Math.abs(p.y)), T = CAD.TYPES[g.type];
+    try { if (T && T.snaps(g).some(c => CAD.dist(c, p) <= eps)) return true; } catch (err) { /* 무시 */ }
+    return geoPrims(g).some(pr => primDist(pr, p) <= eps); });
+  const list = entities.filter(e => e.type === "dim" && isVisible(e) && dimDefPts(e).some(p => !onGeo(p)));
+  brokenCache = { key, list, arr: entities }; return list;
+}
+let annoMonShown = -1;
+function syncAnnoMon() {
+  const nb = annoMonOn ? brokenDims().length : 0, b = $("btn-annomon"); if (!b || nb === annoMonShown) return;
+  annoMonShown = nb; b.classList.toggle("warn", nb > 0);
+  b.title = annoMonOn ? (nb ? `주석 모니터: 연결이 끊긴 치수 ${nb}개` : "주석 모니터: 문제 없음") : "주석 모니터 (연결이 끊긴 치수 표시)";
+  const old = b.querySelector(".badge"); if (old) old.remove(); if (nb) b.appendChild(el("span", { class: "badge", text: String(nb) }));
+}
+// 켜기/끄기
+const pressed = (id, v) => { const b = $(id); if (b) b.setAttribute("aria-pressed", String(!!v)); };
+function setSnapType(t) { snapType = t === "polar" ? "polar" : "grid"; log(snapType === "polar" ? "<극좌표 스냅>" : "<그리드 스냅>"); syncDS(); saveSettings(); render(); }
+function setIso(v) { isoOn = !!v; pressed("btn-iso", isoOn); log(isoOn ? `<등각 평면 ${ISO_NAME[isoPlane]}>` : "<등각 제도 끄기>"); syncDS(); render(); }
+function setIsoPlane(p) { isoPlane = p; saveSettings(); if (isoOn) log(`<등각 평면 ${ISO_NAME[p]}>`); render(); }
+function cycleIsoPlane() { setIsoPlane({ left: "top", top: "right", right: "left" }[isoPlane]); if (!isoOn) log(`등각 평면 ${ISO_NAME[isoPlane]} (등각 제도가 꺼져 있습니다)`); }
+function setTranspDisp(v) { transpOn = !!v; pressed("btn-transp", transpOn); log(transpOn ? "<투명도 표시 켜기>" : "<투명도 표시 끄기>"); saveSettings(); render(); }
+function setSelCyc(v) { selCycOn = !!v; pressed("btn-selcyc", selCycOn); log(selCycOn ? "<선택 순환 켜기>" : "<선택 순환 끄기>"); syncDS(); saveSettings(); }
+function setQP(v) { qpOn = !!v; pressed("btn-qp", qpOn); log(qpOn ? "<빠른 특성 켜기>" : "<빠른 특성 끄기>"); syncDS(); saveSettings(); qpKey = ""; syncQP(); }
+function setAnnoVis(v) { annoAllVis = !!v; pressed("btn-annovis", annoAllVis); log(annoAllVis ? "<주석 객체: 모든 축척 표시>" : "<주석 객체: 현재 축척만 표시>"); saveSettings(); render(); }
+function setAnnoAuto(v) { annoAutoScale = !!v; pressed("btn-annoauto", annoAutoScale); log(annoAutoScale ? "<주석 축척 자동 추가 켜기>" : "<주석 축척 자동 추가 끄기>"); saveSettings(); }
+function setAnnoMon(v) {
+  annoMonOn = !!v; pressed("btn-annomon", annoMonOn); annoMonShown = -1; saveSettings(); render();
+  if (annoMonOn) { const bd = brokenDims(); log(bd.length ? `주석 모니터: 연결이 끊긴 치수 ${bd.length}개 (! 표시, 선택해 둠)` : "주석 모니터: 연결이 끊긴 치수가 없습니다."); if (bd.length && !cmd) { selected.clear(); bd.forEach(d => selected.add(d.id)); render(); } }
+  else log("<주석 모니터 끄기>");
+}
+function setClean(v) { cleanOn = !!v; document.body.classList.toggle("clean", cleanOn); pressed("btn-clean", cleanOn); log(cleanOn ? "<화면 정리 켜기> Ctrl+0으로 되돌립니다." : "<화면 정리 끄기>"); closeMenus(); closeSlides(true); }
+function normScale(t) { const s = String(t).trim().replace(/\s+/g, ""); if (/^\d*\.?\d+:\d*\.?\d+$/.test(s) && scaleFactor(s) > 0) return s; if (isNum(s) && +s > 0) return `1:${+s}`; return null; }
+function setAnnoScale(sc) {
+  sc = normScale(sc); if (!sc) { log("축척은 1:50처럼 입력하세요."); return false; }
+  const old = cannoscale; if (!scaleList.includes(sc)) scaleList.push(sc);
+  if (sc !== old && annoAutoScale) { const tgt = entities.filter(e => e.anno && annoScalesOf(e).includes(old) && !annoScalesOf(e).includes(sc));
+    if (tgt.length) { change(() => { for (const e of tgt) e.ascales = [...annoScalesOf(e), sc]; }, "주석 축척 자동 추가"); log(`주석 객체 ${tgt.length}개에 ${sc} 축척을 추가했습니다.`); } }
+  cannoscale = sc; syncSB(); saveSettings(); log(`주석 축척: ${sc}`); render(); return true;
+}
+function syncSpaceBtn() { const b = $("btn-space"); if (!b) return; b.textContent = space < 0 ? "모형" : msVp ? "모형" : "도면"; b.title = space < 0 ? "모형 공간 — 누르면 배치로" : msVp ? "뷰포트 안 모형 공간 — 누르면 종이 공간" : "종이 공간 — 누르면 뷰포트 안 모형 공간"; }
+// 작업공간: 리본 탭 묶음
+const ALL_TABS = [...document.querySelectorAll(".tab[data-tab]")].map(t => t.dataset.tab);
+const WORKSPACES = {
+  "모든 도구": ALL_TABS,
+  "제도 및 주석": ALL_TABS.filter(t => !["솔리드", "표면", "메시", "시각화"].includes(t)),
+  "3D 기본 사항": ["홈", "솔리드", "시각화", "삽입", "뷰", "관리", "출력"],
+  "3D 모델링": ["홈", "솔리드", "표면", "메시", "시각화", "파라메트릭", "삽입", "주석", "뷰", "관리", "출력", "애드인", "공동 작업", "Express Tools"],
+};
+const wsNames = () => [...Object.keys(WORKSPACES), ...Object.keys(userWs).filter(k => !WORKSPACES[k])];
+const wsTabs = n => userWs[n] || WORKSPACES[n];
+function setWorkspace(n, quiet) {
+  const tabs = wsTabs(n); if (!tabs || !tabs.length) { log(`작업공간 "${n}"이(가) 없습니다.`); return false; }
+  workspace = n;
+  document.querySelectorAll(".tab[data-tab]").forEach(t => { t.hidden = !tabs.includes(t.dataset.tab); });
+  const want = /^3D/.test(n) && tabs.includes("솔리드") ? "솔리드" : tabs.includes(curTab) ? curTab : tabs.includes("홈") ? "홈" : tabs[0];
+  if (want !== curTab) { const t = document.querySelector(`.tab[data-tab="${want}"]`); if (t) t.click(); }
+  $("btn-ws").title = `작업공간: ${n}`; saveSettings(); if (!quiet) log(`작업공간: ${n}`); return true;
+}
+function openWsDlg() {
+  closeMenus(); $("ws-name").textContent = workspace; const cur = wsTabs(workspace) || ALL_TABS;
+  $("ws-tabs").replaceChildren(...ALL_TABS.map(t => { const c = el("input", { type: "checkbox", value: t }); c.checked = cur.includes(t); return el("label", {}, [c, document.createTextNode(" " + t)]); }));
+  $("ws-del").disabled = !!WORKSPACES[workspace]; $("ws-reset").disabled = !(WORKSPACES[workspace] && userWs[workspace]);
+  openDlg("wsdlg");
+}
+// 선택 순환: 겹친 객체 목록
+function openSelCycle(list) {
+  const m = $("menu-SELCYC"); closeMenus();
+  m.replaceChildren(el("p", { class: "dnote", text: `겹친 객체 ${list.length}개 — 고르세요` }), ...list.slice(0, 15).map((e, i) => {
+    const b = mi(`${i + 1}. ${TYPE_NAMES[e.type] || e.type} · 도면층 ${e.layer}${selected.has(e.id) ? " (선택됨)" : ""}`, () => {
+      const on = !selected.has(e.id); for (const g of groupOf(e)) on ? selected.add(g.id) : selected.delete(g.id); render(); });
+    const hi = () => { cycHi = e.id; render(); }; b.addEventListener("mouseenter", hi); b.addEventListener("focus", hi); return b; }));
+  const r = cv.getBoundingClientRect(); m.hidden = false;
+  m.style.left = Math.max(4, Math.min(r.left + mouse.s.x + 12, innerWidth - m.offsetWidth - 4)) + "px";
+  m.style.top = Math.max(4, Math.min(r.top + mouse.s.y + 12, innerHeight - m.offsetHeight - 4)) + "px";
+  keepMenuOnce = true; const f = m.querySelector("button"); if (f) f.focus();
+}
+// 빠른 특성 창
+let qpKey = "";
+function syncQP() {
+  const p = $("qprops"); if (!p) return;
+  if (!(qpOn && selected.size && !cmd)) { if (!p.hidden) p.hidden = true; qpKey = ""; return; }
+  const key = [...selected].join(",") + "|" + undoStack.length + "|" + redoStack.length + "|" + layers.length;
+  if (key === qpKey && !p.hidden) return; qpKey = key;
+  const ents = selEnts(); if (!ents.length) { p.hidden = true; return; }
+  const types = [...new Set(ents.map(e => e.type))];
+  const sameVal = (k, def) => ents.every(e => String(e[k] ?? def) === String(ents[0][k] ?? def)) ? String(ents[0][k] ?? def) : null;
+  const row = (label, choices, cur, apply) => {
+    const s = el("select", { "aria-label": label });
+    if (cur === null) s.appendChild(el("option", { value: "*", text: "*여러 값*" }));
+    for (const [v, t] of choices) { const o = el("option", { value: v, text: t }); if (cur === v) o.selected = true; s.appendChild(o); }
+    s.addEventListener("change", () => { if (s.value === "*") return; change(() => { for (const e of selEnts()) apply(e, s.value); }, "빠른 특성"); qpKey = ""; syncQP(); });
+    return el("label", {}, [document.createTextNode(label), s]);
+  };
+  const kids = [el("h2", { text: `빠른 특성 — ${ents.length}개 (${types.length === 1 ? TYPE_NAMES[types[0]] || types[0] : "여러 종류"})` }),
+    row("색상", [["", "도면층별"], ...Object.entries(COLOR_NAMES).map(([k, v]) => [k, `${k} ${v}`])], sameVal("color", ""), (e, v) => { if (v) e.color = +v; else delete e.color; }),
+    row("도면층", layers.map(l => [l.name, l.name]), sameVal("layer", "0"), (e, v) => { e.layer = v; }),
+    row("선종류", [["", "도면층별"], ...Object.keys(CAD.LTYPES).map(k => [k, k])], sameVal("ltype", ""), (e, v) => { if (v) e.ltype = v; else delete e.ltype; })];
+  if (ents.length === 1) { const e = ents[0];
+    if (e.r > 0) kids.push(el("label", {}, [document.createTextNode("반지름"), el("span", { text: fmtLen(e.r) })]));
+    try { const L = CAD.lengthOf(e); if (L > 0) kids.push(el("label", {}, [document.createTextNode("길이"), el("span", { text: fmtLen(L) })])); } catch (err) { /* 길이 없음 */ }
+    if (e.anno) kids.push(el("label", {}, [document.createTextNode("주석 축척"), el("span", { text: annoScalesOf(e).join(", ") })])); }
+  const close = el("button", { type: "button", text: "닫기" }); close.addEventListener("click", () => { selected.clear(); render(); cmdInput.focus(); }); kids.push(close);
+  p.replaceChildren(...kids);
+  const r = cv.getBoundingClientRect(); p.hidden = false; p.style.left = Math.max(4, r.right - p.offsetWidth - 12) + "px"; p.style.top = (r.top + 12) + "px";
+}
+// 그래픽 성능 창
+function openGperf() {
+  $("gp-hidpi").checked = hiDpi; $("gp-bsp").checked = bspMax > 0;
+  const rows = [["객체 수", String(entities.length)], ["마지막 화면 그리기", `${lastRenderMs.toFixed(1)} ms`], ["화면 픽셀 배율", String(dpr)], ["그리기 영역", `${Math.round(W)} × ${Math.round(H)} px`], ["3D 면 순서", bspMax > 0 ? "BSP 트리 (면 3000개 이하)" : "깊이 정렬"]];
+  $("gp-stats").replaceChildren(...rows.flatMap(([k, v]) => [el("dt", { text: k }), el("dd", { text: v })]));
+  closeMenus(); openDlg("gperfdlg");
+}
+// 메뉴 만들기
+function mi(text, fn, o = {}) {
+  const b = el("button", { type: "button", role: o.radio ? "menuitemradio" : o.check !== undefined ? "menuitemcheckbox" : "menuitem", text });
+  if (o.radio || o.check !== undefined) { b.classList.add("chk"); b.setAttribute("aria-checked", String(!!o.check)); }
+  if (o.disabled) b.disabled = true;
+  b.addEventListener("click", () => { if (!o.keep) closeMenus(); fn(b); if (!o.keep && document.activeElement === document.body) cmdInput.focus(); });
+  return b;
+}
+const hr = () => el("hr", { "aria-hidden": "true" });
+for (const id of ["SB-SNAP", "SB-POLAR", "SB-ISO", "SB-OSNAP", "SB-ASCALE", "SB-WS", "SB-ISOOBJ", "SB-CUST", "SELCYC"]) {
+  const m = el("div", { class: "menu sbmenu", id: "menu-" + id, role: "menu", "aria-label": id === "SELCYC" ? "선택 순환" : "상태 표시줄 메뉴" }); m.hidden = true; document.body.appendChild(m);
+}
+const OSNAP_EN = { end: "Endpoint", mid: "Midpoint", cen: "Center", gcen: "Geometric Center", node: "Node", quad: "Quadrant", int: "Intersection", ext: "Extension", ins: "Insertion", per: "Perpendicular", tan: "Tangent", nea: "Nearest", app: "Apparent Intersection", par: "Parallel" };
+const SB_ITEMS = [["coords", "좌표"], ["tabs", "모형·배치 탭"], ["space", "모형/종이 공간"], ["grid", "모눈"], ["snap", "스냅 모드"], ["dyn", "동적 입력"], ["ortho", "직교 모드"], ["polar", "극좌표 추적"],
+  ["iso", "등각 제도"], ["otrack", "객체 스냅 추적"], ["osnap", "2D 객체 스냅"], ["lwt", "선가중치"], ["transp", "투명도"], ["selcyc", "선택 순환"], ["annovis", "주석 가시성"], ["annoauto", "자동 축척"],
+  ["annoscale", "주석 축척"], ["ws", "작업공간 전환"], ["annomon", "주석 모니터"], ["units", "단위"], ["qp", "빠른 특성"], ["isolate", "객체 격리"], ["gperf", "그래픽 성능"], ["clean", "화면 정리"], ["zoome", "전체 보기"]];
+function applySbHidden() { document.querySelectorAll("#status [data-sb]").forEach(n => { if (n.dataset.sb !== "cust") n.hidden = sbHidden.has(n.dataset.sb); }); }
+const MENU_REFRESH = {
+  "SB-SNAP": () => $("menu-SB-SNAP").replaceChildren(
+    mi("극좌표 스냅", () => { setSnapType("polar"); if (!snapGridOn) setGSnap(true); }, { radio: true, check: snapType === "polar" }),
+    mi("그리드 스냅", () => { setSnapType("grid"); if (!snapGridOn) setGSnap(true); }, { radio: true, check: snapType === "grid" }),
+    hr(), mi("스냅 설정...", () => openDS("snap"))),
+  "SB-POLAR": () => $("menu-SB-POLAR").replaceChildren(
+    ...[90, 45, 30, 22.5, 18, 15, 10, 5].map(a => mi(`${a}, ${[2, 3, 4].map(k => +(a * k).toFixed(1)).join(", ")}...`, () => { polarInc = a; saveSettings(); if (!polarOn) setPolar(true); else { syncDS(); render(); } log(`극좌표 증분 각도: ${a}°`); }, { radio: true, check: polarInc === a })),
+    hr(), mi("추적 설정...", () => openDS("polar"))),
+  "SB-ISO": () => $("menu-SB-ISO").replaceChildren(
+    ...["left", "top", "right"].map(p => mi(`등각 평면 ${ISO_NAME[p]}`, () => { setIsoPlane(p); if (!isoOn) setIso(true); }, { radio: true, check: isoOn && isoPlane === p })),
+    hr(), mi(isoOn ? "등각 제도 끄기 (직교 평면)" : "등각 제도 켜기", () => setIso(!isoOn))),
+  "SB-OSNAP": () => $("menu-SB-OSNAP").replaceChildren(
+    ...OSNAP_KINDS.map(([k, n]) => mi(`${n} (${OSNAP_EN[k]})`, b => { if (osnapModes.has(k)) osnapModes.delete(k); else osnapModes.add(k); b.setAttribute("aria-checked", String(osnapModes.has(k))); if (osnapModes.size && !snapOn) setSnap(true); saveSettings(); syncDS(); render(); }, { check: osnapModes.has(k), keep: true })),
+    hr(), mi("객체 스냅 설정...", () => openDS("osnap"))),
+  "SB-ASCALE": () => { if (!scaleList.includes(cannoscale)) scaleList.push(cannoscale);
+    $("menu-SB-ASCALE").replaceChildren(...scaleList.map(sc => mi(sc, () => setAnnoScale(sc), { radio: true, check: sc === cannoscale })),
+      hr(), mi("사용자 축척...", () => runFromUI("CANNOSCALE")),
+      mi("새 문자·치수·지시선을 주석 객체로", b => { annoNew = !annoNew; b.setAttribute("aria-checked", String(annoNew)); saveSettings(); log(annoNew ? "새 주석은 주석 축척 객체로 만듭니다." : "새 주석은 일반 객체로 만듭니다."); }, { check: annoNew, keep: true }),
+      mi("선택 객체를 주석 객체로 (ANNOTATIVE)", () => runFromUI("ANNOTATIVE")), mi("객체 축척 추가·삭제 (OBJECTSCALE)", () => runFromUI("OBJECTSCALE"))); },
+  "SB-WS": () => $("menu-SB-WS").replaceChildren(...wsNames().map(n => mi(n, () => setWorkspace(n), { radio: true, check: n === workspace })),
+    hr(), mi("현재 작업공간을 다른 이름으로 저장...", () => runFromUI("WSSAVE")), mi("작업공간 설정...", openWsDlg)),
+  "SB-ISOOBJ": () => $("menu-SB-ISOOBJ").replaceChildren(mi("객체 격리", () => runFromUI("ISOLATEOBJECTS")), mi("객체 숨기기", () => runFromUI("HIDEOBJECTS")),
+    mi("객체 격리 끝내기", () => runFromUI("UNISOLATEOBJECTS"), { disabled: !hiddenIds.size })),
+  "SB-CUST": () => $("menu-SB-CUST").replaceChildren(el("p", { class: "dnote", text: "상태 표시줄에 보일 항목" }), ...SB_ITEMS.map(([k, n]) => mi(n, b => {
+    if (sbHidden.has(k)) sbHidden.delete(k); else sbHidden.add(k); b.setAttribute("aria-checked", String(!sbHidden.has(k))); applySbHidden(); saveSettings(); }, { check: !sbHidden.has(k), keep: true })),
+    hr(), mi("모두 보이기", () => { sbHidden.clear(); applySbHidden(); saveSettings(); })),
+};
+function syncSB() {
+  pressed("btn-iso", isoOn); pressed("btn-transp", transpOn); pressed("btn-selcyc", selCycOn); pressed("btn-annovis", annoAllVis); pressed("btn-annoauto", annoAutoScale);
+  pressed("btn-annomon", annoMonOn); pressed("btn-qp", qpOn); pressed("btn-clean", cleanOn); pressed("btn-isolate", hiddenIds.size > 0);
+  $("btn-annoscale").textContent = `${cannoscale} ▾`; $("btn-annoscale").title = `주석 축척 ${cannoscale}`; $("btn-ws").title = `작업공간: ${workspace}`;
+  $("coords").setAttribute("aria-pressed", String(coordsOn)); syncSpaceBtn(); applySbHidden();
+}
+// 버튼
+$("btn-iso").addEventListener("click", () => { setIso(!isoOn); cmdInput.focus(); });
+$("btn-transp").addEventListener("click", () => { setTranspDisp(!transpOn); cmdInput.focus(); });
+$("btn-selcyc").addEventListener("click", () => { setSelCyc(!selCycOn); cmdInput.focus(); });
+$("btn-annovis").addEventListener("click", () => { setAnnoVis(!annoAllVis); cmdInput.focus(); });
+$("btn-annoauto").addEventListener("click", () => { setAnnoAuto(!annoAutoScale); cmdInput.focus(); });
+$("btn-annomon").addEventListener("click", () => { setAnnoMon(!annoMonOn); cmdInput.focus(); });
+$("btn-qp").addEventListener("click", () => { setQP(!qpOn); cmdInput.focus(); });
+$("btn-gperf").addEventListener("click", openGperf);
+$("btn-clean").addEventListener("click", () => { setClean(!cleanOn); cmdInput.focus(); });
+$("btn-ws").addEventListener("click", () => { keepMenuOnce = true; $("btn-ws").nextElementSibling.click(); });
+$("btn-isolate").addEventListener("click", () => { if (hiddenIds.size) { runFromUI("UNISOLATEOBJECTS"); return; }
+  const keep = [...selected]; closeMenus(); if (cmd) esc(); keep.forEach(id => selected.add(id)); log(`${IDLE} ISOLATEOBJECTS`); start("ISOLATEOBJECTS"); cmdInput.focus(); });
+$("btn-space").addEventListener("click", () => { if (cmd) esc();
+  if (space < 0) { if (layouts.length) setSpace(0); else log("배치가 없습니다. 모형 탭 옆 + 로 만드세요."); }
+  else run(msVp ? "PSPACE" : "MSPACE"); syncSpaceBtn(); cmdInput.focus(); });
+const toggleCoords = () => { coordsOn = !coordsOn; syncSB(); saveSettings(); log(coordsOn ? "<좌표 켜기>" : "<좌표 끄기>"); };
+$("coords").addEventListener("click", toggleCoords);
+$("coords").addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggleCoords(); } });
+// 오른쪽 클릭 = 설정
+for (const [id, tab] of [["btn-grid", "snap"], ["btn-gsnap", "snap"], ["btn-polar", "polar"], ["btn-otrack", "osnap"], ["btn-snap", "osnap"], ["btn-dyn", "dyn"], ["btn-selcyc", "etc"], ["btn-qp", "etc"], ["btn-iso", "snap"]])
+  $(id).addEventListener("contextmenu", ev => { ev.preventDefault(); closeMenus(); openDS(tab); });
+$("btn-ws").addEventListener("contextmenu", ev => { ev.preventDefault(); openWsDlg(); });
+// 대화상자
+(() => {
+  const closeG = () => { $("gperfdlg").hidden = true; cmdInput.focus(); };
+  $("gp-close").addEventListener("click", closeG);
+  $("gperfdlg").addEventListener("keydown", ev => { if (ev.key === "Escape") { ev.stopPropagation(); closeG(); } });
+  $("gp-hidpi").addEventListener("change", ev => { hiDpi = ev.target.checked; saveSettings(); resize(); openGperf(); });
+  $("gp-bsp").addEventListener("change", ev => { bspMax = ev.target.checked ? 3000 : 0; bspCache = null; saveSettings(); render(); openGperf(); });
+  const closeW = () => { $("wsdlg").hidden = true; cmdInput.focus(); };
+  $("ws-close").addEventListener("click", closeW);
+  $("wsdlg").addEventListener("keydown", ev => { if (ev.key === "Escape") { ev.stopPropagation(); closeW(); } });
+  $("ws-save").addEventListener("click", () => { const tabs = [...$("ws-tabs").querySelectorAll("input:checked")].map(c => c.value);
+    if (!tabs.length) { log("탭을 하나 이상 고르세요."); return; } userWs[workspace] = tabs; setWorkspace(workspace, true); log(`작업공간 ${workspace}의 탭을 저장했습니다.`); closeW(); });
+  $("ws-reset").addEventListener("click", () => { delete userWs[workspace]; setWorkspace(workspace, true); log(`작업공간 ${workspace}을(를) 기본값으로 되돌렸습니다.`); closeW(); });
+  $("ws-del").addEventListener("click", () => { if (WORKSPACES[workspace]) return; const n = workspace; delete userWs[n]; setWorkspace("모든 도구", true); log(`작업공간 ${n}을(를) 지웠습니다.`); closeW(); });
+})();
+cmdInput.addEventListener("input", showDyn);
+// 단축키: F5·Ctrl+E 등각 평면, Ctrl+0 화면 정리, Ctrl+Shift+P 빠른 특성
+document.addEventListener("keydown", ev => {
+  if (ev.key === "F5") { ev.preventDefault(); cycleIsoPlane(); return; }
+  const inField = /INPUT|SELECT|TEXTAREA/.test(ev.target.tagName) && !(ev.target === cmdInput && cmdInput.value === "");
+  if (!(ev.ctrlKey || ev.metaKey) || inField) return;
+  const k = ev.key.toLowerCase();
+  if (k === "e" && !ev.shiftKey) { ev.preventDefault(); cycleIsoPlane(); }
+  else if (k === "0" && !ev.shiftKey) { ev.preventDefault(); setClean(!cleanOn); }
+  else if (k === "p" && ev.shiftKey) { ev.preventDefault(); setQP(!qpOn); }
+});
+// 화면을 그릴 때마다 빠른 특성 · 주석 모니터 갱신
+// 마지막 선분 방향(극좌표 상대 각도)을 위해 입력한 점 두 개를 기억
+let histLast = null;
+function notePt() { if (lastPt && lastPt !== histLast) { if (!histLast || CAD.dist(histLast, lastPt) > 1e-12) prevPt = histLast; histLast = lastPt; } }
+{ const r0 = run; run = function (...a) { const out = r0(...a); notePt(); return out; }; }
+{ const c0 = click; click = function (...a) { const out = c0(...a); notePt(); return out; }; }
+{ const r0 = render; render = function () { const t0 = performance.now(); r0(); lastRenderMs = performance.now() - t0; syncQP(); syncAnnoMon(); }; }
+// 새 문자·치수·지시선을 주석 객체로
+{ const a0 = addEntity; addEntity = function (e) { if (annoNew && ANNO_TYPES.has(e.type) && e.anno === undefined && !e._keepColor) { e.anno = true; e.ascales = [cannoscale]; } return a0(e); }; }
+// 명령
+const onOffCmd = (label, get, set) => () => ({
+  prompt: () => `${label} [켜기(ON)/끄기(OFF)] <${get() ? "켜기" : "끄기"}>:`,
+  text(t) { const k = t.toUpperCase(); if (k === "ON" || k === "1") { set(true); return finish(); } if (k === "OFF" || k === "0") { set(false); return finish(); } log("ON 또는 OFF를 입력하세요."); },
+  enter() { finish(); } });
+const applyAnno = on => { const tgt = selEnts().filter(e => ANNO_TYPES.has(e.type)); if (!tgt.length) { log("문자·여러 줄 문자·치수·지시선·공차만 주석 객체가 됩니다."); return; }
+  change(() => { for (const e of tgt) { if (on) { e.anno = true; if (!Array.isArray(e.ascales) || !e.ascales.length) e.ascales = [cannoscale]; } else { delete e.anno; delete e.ascales; } } }, "주석 축척 객체");
+  log(on ? `${tgt.length}개를 주석 객체로 만들었습니다 (축척 ${cannoscale}). 크기는 종이 높이로 해석됩니다.` : `${tgt.length}개를 일반 객체로 되돌렸습니다.`); selected.clear(); render(); };
+Object.assign(COMMANDS, {
+  ISODRAFT() { return { prompt: () => `등각 제도 [직교(O)/왼쪽(L)/위(T)/오른쪽(R)] <${isoOn ? ISO_NAME[isoPlane] : "직교"}>:`,
+    text(t) { const k = t.toUpperCase(), P = { L: "left", T: "top", R: "right" };
+      if (k === "O") { setIso(false); return finish(); } if (P[k]) { setIsoPlane(P[k]); setIso(true); return finish(); } log("O, L, T, R 중 하나를 입력하세요."); },
+    enter() { finish(); } }; },
+  ISOPLANE() { return { prompt: () => `등각 평면 [왼쪽(L)/위(T)/오른쪽(R)] <다음>:`,
+    text(t) { const P = { L: "left", T: "top", R: "right" }[t.toUpperCase()]; if (P) { setIsoPlane(P); log(`등각 평면 ${ISO_NAME[P]}`); return finish(); } log("L, T, R 중 하나를 입력하세요."); },
+    enter() { cycleIsoPlane(); finish(); } }; },
+  CANNOSCALE() { return { prompt: () => `새 주석 축척 입력 (예: 1:50) <${cannoscale}>:`, text(t) { if (setAnnoScale(t)) finish(); }, enter() { finish(); } }; },
+  ANNOAUTOSCALE: onOffCmd("주석 축척 자동 추가", () => annoAutoScale, setAnnoAuto),
+  ANNOALLVISIBLE: onOffCmd("모든 축척의 주석 객체 표시", () => annoAllVis, setAnnoVis),
+  SELECTIONCYCLING: onOffCmd("선택 순환", () => selCycOn, setSelCyc),
+  TRANSPARENCYDISPLAY: onOffCmd("투명도 표시", () => transpOn, setTranspDisp),
+  QPMODE: onOffCmd("빠른 특성", () => qpOn, setQP),
+  ANNOMONITOR: onOffCmd("주석 모니터", () => annoMonOn, setAnnoMon),
+  CLEANSCREENON() { setClean(true); return null; },
+  CLEANSCREENOFF() { setClean(false); return null; },
+  CLEANSCREEN() { setClean(!cleanOn); return null; },
+  GRAPHICSCONFIG() { openGperf(); return null; },
+  WSSETTINGS() { openWsDlg(); return null; },
+  APERTURE() { return { prompt: () => `객체 스냅 조준창 크기(px) 입력 (2~50) <${aperture}>:`,
+    text(t) { if (isNum(t) && +t >= 2 && +t <= 50) { aperture = Math.round(+t); saveSettings(); syncDS(); return finish(); } log("2~50 사이 값을 입력하세요."); }, enter() { finish(); } }; },
+  WORKSPACE() { const names = wsNames(); return { prompt: () => `작업공간 [${names.map((n, i) => `${n}(${i + 1})`).join("/")}] <${workspace}>:`,
+    text(t) { const n = names[+t - 1] || names.find(x => x === t.trim()); if (n) { setWorkspace(n); return finish(); } log("번호나 작업공간 이름을 입력하세요."); }, enter() { finish(); } }; },
+  WSSAVE() { return { raw: () => true, prompt: () => `작업공간 이름 <${workspace}>:`, text(t) { const n = t.trim(); if (!n) return;
+      userWs[n] = [...document.querySelectorAll(".tab[data-tab]:not([hidden])")].map(x => x.dataset.tab); setWorkspace(n, true); log(`작업공간 ${n}을(를) 저장했습니다.`); finish(); },
+    enter() { finish(); } }; },
+  ANNOTATIVE() { return selectThen(() => ({ prompt: () => "주석 축척 객체로 만들기 [예(Y)/아니오(N)] <Y>:",
+    text(t) { const k = t.toUpperCase(); if (k === "Y" || k === "N") { applyAnno(k === "Y"); return finish(); } log("Y 또는 N을 입력하세요."); },
+    enter() { applyAnno(true); finish(); } }), "주석 객체로 바꿀 문자·치수 선택 [엔터=완료]:"); },
+  OBJECTSCALE() { return selectThen(() => {
+    const tgt = () => selEnts().filter(e => e.anno);
+    if (!tgt().length) { log("선택한 객체 중 주석 객체가 없습니다. 먼저 ANNOTATIVE로 바꾸세요."); selected.clear(); render(); return null; }
+    return { prompt: () => `현재 축척 ${cannoscale}: [추가(A)/삭제(D)/목록(L)] <A>:`,
+      text(t) { const k = t.toUpperCase(), es = tgt();
+        if (k === "L") { for (const e of es) log(`${TYPE_NAMES[e.type] || e.type}: ${annoScalesOf(e).join(", ")}`); return; }
+        if (k === "D") { const can = es.filter(e => annoScalesOf(e).includes(cannoscale) && annoScalesOf(e).length > 1);
+          if (!can.length) { log("지울 수 있는 축척이 없습니다 (축척은 하나 이상 남아야 함)."); return; }
+          change(() => { for (const e of can) e.ascales = annoScalesOf(e).filter(x => x !== cannoscale); }, "객체 축척 삭제"); log(`${can.length}개에서 ${cannoscale} 축척을 지웠습니다.`); selected.clear(); return finish(); }
+        if (k === "A") { this.enter(); return; } log("A, D, L 중 하나를 입력하세요."); },
+      enter() { const es = tgt().filter(e => !annoScalesOf(e).includes(cannoscale));
+        if (es.length) { change(() => { for (const e of es) e.ascales = [...annoScalesOf(e), cannoscale]; }, "객체 축척 추가"); log(`${es.length}개에 ${cannoscale} 축척을 추가했습니다.`); } else log(`이미 ${cannoscale} 축척이 있습니다.`);
+        selected.clear(); finish(); } }; }, "주석 축척을 바꿀 주석 객체 선택 [엔터=완료]:"); },
+});
+Object.assign(ALIASES, { WSCURRENT: "WORKSPACE", WS: "WORKSPACE", QP: "QPMODE" });
+if (WORKSPACES[workspace] || userWs[workspace]) setWorkspace(workspace, true); else workspace = "모든 도구";
+syncSB(); syncDS();
 applyTextStyle(); applyUnitsToDims(); // 실제 글꼴로 문자 폭 측정 · 단위 형식
 buildRibbon();
 load();
@@ -8637,7 +9195,15 @@ Object.assign(CAD, {
   _acquire: p => { acquirePoint(p); render(); },
   _fileMode: m => { fileMode = m; },
   spaceInfo: () => ({ space, ms: msVp, layouts: layouts.map(L => L.name), model: getModel().length, paper: space >= 0 ? curPaper().length : 0 }), _paper: () => JSON.parse(JSON.stringify(curPaper() || [])),
-  hitTestAt: p => { const e = hitTest(p); return e ? e.id : null; }, vportCount: () => vports ? vports.length : 1,
+  hitTestAt: p => { const e = hitTest(p); return e ? e.id : null; },
+  status: () => ({ isoOn, isoPlane, cannoscale, annoAllVis, annoAutoScale, annoNew, workspace, cleanOn, selCycOn, qpOn, annoMonOn, transpOn, aperture, snapType, snapSpacingY, snapAng, snapBase: { ...snapBase },
+    polarAdd: [...polarAdd], polarAddOn, polarRel, polarDist, gridMajor, gridAdaptive, gridBeyond, gridSpacingY, sbHidden: [...sbHidden], broken: brokenDims().map(d => d.id), apMarker, apMagnet, apTip, apBox,
+    dynPointer, dynDimIn, dynPrompt, coordsOn, hiDpi, bspMax, tabs: [...document.querySelectorAll(".tab[data-tab]:not([hidden])")].map(t => t.dataset.tab) }),
+  _status(o) { const S = { snapType: v => { snapType = v; }, snapSpacingY: v => { snapSpacingY = v; }, snapAng: v => { snapAng = v; }, snapBase: v => { snapBase = v; }, polarAdd: v => { polarAdd = v; }, polarAddOn: v => { polarAddOn = v; },
+      polarRel: v => { polarRel = v; }, polarDist: v => { polarDist = v; }, gridMajor: v => { gridMajor = v; }, gridAdaptive: v => { gridAdaptive = v; }, gridBeyond: v => { gridBeyond = v; }, gridSpacingY: v => { gridSpacingY = v; },
+      apMagnet: v => { apMagnet = v; }, aperture: v => { aperture = v; }, isoOn: v => setIso(v), isoPlane: v => setIsoPlane(v), annoNew: v => { annoNew = v; }, snapGridOn: v => setGSnap(v), orthoOn: v => setOrtho(v), gridSpacing: v => { gridSpacing = v; }, snapSpacing: v => { snapSpacing = v; } };
+    for (const [k, v] of Object.entries(o)) if (S[k]) S[k](v); render(); },
+  mouseWorld: () => ({ ...mouse.w }), vportCount: () => vports ? vports.length : 1,
   draft: () => ({ snapOn, orthoOn, polarOn, polarInc, otrackOn, dynOn, gridOn, gridSpacing, snapGridOn, snapSpacing, osnap: [...osnapModes], ucs: { ...ucs } }),
   _draft(o) { if ("polarInc" in o) polarInc = o.polarInc; if ("osnap" in o) osnapModes = new Set(o.osnap); if ("polarOn" in o) setPolar(o.polarOn); if ("otrackOn" in o) setOtrack(o.otrackOn); if ("snapOn" in o) setSnap(o.snapOn); },
   _setEntitiesKeep(list) { selected.clear(); entities = JSON.parse(JSON.stringify(list)); nextId = entities.reduce((m, e) => Math.max(m, e.id + 1), nextId); save(); render(); },
