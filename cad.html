@@ -184,6 +184,21 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
 .matlist button{width:100%;text-align:left;display:flex;gap:.4rem;align-items:center}
 .matlist .sw{display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid var(--line)}
 .renderout{padding:.4rem;max-width:min(80vw,900px);overflow:auto}
+.dlg.side{left:auto;right:.5rem;top:8.5rem;width:min(20rem,calc(100% - 1rem));max-height:calc(100% - 9rem)}
+.prtable th{font-weight:400;color:var(--muted);white-space:nowrap}
+.prtable td input,.prtable td select{width:9.5rem;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:3px}
+.prtable td input[type=checkbox]{width:auto}
+.prsec th{font-weight:600;color:var(--text);background:var(--grid);padding-top:.35rem}
+.qsform{padding:.6rem .7rem}
+.qcbody{padding:.5rem .7rem;display:grid;gap:.4rem;width:min(18rem,80vw)}
+#qc-in{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:3px;padding:.25rem .4rem}
+#qc-out{font:600 1.1rem ui-monospace,Consolas,monospace;text-align:right}
+.qckeys{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}
+.qcrow{display:flex;gap:.3rem;flex-wrap:wrap}
+#navwheel{position:absolute;z-index:4;display:grid;grid-template-columns:repeat(3,auto);gap:3px;padding:.4rem;background:var(--panel);border:1px solid var(--line);border-radius:50%/40%;box-shadow:0 4px 14px rgba(0,0,0,.3);width:160px}
+#navwheel[hidden]{display:none}
+#navwheel button{font-size:11px;padding:.2rem .1rem}
+#iso-ind{background:#b45309;color:#fff;border-color:#b45309}
 .lispout{margin:0;padding:.5rem .7rem;max-height:14rem;min-width:min(32rem,80vw);overflow:auto;font:12px ui-monospace,Consolas,monospace;white-space:pre-wrap;border-bottom:1px solid var(--line)}
 .lispin{display:flex;gap:.4rem;padding:.5rem .7rem}
 .lispin textarea{flex:1;font:12px ui-monospace,Consolas,monospace;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:3px}
@@ -349,6 +364,11 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
       <dt>LAYOFF·LAYISO·LAYFRZ·LAYLCK</dt><dd>도면층 끄기·분리·동결·잠금 (LAYON·LAYUNISO·LAYTHW·LAYULK로 되돌림), LAYERP 도면층 이전</dd>
       <dt>MA / G / UNGROUP</dt><dd>특성 일치 / 그룹 / 그룹 해제</dd>
       <dt>DI / AA / ID</dt><dd>거리 / 면적(O=객체) / 점 좌표</dd>
+      <dt>Ctrl+1, PR / LI</dt><dd>특성 팔레트(선택한 객체의 색·도면층·선종류·좌표·길이·반지름 등을 바로 고치기) / 리스트</dd>
+      <dt>QSELECT / FI / SS</dt><dd>빠른 선택(유형·특성 조건) / 선택 필터(조건 여러 개) / 비슷한 객체 선택. 객체 선택 중 ALL·P(이전)·L(마지막)</dd>
+      <dt>QC / CAL</dt><dd>빠른 계산기(sqrt·sin 등, 두 점 거리·각도) / 명령줄 계산</dd>
+      <dt>ISO / HIDE / UNISO</dt><dd>선택한 객체만 보기 / 숨기기 / 다시 보이기</dd>
+      <dt>Z / P / V / VPORTS / NAVSWHEEL</dt><dd>줌(W 윈도우·P 이전·C 중심·S 축척·O 객체·nX) / 실시간 초점 이동 / 뷰 저장·복원 / 화면 나누기(2·2H·3·4) / 탐색 휠</dd>
       <dt>Ctrl+A / C / X / V</dt><dd>모두 선택 / 복사 / 잘라내기 / 붙여넣기 (다른 도면 탭으로도)</dd>
       <dt>Ctrl+S / Ctrl+O</dt><dd>저장 / 열기(.mcad, .dxf)</dd>
       <dt>PLOT / PAGESETUP / PUBLISH</dt><dd>플롯(용지·방향·영역·축척·흑백·선가중치·미리보기, PNG·PDF) / 페이지 설정 저장 / 열린 도면 모두를 PDF 한 파일로</dd>
@@ -463,6 +483,41 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
     <div class="lhead"><h2 id="ss-title">시트 세트 관리자</h2><button id="ss-publish" type="button">시트 세트 게시(PDF)</button><button id="ss-close" type="button">닫기</button></div>
     <div class="lscroll"><table class="dtable"><thead><tr><th>번호</th><th>도면</th><th>시트 제목</th><th></th></tr></thead><tbody id="ss-body"></tbody></table></div>
   </section>
+  <section id="props" class="dlg side" hidden role="dialog" aria-labelledby="pr-title">
+    <div class="lhead"><h2 id="pr-title">특성</h2><button id="pr-qsel" type="button" title="빠른 선택">빠른 선택</button><button id="pr-close" type="button">닫기</button></div>
+    <p id="pr-sel" class="dnote"></p>
+    <div class="lscroll"><table class="dtable prtable"><tbody id="pr-body"></tbody></table></div>
+  </section>
+  <section id="qsel" class="dlg" hidden role="dialog" aria-labelledby="qs-title">
+    <div class="lhead"><h2 id="qs-title">빠른 선택</h2><button id="qs-ok" type="button">적용</button><button id="qs-close" type="button">닫기</button></div>
+    <div class="plform qsform">
+      <label>객체 유형 <select id="qs-type"></select></label>
+      <label>특성 <select id="qs-key"><option value="layer">도면층</option><option value="color">색상(번호)</option><option value="ltype">선종류</option><option value="lw">선가중치</option><option value="name">블록 이름</option><option value="">(유형만)</option></select></label>
+      <label>연산자 <select id="qs-op"><option value="=">= 같음</option><option value="!=">&lt;&gt; 같지 않음</option><option value="*">* 포함</option></select></label>
+      <label>값 <input id="qs-val" list="qs-vals"><datalist id="qs-vals"></datalist></label>
+      <label>적용 방법 <select id="qs-mode"><option value="new">새 선택 세트</option><option value="add">현재 선택에 추가</option><option value="exclude">새 선택 세트에서 제외</option></select></label>
+      <div id="qs-extra" hidden><button id="qs-add" type="button">조건 추가 (AND)</button> <span id="qs-list" class="dnote"></span></div>
+    </div>
+  </section>
+  <section id="qcalc" class="dlg" hidden role="dialog" aria-labelledby="qc-title">
+    <div class="lhead"><h2 id="qc-title">빠른 계산기</h2><button id="qc-close" type="button">닫기</button></div>
+    <div class="qcbody">
+      <input id="qc-in" aria-label="식" placeholder="예: (12.5+7)*2, sqrt(2), sin(30)">
+      <output id="qc-out" aria-live="polite">0</output>
+      <div class="qckeys"></div>
+      <div class="qcrow"><button id="qc-dist" type="button">두 점 거리</button><button id="qc-ang" type="button">두 점 각도</button><button id="qc-paste" type="button">명령줄에 붙이기</button></div>
+    </div>
+  </section>
+  <section id="views" class="dlg" hidden role="dialog" aria-labelledby="vw-title">
+    <div class="lhead"><h2 id="vw-title">뷰 관리자</h2><button id="vw-close" type="button">닫기</button></div>
+    <div class="qcrow" style="padding:.5rem .7rem"><input id="vw-name" aria-label="새 뷰 이름" placeholder="새 뷰 이름"><button id="vw-new" type="button">현재 화면 저장</button></div>
+    <div class="lscroll"><table class="dtable"><tbody id="vw-body"></tbody></table></div>
+  </section>
+  <div id="navwheel" hidden role="group" aria-label="탐색 휠">
+    <button type="button" data-nw="zin">확대</button><button type="button" data-nw="zout">축소</button><button type="button" data-nw="pan">초점 이동</button>
+    <button type="button" data-nw="orbit">궤도</button><button type="button" data-nw="center">중심</button><button type="button" data-nw="back">되감기</button>
+    <button type="button" data-nw="ext">전체</button><button type="button" data-nw="close">닫기</button>
+  </div>
   <section id="mats" class="dlg" hidden role="dialog" aria-labelledby="mats-title">
     <div class="lhead"><h2 id="mats-title">재질 탐색기</h2><button id="mats-close" type="button">닫기</button></div>
     <p class="dnote">3D 객체를 선택한 뒤 재질을 누르면 적용됩니다. 음영처리·렌더에 반영됩니다.</p>
@@ -517,6 +572,7 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
   <button id="btn-lwt" type="button" aria-pressed="false" title="선가중치 표시 (LWT)">선가중치</button>
   <button type="button" data-cmd="DSETTINGS" title="제도 설정 (DS)">설정</button>
   <button id="rec-ind" type="button" data-cmd="ACTSTOP" hidden title="동작 기록 중 — 누르면 멈춤">● 기록 중</button>
+  <button id="iso-ind" type="button" data-cmd="UNISOLATEOBJECTS" hidden title="격리·숨김 끝내기">격리 중 ✕</button>
   <button type="button" data-cmd="ZOOM_E" title="전체 보기 (Z → E)">전체 보기</button>
 </footer>
 <script>
@@ -2031,7 +2087,7 @@ let layers = [{ name: "0", color: 7, on: true, frozen: false, locked: false }], 
 let blocks = {}, bedit = null, refEditOK = false; // bedit = 블록 편집기 상태
 const setBlocks = b => { blocks = Object.assign(Object.create(null), b); CAD.setBlocks(blocks); };
 const layerOf = e => layers.find(l => l.name === (e.layer || "0")) || layers[0];
-const isVisible = e => { const l = layerOf(e); return l.on && !l.frozen; };
+const isVisible = e => { if (hiddenIds.size && hiddenIds.has(e.id)) return false; const l = layerOf(e); return l.on && !l.frozen; };
 const isPickable = e => isVisible(e) && !layerOf(e).locked;
 const visEnts = () => entities.filter(isVisible);
 const view = { ox: 60, oy: 0, scale: 1 };
@@ -2249,22 +2305,30 @@ function zoomAt(s, f) {
   render();
 }
 
+// 활성 뷰포트의 크기·가운데 (뷰포트가 없으면 캔버스 전체)
+const vpR = () => vports ? vports[activeVp] : { x: 0, y: 0, w: 1, h: 1 };
+const VW = () => vpR().w * W, VH = () => vpR().h * H, VX = () => (vpR().x + vpR().w / 2) * W, VY = () => (vpR().y + vpR().h / 2) * H;
+// 카메라 좌표 범위로 확대
+function zoomBox(x0, y0, x1, y1) { const w = Math.max(x1 - x0, 1e-9), h = Math.max(y1 - y0, 1e-9);
+  view.scale = Math.min(VW() * 0.95 / w, VH() * 0.95 / h); view.ox = VX() - (x0 + w / 2) * view.scale; view.oy = VY() + (y0 + h / 2) * view.scale; pushViewHist(); render(); }
+function zoomWindow(a, b) { const A = is3D() ? cam(a) : a, B = is3D() ? cam(b) : b; zoomBox(Math.min(A.x, B.x), Math.min(A.y, B.y), Math.max(A.x, B.x), Math.max(A.y, B.y)); }
+function zoomExtentsQuiet() { const r = render; render = () => {}; try { zoomExtents(); } finally { render = r; } }
 function zoomExtents() {
   if (is3D() || entities.some(e => e.type === "solid3d" || e.type === "poly3d")) { // 카메라 좌표로 범위 맞추기
     const P = entities.flatMap(pts3).map(cam);
     if (!P.length) { view.scale = 1; view.ox = W / 2; view.oy = H / 2; render(); return; }
     const x0 = Math.min(...P.map(p => p.x)), x1 = Math.max(...P.map(p => p.x)), y0 = Math.min(...P.map(p => p.y)), y1 = Math.max(...P.map(p => p.y));
     const w = Math.max(x1 - x0, 1e-6), h = Math.max(y1 - y0, 1e-6);
-    view.scale = Math.min((W * 0.9) / w, (H * 0.9) / h); if (!isFinite(view.scale) || view.scale <= 0) view.scale = 1;
-    view.ox = W / 2 - (x0 + w / 2) * view.scale; view.oy = H / 2 + (y0 + h / 2) * view.scale; render(); return;
+    view.scale = Math.min((VW() * 0.9) / w, (VH() * 0.9) / h); if (!isFinite(view.scale) || view.scale <= 0) view.scale = 1;
+    view.ox = VX() - (x0 + w / 2) * view.scale; view.oy = VY() + (y0 + h / 2) * view.scale; render(); return;
   }
   const ex = CAD.extents(entities);
   if (!ex) { view.scale = 1; view.ox = 60; view.oy = H - 60; render(); return; }
   const w = Math.max(ex.maxX - ex.minX, 1e-6), h = Math.max(ex.maxY - ex.minY, 1e-6);
-  view.scale = Math.min((W * 0.9) / w, (H * 0.9) / h);
+  view.scale = Math.min((VW() * 0.9) / w, (VH() * 0.9) / h);
   if (!isFinite(view.scale) || view.scale <= 0) view.scale = 1;
-  view.ox = W / 2 - (ex.minX + w / 2) * view.scale;
-  view.oy = H / 2 + (ex.minY + h / 2) * view.scale;
+  view.ox = VX() - (ex.minX + w / 2) * view.scale;
+  view.oy = VY() + (ex.minY + h / 2) * view.scale;
   render();
 }
 
@@ -2367,6 +2431,23 @@ function drawEntity(e) {
 
 function render() {
   if (!W) return;
+  if (!vports) { renderOne(); refreshProps(); return; }
+  vports[activeVp].view = { ...view };
+  const keep = { ...view }, keepIn = mouse.inside, keepOv = overlay;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = colors.bg; ctx.fillRect(0, 0, W, H);
+  vports.forEach((vp, k) => {
+    Object.assign(view, vp.view); if (k !== activeVp) { mouse.inside = false; overlay = () => null; }
+    ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.beginPath(); ctx.rect(vp.x * W, vp.y * H, vp.w * W, vp.h * H); ctx.clip();
+    renderOne(); ctx.restore(); mouse.inside = keepIn; overlay = keepOv;
+  });
+  Object.assign(view, keep);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  vports.forEach((vp, k) => { ctx.strokeStyle = k === activeVp ? colors.sel : colors.grid2; ctx.lineWidth = k === activeVp ? 2 : 1; ctx.strokeRect(vp.x * W + 1, vp.y * H + 1, vp.w * W - 2, vp.h * H - 2); });
+  refreshProps();
+}
+function vpAt(x, y) { if (!vports) return; const k = vports.findIndex(v => x >= v.x * W && x <= (v.x + v.w) * W && y >= v.y * H && y <= (v.y + v.h) * H);
+  if (k >= 0 && k !== activeVp) { vports[activeVp].view = { ...view }; activeVp = k; Object.assign(view, vports[k].view); render(); } }
+function renderOne() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = colors.bg; ctx.fillRect(0, 0, W, H);
   // 모눈 (F7)
@@ -2554,6 +2635,8 @@ cv.addEventListener("wheel", ev => {
 }, { passive: false });
 let orbitDrag = null;
 cv.addEventListener("pointerdown", ev => {
+  vpAt(ev.offsetX, ev.offsetY);
+  if (ev.button === 0 && cmd && cmd.panMode) { ev.preventDefault(); pan = { x: ev.clientX, y: ev.clientY }; cv.setPointerCapture(ev.pointerId); return; }
   if ((ev.button === 1 && ev.shiftKey) || (ev.button === 0 && cmd && cmd.orbit)) { // 3D 궤도
     ev.preventDefault(); orbitDrag = { x: ev.clientX, y: ev.clientY }; cv.setPointerCapture(ev.pointerId); return; }
   if (ev.button === 1 || (ev.button === 0 && ev.shiftKey)) { ev.preventDefault(); pan = { x: ev.clientX, y: ev.clientY }; cv.setPointerCapture(ev.pointerId); }
@@ -2572,7 +2655,7 @@ cv.addEventListener("pointermove", ev => {
   if (orbitDrag) { orbitBy(ev.clientX - orbitDrag.x, ev.clientY - orbitDrag.y); orbitDrag = { x: ev.clientX, y: ev.clientY }; return; }
   if (pan) { view.ox += ev.clientX - pan.x; view.oy += ev.clientY - pan.y; pan = { x: ev.clientX, y: ev.clientY }; }
 });
-const endPan = () => { pan = null; orbitDrag = null; };
+const endPan = () => { if (pan || orbitDrag) pushViewHist(); pan = null; orbitDrag = null; };
 cv.addEventListener("pointerup", endPan);
 cv.addEventListener("pointercancel", endPan);
 cv.addEventListener("lostpointercapture", endPan);
@@ -4608,13 +4691,27 @@ const COMMANDS = {
     return null;
   },
   ZOOM() {
-    return {
-      prompt: () => "옵션 입력 [전체(E)]:",
-      text(t) { if (t.toUpperCase() === "E") { zoomExtents(); finish(); } else log("지원하는 옵션: E(전체)"); },
+    let mode = null, a = null;
+    const st = {
+      prompt: () => mode === "W" ? (a ? "반대 구석 지정:" : "첫 번째 구석 지정:") : mode === "C" ? "중심점 지정:" : mode === "S" ? "축척 비율 입력 (nX = 현재의 n배):"
+        : "윈도우 구석 지정, 축척 비율(nX) 입력 또는 [전체(A)/중심(C)/범위(E)/이전(P)/축척(S)/윈도우(W)/객체(O)] <실시간>:",
+      base: () => mode === "W" ? a : null,
+      point(p) { if (mode === "C") { const s = w2s(p); view.ox += W / 2 - s.x; view.oy += H / 2 - s.y; pushViewHist(); render(); return finish(); }
+        if (!a) { a = p; mode = "W"; return; } zoomWindow(a, p); finish(); },
+      text(t) { const k = t.toUpperCase();
+        if (mode === "S" || /^[\d.]+X$/.test(k)) { const f = parseFloat(k); if (f > 0) { zoomAt({ x: W / 2, y: H / 2 }, f); pushViewHist(); return finish(); } return log("0보다 큰 비율을 입력하세요."); }
+        if (k === "E" || k === "A") { zoomExtents(); pushViewHist(); return finish(); }
+        if (k === "P") { viewHist.pop(); const v = viewHist[viewHist.length - 1]; if (v) { Object.assign(view, v); render(); } else log("이전 뷰가 없습니다."); return finish(); }
+        if (k === "W" || k === "C" || k === "S") { mode = k; return; }
+        if (k === "O") { cmd = selectThen(() => { const P = selEnts().flatMap(pts3).map(q => is3D() ? cam(q) : q); if (P.length) zoomBox(Math.min(...P.map(q => q.x)), Math.min(...P.map(q => q.y)), Math.max(...P.map(q => q.x)), Math.max(...P.map(q => q.y))); selected.clear(); return null; }, "확대할 객체 선택 [엔터=완료]:"); return; }
+        const p = pointFromText(t, st.base()); if (p) st.point(p); else log("옵션을 입력하세요."); },
+      enter() { finish(); },
+      preview: () => mode === "W" && a ? [{ type: "pline", closed: true, pts: [a, { x: mouse.w.x, y: a.y }, mouse.w, { x: a.x, y: mouse.w.y }] }] : null,
     };
+    return st;
   },
 };
-const ALIASES = { AP: "APPLOAD", SCR: "SCRIPT", DX: "DATAEXTRACTION", ADC: "ADCENTER", DC: "ADCENTER", TP: "TOOLPALETTES", SSM: "SHEETSET", GCH: "GCHORIZONTAL", GCV: "GCVERTICAL", GCPA: "GCPARALLEL", GCPE: "GCPERPENDICULAR", GCCO: "GCCOINCIDENT", GCF: "GCFIX", GCE: "GCEQUAL", DCL: "DCLINEAR", DELCON: "DELCONSTRAINT", BOX: "BOX", CYL: "CYLINDER", EXT: "EXTRUDE", REV: "REVOLVE", UNI: "UNION", SU: "SUBTRACT", IN: "INTERSECT", SL: "SLICE", "3DO": "3DORBIT", ORBIT: "3DORBIT", VS: "VSCURRENT", MAT: "MATERIALS", RR: "RENDER", PRESS: "PRESSPULL", F3D: "FILLETEDGE", W: "WBLOCK", XA: "XATTACH", XR: "XREF", DOR: "DIMORDINATE", DAR: "DIMARC", DCO: "DIMCONTINUE", DBA: "DIMBASELINE", TOL: "TOLERANCE", CM: "CENTERMARK", LT: "LINETYPE", LTYPE: "LINETYPE", LW: "LWEIGHT", LTS: "LTSCALE", CETRANSPARENCY: "TRANSPARENCY", OS: "OSNAP", DS: "DSETTINGS", SE: "DSETTINGS", SN: "SNAP", AL: "ALIGN", PE: "PEDIT", MA: "MATCHPROP", G: "GROUP", DI: "DIST", AA: "AREA", DAL: "DIMALIGNED", DAN: "DIMANGULAR", DRA: "DIMRADIUS", DDI: "DIMDIAMETER", BR: "BREAK", J: "JOIN", LEN: "LENGTHEN", DR: "DRAWORDER", POL: "POLYGON", SPL: "SPLINE", XL: "XLINE", PO: "POINT", DO: "DONUT", DIV: "DIVIDE", ME: "MEASURE", RC: "REVCLOUD", NEW: "QNEW", SAVE: "QSAVE", PRINT: "PLOT", B: "BLOCK", I: "INSERT", BE: "BEDIT", ATT: "ATTDEF", DETECT: "DETECT", DT: "TEXT", T: "MTEXT", MT: "MTEXT", DLI: "DIMLINEAR", MLD: "MLEADER", LE: "MLEADER", TB: "TABLE", ED: "TEXTEDIT", DDEDIT: "TEXTEDIT", LA: "LAYER", L: "LINE", PL: "PLINE", C: "CIRCLE", A: "ARC", REC: "RECTANG", EL: "ELLIPSE", E: "ERASE", U: "UNDO", Z: "ZOOM",
+const ALIASES = { PR: "PROPERTIES", CH: "PROPERTIES", MO: "PROPERTIES", QC: "QUICKCALC", SS: "SELECTSIMILAR", P: "PAN", RE: "REGEN", REA: "REGENALL", R: "REDRAW", V: "VIEW", LI: "LIST", LS: "LIST", ISO: "ISOLATEOBJECTS", HIDE: "HIDEOBJECTS", UNISO: "UNISOLATEOBJECTS", FI: "FILTER", AP: "APPLOAD", SCR: "SCRIPT", DX: "DATAEXTRACTION", ADC: "ADCENTER", DC: "ADCENTER", TP: "TOOLPALETTES", SSM: "SHEETSET", GCH: "GCHORIZONTAL", GCV: "GCVERTICAL", GCPA: "GCPARALLEL", GCPE: "GCPERPENDICULAR", GCCO: "GCCOINCIDENT", GCF: "GCFIX", GCE: "GCEQUAL", DCL: "DCLINEAR", DELCON: "DELCONSTRAINT", BOX: "BOX", CYL: "CYLINDER", EXT: "EXTRUDE", REV: "REVOLVE", UNI: "UNION", SU: "SUBTRACT", IN: "INTERSECT", SL: "SLICE", "3DO": "3DORBIT", ORBIT: "3DORBIT", VS: "VSCURRENT", MAT: "MATERIALS", RR: "RENDER", PRESS: "PRESSPULL", F3D: "FILLETEDGE", W: "WBLOCK", XA: "XATTACH", XR: "XREF", DOR: "DIMORDINATE", DAR: "DIMARC", DCO: "DIMCONTINUE", DBA: "DIMBASELINE", TOL: "TOLERANCE", CM: "CENTERMARK", LT: "LINETYPE", LTYPE: "LINETYPE", LW: "LWEIGHT", LTS: "LTSCALE", CETRANSPARENCY: "TRANSPARENCY", OS: "OSNAP", DS: "DSETTINGS", SE: "DSETTINGS", SN: "SNAP", AL: "ALIGN", PE: "PEDIT", MA: "MATCHPROP", G: "GROUP", DI: "DIST", AA: "AREA", DAL: "DIMALIGNED", DAN: "DIMANGULAR", DRA: "DIMRADIUS", DDI: "DIMDIAMETER", BR: "BREAK", J: "JOIN", LEN: "LENGTHEN", DR: "DRAWORDER", POL: "POLYGON", SPL: "SPLINE", XL: "XLINE", PO: "POINT", DO: "DONUT", DIV: "DIVIDE", ME: "MEASURE", RC: "REVCLOUD", NEW: "QNEW", SAVE: "QSAVE", PRINT: "PLOT", B: "BLOCK", I: "INSERT", BE: "BEDIT", ATT: "ATTDEF", DETECT: "DETECT", DT: "TEXT", T: "MTEXT", MT: "MTEXT", DLI: "DIMLINEAR", MLD: "MLEADER", LE: "MLEADER", TB: "TABLE", ED: "TEXTEDIT", DDEDIT: "TEXTEDIT", LA: "LAYER", L: "LINE", PL: "PLINE", C: "CIRCLE", A: "ARC", REC: "RECTANG", EL: "ELLIPSE", E: "ERASE", U: "UNDO", Z: "ZOOM",
   H: "HATCH", BH: "HATCH", F: "FILLET", CHA: "CHAMFER", S: "STRETCH", AR: "ARRAY",
   M: "MOVE", CO: "COPY", CP: "COPY", RO: "ROTATE", SC: "SCALE", MI: "MIRROR", O: "OFFSET", TR: "TRIM", EX: "EXTEND", X: "EXPLODE" };
 
@@ -5190,6 +5287,70 @@ function openSheetSet() {
   openPanel("sheetset");
 }
 
+/* ===== 10·11 명령 ===== */
+Object.assign(COMMANDS, {
+  SELECT() {
+    return { prompt: () => "객체 선택 또는 [모두(ALL)/이전(P)/마지막(L)] [엔터=완료]:", pick(raw) { toggleSelect(raw); },
+      text(t) { const k = t.toUpperCase(); if (k === "ALL") { entities.filter(isPickable).forEach(e => selected.add(e.id)); }
+        else if (k === "P") prevSel.forEach(id => entities.some(e => e.id === id) && selected.add(id)); else if (k === "L") { const e = [...entities].reverse().find(isPickable); if (e) selected.add(e.id); } else return log("ALL, P 또는 L을 입력하세요.");
+        log(`${selected.size}개 선택`); render(); },
+      enter() { prevSel = [...selected]; finish(); } };
+  },
+  QSELECT() { openQsel("QSELECT"); return null; },
+  FILTER() { openQsel("FILTER"); return null; },
+  SELECTSIMILAR() {
+    return selectThen(() => { const src = selEnts(); const keys = new Set(src.map(e => `${e.type}|${e.layer || "0"}|${e.name || ""}|${e.sub || ""}`));
+      entities.filter(isPickable).forEach(e => { if (keys.has(`${e.type}|${e.layer || "0"}|${e.name || ""}|${e.sub || ""}`)) selected.add(e.id); });
+      log(`비슷한 객체 ${selected.size}개를 선택했습니다.`); render(); return null; }, "비슷한 객체를 찾을 기준 객체 선택 [엔터=완료]:");
+  },
+  PROPERTIES() { $("props").hidden = false; refreshProps(); $("pr-close").focus(); return null; },
+  PROPERTIESCLOSE() { $("props").hidden = true; return null; },
+  QUICKCALC() { $("qcalc").hidden = false; $("qc-in").focus(); return null; },
+  CAL() {
+    return { raw: () => true, prompt: () => ">> 식:", text(t) { try { const v = calc(t); log(`${+v.toFixed(10)}`); lastCalc = v; } catch (err) { log("; " + err.message); } finish(); }, enter() { finish(); } };
+  },
+  ISOLATEOBJECTS() { return selectThen(() => { const keep = new Set(selected); hiddenIds = new Set(entities.filter(e => !keep.has(e.id)).map(e => e.id)); isoMode = "격리"; selected.clear(); isoIndicator(); log(`${keep.size}개만 보이게 격리했습니다. UNISOLATEOBJECTS로 끝냅니다.`); render(); return null; }, "격리할 객체 선택 [엔터=완료]:"); },
+  HIDEOBJECTS() { return selectThen(() => { selected.forEach(id => hiddenIds.add(id)); isoMode = "숨김"; log(`${selected.size}개를 숨겼습니다.`); selected.clear(); isoIndicator(); render(); return null; }, "숨길 객체 선택 [엔터=완료]:"); },
+  UNISOLATEOBJECTS() { const n = hiddenIds.size; hiddenIds = new Set(); isoMode = null; isoIndicator(); log(n ? `숨긴 객체 ${n}개를 다시 보이게 했습니다.` : "격리하거나 숨긴 객체가 없습니다."); render(); return null; },
+  PAN() { log("초점 이동: 끌어서 화면을 옮기세요. 엔터나 Esc로 끝냅니다."); return { panMode: true, prompt: () => "끌어서 이동 [엔터=종료]:", text() {}, enter() { finish(); } }; },
+  "-PAN"() { let a = null; return stepper([{ prompt: "기준점 또는 변위 지정:", point: q => { a = q; return true; } },
+    { prompt: "두 번째 점 지정:", base: () => a, point: q => { const A = w2s(a), B = w2s(q); view.ox += B.x - A.x; view.oy += B.y - A.y; pushViewHist(); finish(); return true; } }]); },
+  REGEN() { bspCache = null; render(); log("모형 재생성 중."); return null; },
+  REGENALL() { return COMMANDS.REGEN(); },
+  REDRAW() { render(); return null; },
+  VIEW() { openViews(); return null; },
+  VPORTS() {
+    return { prompt: () => "뷰포트 수 [1/2/2H/3/4] <4>:", text(t) { if (setVports(t.toUpperCase())) { log(`뷰포트 ${t.toUpperCase()}개로 나눴습니다. 뷰포트를 클릭하면 활성화됩니다.`); finish(); } else log("1, 2, 2H, 3, 4 중에서 입력하세요."); },
+      enter() { setVports(4); finish(); } };
+  },
+  NAVSWHEEL() { const w = $("navwheel"); w.hidden = false; const s = mouse.s || { x: W / 2, y: H / 2 }; w.style.left = (cv.offsetLeft + Math.max(4, Math.min(W - 170, s.x - 80))) + "px"; w.style.top = (cv.offsetTop + Math.max(4, Math.min(H - 170, s.y - 80))) + "px"; w.querySelector("button").focus(); return null; },
+  LIST() {
+    return selectThen(() => { for (const e of selEnts()) { const rows = propRows([e]).filter(r => !r.sec);
+      log(`${tname(e)}  도면층: "${e.layer || "0"}"  ` + rows.slice(1).filter(r => r.val !== undefined && r.label !== "종류").map(r => `${r.label}=${typeof r.val === "number" ? fmt4(r.val) : r.val === true ? "예" : r.val === false ? "아니오" : r.val}`).join("  ")); }
+      selected.clear(); return null; }, "나열할 객체 선택 [엔터=완료]:");
+  },
+});
+let lastCalc = 0;
+function isoIndicator() { const b = $("iso-ind"); if (b) { b.hidden = !hiddenIds.size; b.textContent = `${isoMode || "격리"} 중 ✕`; } }
+function openQsel(kind) {
+  $("qs-title").textContent = kind === "FILTER" ? "객체 선택 필터" : "빠른 선택";
+  const types = [...new Set(entities.map(e => e.type))];
+  $("qs-type").replaceChildren(el("option", { value: "*", text: "여러 개 (모든 종류)" }), ...types.map(t => el("option", { value: t, text: TYPE_NAMES[t] || t })));
+  $("qs-extra").hidden = kind !== "FILTER"; $("qsel").hidden = false; $("qs-type").focus(); qsUpdateVals();
+}
+function qsUpdateVals() {
+  const key = $("qs-key").value, vals = [...new Set(entities.map(e => propVal(e, key)))].sort();
+  $("qs-vals").replaceChildren(...vals.map(v => el("option", { value: v })));
+}
+function openViews() {
+  const d = docs[curDoc]; if (d && !d.views) d.views = {};
+  const views = (d && d.views) || {}, body = $("vw-body");
+  body.replaceChildren(...Object.keys(views).map(n => { const b = (t, fn) => { const x = el("button", { type: "button", text: t }); x.addEventListener("click", fn); return x; };
+    return el("tr", { "data-name": n }, [el("td", { text: n }), el("td", {}, [b("현재로 설정", () => { Object.assign(view, views[n]); pushViewHist(); log(`뷰 ${n}을(를) 복원했습니다.`); render(); }), b("삭제", () => { delete views[n]; save(); openViews(); })])]); }));
+  if (!Object.keys(views).length) body.replaceChildren(el("tr", {}, [el("td", { colspan: "2", text: "저장된 뷰가 없습니다." })]));
+  $("views").hidden = false; $("vw-name").focus();
+}
+
 let meshMode = false;
 function polyCentroid(p) { return { x: p.reduce((s, q) => s + q.x, 0) / p.length, y: p.reduce((s, q) => s + q.y, 0) / p.length }; }
 function sweepPath(src, surf) {
@@ -5231,12 +5392,17 @@ function todoNotice(name) { const [label, stage] = TODO[name]; log(`${label}(${n
 
 /* 객체 선택 단계: 미리 선택돼 있으면 바로 실행 */
 function selectThen(action, promptText = "객체 선택 [엔터=완료]:") {
-  if (selected.size) return action() || null;
+  const act = () => { prevSel = [...selected]; return action(); };
+  if (selected.size) return act() || null;
   return {
     prompt: () => promptText,
     pick(raw) { toggleSelect(raw); },
-    text() { log("화면에서 객체를 클릭하거나 드래그해 선택하세요."); },
-    enter() { const nxt = selected.size ? action() : null; if (nxt) cmd = nxt; else finish(); },
+    text(t) { const k = String(t).toUpperCase();
+      if (k === "ALL") { entities.filter(isPickable).forEach(e => selected.add(e.id)); log(`${selected.size}개를 찾음`); render(); return; }
+      if (k === "P") { prevSel.forEach(id => { if (entities.some(e => e.id === id && isPickable(e))) selected.add(id); }); log(`${selected.size}개를 찾음 (이전 선택)`); render(); return; }
+      if (k === "L") { const e = [...entities].reverse().find(isPickable); if (e) selected.add(e.id); render(); return; }
+      log("화면에서 객체를 클릭하거나 드래그해 선택하세요. (ALL=모두, P=이전, L=마지막)"); },
+    enter() { const nxt = selected.size ? act() : null; if (nxt) cmd = nxt; else finish(); },
   };
 }
 const selEnts = () => entities.filter(e => selected.has(e.id));
@@ -5719,6 +5885,159 @@ function fieldValue(code, e) {
 }
 const fmtNum = v => String(+(+v).toFixed(4));
 const withFields = s => typeof s === "string" && s.includes("%<") ? s.replace(/%<([^>]+)>%/g, (_, c) => fieldValue(c)) : s;
+
+
+/* ===== 10. 선택 · 특성 · 계산기 · 격리 / 11. 화면 · 뷰 ===== */
+let prevSel = [], hiddenIds = new Set(), isoMode = null;
+const viewHist = [];
+function pushViewHist() { const v = { ox: view.ox, oy: view.oy, scale: view.scale, yaw: view.yaw || 0, pitch: view.pitch || 0 }, l = viewHist[viewHist.length - 1];
+  if (l && Math.abs(l.ox - v.ox) < 1e-6 && Math.abs(l.oy - v.oy) < 1e-6 && Math.abs(l.scale - v.scale) < 1e-12 && l.yaw === v.yaw && l.pitch === v.pitch) return; viewHist.push(v); if (viewHist.length > 30) viewHist.shift(); }
+const TYPE_NAMES = { line: "선", pline: "폴리선", circle: "원", arc: "호", ellipse: "타원", spline: "스플라인", hatch: "해치", text: "문자", mtext: "여러 줄 문자", dim: "치수", leader: "지시선",
+  table: "테이블", insert: "블록 참조", point: "점", xline: "구성선", ray: "광선", donut: "도넛", helix: "나선", attdef: "속성 정의", fcf: "공차", cmark: "중심 표식", solid3d: "3D 솔리드", poly3d: "3D 폴리선", light: "조명", region: "영역", wipeout: "가리기", image: "이미지" };
+const tname = e => e.type === "solid3d" ? ({ solid: "3D 솔리드", surface: "표면", mesh: "메시" })[e.sub] : TYPE_NAMES[e.type] || e.type;
+// 조건 값 읽기
+function propVal(e, key) {
+  if (key === "layer") return e.layer || "0";
+  if (key === "color") return e.color ? String(e.color) : "ByLayer";
+  if (key === "ltype") return e.ltype || "ByLayer";
+  if (key === "type") return e.type;
+  if (key === "name") return e.name || "";
+  if (key === "lw") return typeof e.lw === "number" ? String(e.lw) : "ByLayer";
+  return "";
+}
+function quickSelect(conds, mode) {
+  const ok = e => conds.every(c => { if (c.type && c.type !== "*" && e.type !== c.type) return false; if (!c.key) return true;
+    const v = propVal(e, c.key); return c.op === "!=" ? v !== c.val : c.op === "*" ? v.includes(c.val) : v === c.val; });
+  const pool = entities.filter(isPickable), hits = pool.filter(ok);
+  if (mode === "exclude") { const h = new Set(hits.map(e => e.id)); const keep = pool.filter(e => !h.has(e.id)); selected.clear(); keep.forEach(e => selected.add(e.id)); }
+  else if (mode === "add") hits.forEach(e => selected.add(e.id));
+  else { selected.clear(); hits.forEach(e => selected.add(e.id)); }
+  render(); return hits.length;
+}
+/* 특성 팔레트 */
+const fmt4 = v => String(+(+v).toFixed(4));
+function propRows(list) {
+  const one = list.length === 1 ? list[0] : null, rows = [];
+  const common = (k, f = e => e[k]) => { const vs = list.map(f); return vs.every(v => JSON.stringify(v) === JSON.stringify(vs[0])) ? vs[0] : undefined; };
+  rows.push({ sec: "일반" });
+  rows.push({ label: "종류", ro: true, val: one ? tname(one) : `여러 개 (${list.length})` });
+  rows.push({ label: "색상", key: "color", kind: "color", val: common("color") });
+  rows.push({ label: "도면층", key: "layer", kind: "layer", val: common("layer", e => e.layer || "0") });
+  rows.push({ label: "선종류", key: "ltype", kind: "ltype", val: common("ltype") });
+  rows.push({ label: "선종류 축척", key: "ltscale", kind: "num", val: common("ltscale", e => e.ltscale || 1) });
+  rows.push({ label: "선가중치", key: "lw", kind: "lw", val: common("lw") });
+  rows.push({ label: "투명도", key: "transp", kind: "num", val: common("transp", e => e.transp || 0) });
+  if (list.some(e => e.type === "solid3d")) rows.push({ label: "재질", key: "mat", kind: "mat", val: common("mat") });
+  if (!one) return rows;
+  const e = one, G = (label, key, val, kind = "num") => rows.push({ label, key, val, kind });
+  rows.push({ sec: "형상" });
+  if (e.type === "line") { G("시작 X", "x1", e.x1); G("시작 Y", "y1", e.y1); G("끝 X", "x2", e.x2); G("끝 Y", "y2", e.y2);
+    rows.push({ label: "길이", key: "@len", val: Math.hypot(e.x2 - e.x1, e.y2 - e.y1), kind: "num" }); rows.push({ label: "각도", ro: true, val: fmt4(CAD.norm(Math.atan2(e.y2 - e.y1, e.x2 - e.x1)) * 180 / Math.PI) + "°" }); }
+  else if (e.type === "circle" || e.type === "arc") { G("중심 X", "cx", e.cx); G("중심 Y", "cy", e.cy); G("반지름", "r", e.r); rows.push({ label: "지름", key: "@dia", val: e.r * 2, kind: "num" });
+    if (e.type === "circle") { rows.push({ label: "둘레", ro: true, val: fmt4(2 * Math.PI * e.r) }); rows.push({ label: "면적", key: "@area", val: Math.PI * e.r * e.r, kind: "num" }); }
+    else { rows.push({ label: "시작 각도", key: "@a0", val: e.a0 * 180 / Math.PI, kind: "num" }); rows.push({ label: "끝 각도", key: "@a1", val: e.a1 * 180 / Math.PI, kind: "num" }); rows.push({ label: "호 길이", ro: true, val: fmt4((e.a1 - e.a0) * e.r) }); } }
+  else if (e.type === "pline") { rows.push({ label: "꼭짓점 수", ro: true, val: String(e.pts.length) }); rows.push({ label: "닫힘", key: "closed", kind: "bool", val: !!e.closed });
+    G("전체 폭", "width", e.width || 0); rows.push({ label: "길이", ro: true, val: fmt4(CAD.lengthOf(e)) }); if (e.closed) rows.push({ label: "면적", ro: true, val: fmt4(Math.abs(G3.area2(e.pts))) }); }
+  else if (e.type === "text" || e.type === "mtext" || e.type === "attdef") { rows.push({ label: "내용", key: e.type === "attdef" ? "tag" : "value", kind: "text", val: e.type === "attdef" ? e.tag : e.value });
+    G("높이", "h", e.h); rows.push({ label: "회전", key: "@rot", val: (e.rot || 0) * 180 / Math.PI, kind: "num" }); G("위치 X", "x", e.x); G("위치 Y", "y", e.y); if (e.type === "mtext") G("폭", "w", e.w); }
+  else if (e.type === "insert") { rows.push({ label: "블록 이름", ro: true, val: e.name }); G("위치 X", "x", e.x); G("위치 Y", "y", e.y); G("X 축척", "sx", e.sx); G("Y 축척", "sy", e.sy);
+    rows.push({ label: "회전", key: "@rot", val: (e.rot || 0) * 180 / Math.PI, kind: "num" });
+    const d = blocks[e.name]; if (d && d.states && d.states.length) rows.push({ label: "가시성 상태", key: "vis", kind: "choice", opts: d.states, val: e.vis || d.states[0] });
+    for (const [k, v] of Object.entries(e.attrs || {})) rows.push({ label: "속성 " + k, key: "@attr:" + k, kind: "text", val: v }); }
+  else if (e.type === "dim") { rows.push({ label: "측정값", ro: true, val: CAD.dimText({ ...e, text: undefined }) }); rows.push({ label: "문자 재지정", key: "text", kind: "text", val: e.text || "" }); G("문자 높이", "h", e.h); }
+  else if (e.type === "ellipse") { G("중심 X", "cx", e.cx); G("중심 Y", "cy", e.cy); G("반경 비율", "ratio", e.ratio); }
+  else if (e.type === "helix") { G("바닥 반지름", "r0", e.r0); G("맨 위 반지름", "r1", e.r1); G("높이", "h", e.h); G("회전수", "turns", e.turns); }
+  else if (e.type === "solid3d") { const b = G3.bounds(e.mesh); rows.push({ label: "면 수", ro: true, val: String(e.mesh.f.length) });
+    if (e.sub === "solid") rows.push({ label: "부피", ro: true, val: fmt4(G3.volume(e.mesh)) }); rows.push({ label: "높이(Z)", ro: true, val: `${fmt4(b.min.z)} ~ ${fmt4(b.max.z)}` }); }
+  else if (e.type === "hatch") { rows.push({ label: "패턴", key: "pattern", kind: "choice", opts: Object.keys(CAD.PATTERNS || {}).concat(["SOLID"]).filter((v, i, a) => a.indexOf(v) === i), val: e.pattern });
+    G("축척", "scale", e.scale); rows.push({ label: "각도", key: "@angle", val: (e.angle || 0) * 180 / Math.PI, kind: "num" }); }
+  return rows;
+}
+function applyProp(ids, key, raw) {
+  const num = +raw, deg = num * Math.PI / 180;
+  change(() => { entities = entities.map(e => {
+    if (!ids.has(e.id)) return e;
+    const q = { ...e };
+    if (["color", "ltype", "lw", "mat"].includes(key)) { if (raw === "" || raw === "ByLayer") delete q[key]; else q[key] = key === "ltype" || key === "mat" ? raw : +raw; return q; }
+    if (key === "layer") { q.layer = raw; return q; }
+    if (key === "transp") { if (num > 0) q.transp = Math.min(90, num); else delete q.transp; return q; }
+    if (key === "ltscale") { if (num > 0 && num !== 1) q.ltscale = num; else delete q.ltscale; return q; }
+    if (key === "closed") { q.closed = !!raw; return q; }
+    if (key === "text" && e.type === "dim") { if (raw) q.text = raw; else delete q.text; return q; }
+    if (key === "value" || key === "tag" || key === "pattern" || key === "vis") { q[key] = raw; return q; }
+    if (key.startsWith("@attr:")) { q.attrs = { ...(e.attrs || {}), [key.slice(6)]: raw }; return q; }
+    if (!isFinite(num)) return e;
+    if (key === "@len") { const L = Math.hypot(e.x2 - e.x1, e.y2 - e.y1) || 1; if (num > 0) { q.x2 = e.x1 + (e.x2 - e.x1) / L * num; q.y2 = e.y1 + (e.y2 - e.y1) / L * num; } return q; }
+    if (key === "@dia") { if (num > 0) q.r = num / 2; return q; }
+    if (key === "@area") { if (num > 0) q.r = Math.sqrt(num / Math.PI); return q; }
+    if (key === "@a0") { const a = CAD.arcFrom({ x: e.cx, y: e.cy }, e.r, deg, e.a1); q.a0 = a.a0; q.a1 = a.a1; return q; }
+    if (key === "@a1") { const a = CAD.arcFrom({ x: e.cx, y: e.cy }, e.r, e.a0, deg); q.a0 = a.a0; q.a1 = a.a1; return q; }
+    if (key === "@rot") { q.rot = deg; return q; }
+    if (key === "@angle") { q.angle = deg; return q; }
+    if (["r", "h", "sx", "sy", "w", "scale", "ratio", "r1", "turns"].includes(key) && !(num > 0) && !(key === "sx" || key === "sy")) return e;
+    if (key === "width") { if (num > 0) q.width = num; else delete q.width; return q; }
+    q[key] = num; return q;
+  }).filter(e => !CAD.TYPES[e.type] || CAD.TYPES[e.type].valid(e) || e.type === "dim"); }, "특성 변경");
+}
+function refreshProps() {
+  const box = $("pr-body"); if (!box || $("props").hidden) return;
+  const list = entities.filter(e => selected.has(e.id));
+  $("pr-sel").textContent = list.length ? `${list.length}개 선택됨` : "선택한 객체 없음 (새 객체 기본값은 리본에서)";
+  if (!list.length) { box.replaceChildren(); return; }
+  const ids = new Set(list.map(e => e.id)), rows = propRows(list);
+  box.replaceChildren(...rows.map(r => {
+    if (r.sec) return el("tr", { class: "prsec" }, [el("th", { colspan: "2", text: r.sec })]);
+    let inp;
+    const shown = r.val === undefined ? "*여러 값*" : r.val;
+    if (r.ro) inp = el("span", { text: String(shown) });
+    else if (r.kind === "color") inp = el("select", {}, [el("option", { value: "", text: "ByLayer" }), ...Object.entries(COLOR_NAMES).map(([v, t]) => el("option", { value: v, text: t }))]);
+    else if (r.kind === "layer") inp = el("select", {}, layers.map(l => el("option", { value: l.name, text: l.name })));
+    else if (r.kind === "ltype") inp = el("select", {}, [el("option", { value: "", text: "ByLayer" }), ...Object.keys(CAD.LTYPES).map(k => el("option", { value: k, text: k }))]);
+    else if (r.kind === "lw") inp = el("select", {}, [el("option", { value: "", text: "ByLayer" }), ...CAD.LWEIGHTS.map(v => el("option", { value: String(v), text: v.toFixed(2) + " mm" }))]);
+    else if (r.kind === "mat") inp = el("select", {}, Object.keys(MATS).map(k => el("option", { value: k === "기본" ? "" : k, text: k })));
+    else if (r.kind === "choice") inp = el("select", {}, r.opts.map(k => el("option", { value: k, text: k })));
+    else if (r.kind === "bool") { inp = el("input", { type: "checkbox" }); inp.checked = !!r.val; }
+    else inp = el("input", { value: r.val === undefined ? "" : r.kind === "num" ? fmt4(r.val) : String(r.val), placeholder: r.val === undefined ? "*여러 값*" : "" });
+    if (!r.ro) {
+      if (inp.tagName === "SELECT") { if (r.val === undefined && list.length > 1) inp.prepend(el("option", { value: "*", text: "*여러 값*" })); inp.value = r.val === undefined ? (list.length > 1 ? "*" : "") : String(r.val ?? ""); }
+      inp.setAttribute("aria-label", r.label);
+      const commit = () => { const v = inp.type === "checkbox" ? inp.checked : inp.value; if (v === "*") return; applyProp(ids, r.key, v); refreshProps(); };
+      inp.addEventListener("change", commit);
+      if (inp.tagName === "INPUT" && inp.type !== "checkbox") inp.addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); commit(); } ev.stopPropagation(); });
+    }
+    return el("tr", {}, [el("th", { text: r.label }), el("td", {}, [inp])]);
+  }));
+}
+/* 빠른 계산기: 안전한 식 해석 (eval 없이) */
+function calc(expr) {
+  const s = String(expr).replace(/\s+/g, "").replace(/×/g, "*").replace(/÷/g, "/"); let i = 0;
+  const F = { sqrt: Math.sqrt, sin: x => Math.sin(x * Math.PI / 180), cos: x => Math.cos(x * Math.PI / 180), tan: x => Math.tan(x * Math.PI / 180), asin: x => Math.asin(x) * 180 / Math.PI,
+    acos: x => Math.acos(x) * 180 / Math.PI, atan: x => Math.atan(x) * 180 / Math.PI, abs: Math.abs, ln: Math.log, log: Math.log10, exp: Math.exp, round: Math.round, r2d: x => x * 180 / Math.PI, d2r: x => x * Math.PI / 180 };
+  const peek = () => s[i], eat = c => { if (s[i] === c) { i++; return true; } return false; };
+  const prim = () => {
+    if (eat("(")) { const v = add(); if (!eat(")")) throw new Error("괄호가 맞지 않습니다."); return v; }
+    if (eat("-")) return -prim(); if (eat("+")) return prim();
+    const m = s.slice(i).match(/^(\d+\.?\d*|\.\d+)(e[-+]?\d+)?/i); if (m) { i += m[0].length; return +m[0]; }
+    const w = s.slice(i).match(/^[a-z]+/i); if (w) { i += w[0].length; const n = w[0].toLowerCase(); if (n === "pi") return Math.PI; if (F[n]) { if (!eat("(")) throw new Error("함수에는 괄호가 필요합니다."); const v = add(); if (!eat(")")) throw new Error("괄호가 맞지 않습니다."); return F[n](v); } throw new Error("모르는 이름: " + w[0]); }
+    throw new Error("식이 올바르지 않습니다.");
+  };
+  const pow = () => { let v = prim(); while (peek() === "^") { i++; v = Math.pow(v, prim()); } return v; };
+  const mul = () => { let v = pow(); for (;;) { if (eat("*")) v *= pow(); else if (eat("/")) { const d = pow(); if (!d) throw new Error("0으로 나눌 수 없습니다."); v /= d; } else if (eat("%")) v %= pow(); else return v; } };
+  const add = () => { let v = mul(); for (;;) { if (eat("+")) v += mul(); else if (eat("-")) v -= mul(); else return v; } };
+  const v = add(); if (i < s.length) throw new Error("식이 올바르지 않습니다."); return v;
+}
+/* 타일 뷰포트 */
+let vports = null, activeVp = 0;
+function setVports(n) {
+  const cur = { ...view };
+  const layouts = { 1: [[0, 0, 1, 1]], 2: [[0, 0, .5, 1], [.5, 0, .5, 1]], "2H": [[0, 0, 1, .5], [0, .5, 1, .5]], 3: [[0, 0, .5, 1], [.5, 0, .5, .5], [.5, .5, .5, .5]], 4: [[0, 0, .5, .5], [.5, 0, .5, .5], [0, .5, .5, .5], [.5, .5, .5, .5]] };
+  const L = layouts[n]; if (!L) return false;
+  if (L.length === 1) { vports = null; activeVp = 0; render(); return true; }
+  vports = L.map(([x, y, w, h], k) => ({ x, y, w, h, view: { ...cur, yaw: cur.yaw || 0, pitch: cur.pitch || 0, ox: cur.ox * w + x * W, oy: cur.oy * h + y * H, scale: cur.scale * Math.min(w, h), ...(k === 1 && L.length >= 3 ? { yaw: VIEWS["남서 등각"][0], pitch: VIEWS["남서 등각"][1] } : {}) } }));
+  // 뷰포트마다 그 안에 맞춰 보기
+  vports.forEach((vp, k) => { activeVp = k; Object.assign(view, vp.view); zoomExtentsQuiet(); vp.view = { ...view }; });
+  activeVp = 0; Object.assign(view, vports[0].view); render(); return true;
+}
 
 /* ===== 외부 참조 ===== */
 async function readDrawing(f) {
@@ -6210,7 +6529,7 @@ cv.addEventListener("pointermove", ev => {
   render();
 });
 cv.addEventListener("pointerdown", ev => {
-  if (ev.button !== 0 || ev.shiftKey || (cmd && cmd.orbit)) return;
+  if (ev.button !== 0 || ev.shiftKey || (cmd && (cmd.orbit || cmd.panMode))) return;
   ev.preventDefault();
   closeMenus();
   const raw = updateMouse(ev);
@@ -6299,6 +6618,41 @@ function closeDS() { $("dsettings").hidden = true; cmdInput.focus(); }
     refreshPrompt(); });
   dlg.addEventListener("keydown", ev => { if (ev.key === "Escape") { ev.stopPropagation(); close(); } });
 })();
+// 특성 · 빠른 선택 · 계산기 · 뷰 관리자 · 탐색 휠
+(() => {
+  $("pr-close").addEventListener("click", () => { $("props").hidden = true; cmdInput.focus(); });
+  $("pr-qsel").addEventListener("click", () => openQsel("QSELECT"));
+  let qsConds = [];
+  const curCond = () => ({ type: $("qs-type").value, key: $("qs-key").value, op: $("qs-op").value, val: $("qs-val").value });
+  $("qs-key").addEventListener("change", qsUpdateVals);
+  $("qs-add").addEventListener("click", () => { qsConds.push(curCond()); $("qs-list").textContent = qsConds.map(c => `${TYPE_NAMES[c.type] || "모든 종류"} ${c.key || ""} ${c.key ? c.op + " " + c.val : ""}`).join(" 그리고 "); });
+  $("qs-ok").addEventListener("click", () => { const n = quickSelect([...qsConds, curCond()], $("qs-mode").value); qsConds = []; $("qs-list").textContent = ""; $("qsel").hidden = true; log(`${n}개 항목이 조건에 맞습니다. 선택: ${selected.size}개`); cmdInput.focus(); });
+  $("qs-close").addEventListener("click", () => { $("qsel").hidden = true; cmdInput.focus(); });
+  const keys = $("qcalc").querySelector(".qckeys");
+  for (const k of ["7", "8", "9", "/", "(", "4", "5", "6", "*", ")", "1", "2", "3", "-", "^", "0", ".", "pi", "+", "C"]) { const b = el("button", { type: "button", text: k }); b.addEventListener("click", () => { const i = $("qc-in"); if (k === "C") i.value = ""; else i.value += k; i.focus(); }); keys.appendChild(b); }
+  const doCalc = () => { try { lastCalc = calc($("qc-in").value || "0"); $("qc-out").textContent = String(+lastCalc.toFixed(10)); } catch (err) { $("qc-out").textContent = err.message; } };
+  $("qc-in").addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); doCalc(); } ev.stopPropagation(); });
+  $("qc-in").addEventListener("input", () => { try { $("qc-out").textContent = String(+calc($("qc-in").value).toFixed(10)); } catch (err) { /* 입력 중 */ } });
+  const twoPts = fn => { $("qcalc").hidden = true; if (cmd) esc(); let a = null;
+    cmd = { prompt: () => a ? "두 번째 점 지정:" : "첫 번째 점 지정:", base: () => a, point(p) { if (!a) { a = p; return; } const v = fn(a, p); finish(); $("qc-in").value = String(+v.toFixed(8)); lastCalc = v; $("qc-out").textContent = String(+v.toFixed(8)); $("qcalc").hidden = false; },
+      text(t) { const p = parsePt(t, lastPt); if (p) this.point(p); }, enter() { finish(); $("qcalc").hidden = false; } }; refreshPrompt(); };
+  $("qc-dist").addEventListener("click", () => twoPts((a, b) => CAD.dist(a, b)));
+  $("qc-ang").addEventListener("click", () => twoPts((a, b) => CAD.norm(CAD.ang(a, b)) * 180 / Math.PI));
+  $("qc-paste").addEventListener("click", () => { cmdInput.value = String(+lastCalc.toFixed(8)); $("qcalc").hidden = true; cmdInput.focus(); });
+  $("qc-close").addEventListener("click", () => { $("qcalc").hidden = true; cmdInput.focus(); });
+  $("vw-new").addEventListener("click", () => { const n = $("vw-name").value.trim(); if (!n) return; const d = docs[curDoc]; d.views = d.views || {}; d.views[n] = { ox: view.ox, oy: view.oy, scale: view.scale, yaw: view.yaw || 0, pitch: view.pitch || 0 }; $("vw-name").value = ""; save(); log(`뷰 ${n}을(를) 저장했습니다.`); openViews(); });
+  $("vw-name").addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); $("vw-new").click(); } ev.stopPropagation(); });
+  $("vw-close").addEventListener("click", () => { $("views").hidden = true; cmdInput.focus(); });
+  $("navwheel").addEventListener("click", ev => { const b = ev.target.closest("button[data-nw]"); if (!b) return; const k = b.dataset.nw, w = $("navwheel");
+    if (k === "zin") zoomAt({ x: W / 2, y: H / 2 }, 1.25); else if (k === "zout") zoomAt({ x: W / 2, y: H / 2 }, 0.8); else if (k === "ext") zoomExtents();
+    else if (k === "back") { viewHist.pop(); const v = viewHist[viewHist.length - 1]; if (v) { Object.assign(view, v); render(); } }
+    else if (k === "pan") { w.hidden = true; if (cmd) esc(); start("PAN"); } else if (k === "orbit") { w.hidden = true; if (cmd) esc(); start("3DORBIT"); }
+    else if (k === "center") { w.hidden = true; if (cmd) esc(); cmd = { prompt: () => "새 중심점 클릭:", point(p) { const s2 = w2s(p); view.ox += W / 2 - s2.x; view.oy += H / 2 - s2.y; pushViewHist(); finish(); }, enter() { finish(); } }; refreshPrompt(); }
+    else if (k === "close") w.hidden = true;
+    if (k !== "close") pushViewHist(); cmdInput.focus(); });
+  for (const id of ["props", "qsel", "qcalc", "views"]) $(id).addEventListener("keydown", ev => { if (ev.key === "Escape") { ev.stopPropagation(); $(id).hidden = true; cmdInput.focus(); } });
+  $("navwheel").addEventListener("keydown", ev => { if (ev.key === "Escape") { ev.stopPropagation(); $("navwheel").hidden = true; cmdInput.focus(); } });
+})();
 // LISP 콘솔 · 팔레트
 (() => {
   const runLisp = () => { const src = $("lisp-in").value; if (!src.trim()) return; const out = $("lisp-out");
@@ -6364,6 +6718,7 @@ document.addEventListener("keydown", ev => {
   if ((ev.ctrlKey || ev.metaKey) && !inField) {
     const k = ev.key.toLowerCase();
     if (k === "s") { ev.preventDefault(); saveDoc(); return; }
+    if (k === "1") { ev.preventDefault(); if ($("props").hidden) COMMANDS.PROPERTIES(); else $("props").hidden = true; return; }
     if (k === "a") { ev.preventDefault(); if (cmd) esc(); run("SELECTALL"); return; }
     if (k === "c" && selected.size && !cmd) { ev.preventDefault(); toClip(false); return; }
     if (k === "x" && selected.size && !cmd) { ev.preventDefault(); toClip(true); return; }
@@ -6531,10 +6886,13 @@ const RIBBON_HOME = [
       { cmd: "ATTDEF", label: "속성 정의", icon: "attdef", key: "ATT" }],
     more: [{ cmd: "WBLOCK", label: "블록 쓰기", icon: "save", key: "W" }, { cmd: "BATTMAN", label: "속성 관리", icon: "attdef" }, { cmd: "BVSTATE", label: "가시성 상태", icon: "layiso" },
       { cmd: "XATTACH", label: "외부 참조 부착", icon: "insert", key: "XA" }, { cmd: "XREF", label: "외부 참조", icon: "layer", key: "XR" }, { cmd: "REFEDIT", label: "참조 편집", icon: "bedit" }, { cmd: "XCLIP", label: "자르기", icon: "trim" }] },
-  { title: "특성", large: [{ cmd: "MATCHPROP", label: "특성 일치", icon: "matchprop", key: "MA" }], colorBox: true },
+  { title: "특성", large: [{ cmd: "MATCHPROP", label: "특성 일치", icon: "matchprop", key: "MA" }], colorBox: true, more: [{ cmd: "PROPERTIES", label: "특성 팔레트 (Ctrl+1)", icon: "layer" }, { cmd: "LIST", label: "리스트", icon: "text" }] },
   { title: "그룹", large: [{ cmd: "GROUP", label: "그룹", icon: "group", key: "G" }], small: [{ cmd: "UNGROUP", label: "그룹 해제", icon: "ungroup" }] },
   { title: "유틸리티", large: [{ cmd: "DIST", label: "측정", icon: "measuregeom", key: "DI", menu: [["DIST", "거리"], ["MEASURERAD", "반지름"], ["MEASUREANG", "각도"], ["AREA", "면적"]] }],
-    small: [{ cmd: "SELECTALL", label: "모두 선택", icon: "selall" }, { cmd: "ID", label: "점 ID", icon: "pointid" }] },
+    small: [{ cmd: "SELECTALL", label: "모두 선택", icon: "selall" }, { cmd: "ID", label: "점 ID", icon: "pointid" }],
+    more: [{ cmd: "QSELECT", label: "빠른 선택", icon: "selall" }, { cmd: "FILTER", label: "선택 필터", icon: "selall" }, { cmd: "SELECTSIMILAR", label: "유사 선택", icon: "selall" },
+      { cmd: "QUICKCALC", label: "빠른 계산기", icon: "measuregeom" }, { cmd: "LIST", label: "리스트", icon: "text" }, { cmd: "ISOLATEOBJECTS", label: "객체 격리", icon: "layiso" },
+      { cmd: "HIDEOBJECTS", label: "객체 숨기기", icon: "bulboff" }, { cmd: "UNISOLATEOBJECTS", label: "격리 끝내기", icon: "bulb" }] },
   { title: "클립보드", large: [{ cmd: "PASTECLIP", label: "붙여넣기", icon: "paste" }], small: [{ cmd: "CUTCLIP", label: "잘라내기", icon: "cut" }, { cmd: "COPYCLIP", label: "복사", icon: "copyclip" }] },
 ];
 
@@ -6592,6 +6950,9 @@ const TABS = {
   ],
   "뷰": [
     { title: "탐색", large: [{ cmd: "ZOOM_E", label: "전체 보기", icon: "zoomext" }], small: [{ cmd: "ZOOMIN", label: "확대", icon: "zoomin" }, { cmd: "ZOOMOUT", label: "축소", icon: "zoomout" }] },
+    { title: "뷰", small: [{ cmd: "VIEW", label: "뷰 관리자", icon: "zoomext" }, { cmd: "PAN", label: "초점 이동", icon: "move" }, { cmd: "NAVSWHEEL", label: "탐색 휠", icon: "rotate" }, { cmd: "REGEN", label: "재생성", icon: "redo" }] },
+    { title: "모형 뷰포트", small: [{ cmd: "VPORTS", label: "뷰포트 구성", icon: "array" }] },
+    { title: "팔레트", small: [{ cmd: "PROPERTIES", label: "특성", icon: "layer" }, { cmd: "QUICKCALC", label: "빠른 계산기", icon: "measuregeom" }, { cmd: "TOOLPALETTES", label: "도구 팔레트", icon: "insert" }] },
     { title: "3D 뷰", large: [{ cmd: "3DORBIT", label: "궤도", icon: "rotate" }], small: [{ cmd: "PLAN", label: "평면", icon: "rect" }, { cmd: "-VIEW", label: "표준 시점", icon: "zoomext" }, { cmd: "VSCURRENT", label: "표시 스타일", icon: "sph3" }] },
     { title: "팔레트", large: [{ cmd: "LAYER", label: "도면층 특성", icon: "layer", key: "LA" }, { cmd: "DETECT", label: "탐지", icon: "detect" }] },
   ],
@@ -7318,6 +7679,7 @@ Object.assign(CAD, {
   _exportEntities: () => JSON.parse(JSON.stringify(exportEnts())),
   _acquire: p => { acquirePoint(p); render(); },
   _fileMode: m => { fileMode = m; },
+  hitTestAt: p => { const e = hitTest(p); return e ? e.id : null; }, vportCount: () => vports ? vports.length : 1,
   draft: () => ({ snapOn, orthoOn, polarOn, polarInc, otrackOn, dynOn, gridOn, gridSpacing, snapGridOn, snapSpacing, osnap: [...osnapModes], ucs: { ...ucs } }),
   _draft(o) { if ("polarInc" in o) polarInc = o.polarInc; if ("osnap" in o) osnapModes = new Set(o.osnap); if ("polarOn" in o) setPolar(o.polarOn); if ("otrackOn" in o) setOtrack(o.otrackOn); if ("snapOn" in o) setSnap(o.snapOn); },
   _setEntitiesKeep(list) { selected.clear(); entities = JSON.parse(JSON.stringify(list)); nextId = entities.reduce((m, e) => Math.max(m, e.id + 1), nextId); save(); render(); },
