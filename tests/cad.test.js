@@ -300,7 +300,7 @@ const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
   ok((await ev(() => CAD.prompt())) === '원 지름의 첫 번째 끝점 지정:' && !(await page.isVisible('#menu-CIRCLE')), 'circle 2P from dropdown');
   await page.keyboard.press('Escape');
   await page.click('.tab[data-tab="애드인"]');
-  ok((await ev(() => CAD.log())).slice(-1)[0] === '애드인 탭의 기능은 미니 CAD에 없습니다.', 'out-of-scope tabs explain');
+  ok(!!(await page.$('#ribbon [data-cmd="APPLOAD"]')), 'add-in tab has tools');
   await page.click('.tab[data-tab="삽입"]');
   ok(await page.isVisible('#ribbon [data-cmd="INSERT"]') && !(await page.isVisible('#ribbon [data-cmd="LINE"]')), 'insert tab shows its own panels');
   await page.click('.tab[data-tab="출력"]');
