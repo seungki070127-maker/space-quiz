@@ -704,7 +704,8 @@ const TYPES = {
 };
 
 /* 해치: loops = 닫힌 경계 점 목록들(짝홀 규칙), pattern, scale, angle(라디안) */
-const PATTERNS = { ANSI31: [[45, 3.175]], ANSI37: [[45, 3.175], [135, 3.175]], LINE: [[0, 3.175]], SOLID: [] };
+const PATTERNS = { ANSI31: [[45, 3.175]], ANSI37: [[45, 3.175], [135, 3.175]], LINE: [[0, 3.175]], NET: [[0, 3.175], [90, 3.175]], NET3: [[0, 3.175], [60, 3.175], [120, 3.175]],
+  DASH: [[0, 3.175]], CROSS: [[45, 6.35], [135, 6.35]], SOLID: [], GRADIENT: [] };
 function hatchLines(e, cap = 4000) {
   const out = [], edges = [];
   for (const L of e.loops) for (let i = 0; i < L.length; i++) edges.push([L[i], L[(i + 1) % L.length]]);
@@ -731,10 +732,11 @@ TYPES.hatch = {
   segs: e => e.loops.flatMap(L => L.map((p, i) => [p, L[(i + 1) % L.length]])),
   snaps: () => [],
   box: e => e.loops.flat(),
-  dxf: (e, f) => e.pattern === "SOLID"
+  dxf: (e, f) => e.pattern === "SOLID" || e.pattern === "GRADIENT"
     ? e.loops.flatMap(L => TYPES.pline.dxf({ pts: L, closed: true }, f))
     : (hatchLines(e) || []).flatMap(([a, b]) => TYPES.line.dxf({ x1: a.x, y1: a.y, x2: b.x, y2: b.y }, f)),
-  svg: (e, X, Y) => e.pattern === "SOLID"
+  svg: (e, X, Y) => e.pattern === "GRADIENT" && e.grad ? (id => `<g><defs><linearGradient id="${id}"><stop offset="0" stop-color="${e.grad.c1}"/><stop offset="1" stop-color="${e.grad.c2}"/></linearGradient></defs><path fill="url(#${id})" fill-rule="evenodd" stroke="none" d="${e.loops.map(L => "M " + L.map(p => `${X(p.x)} ${Y(p.y)}`).join(" L ") + " Z").join(" ")}"/></g>`)("g" + Math.random().toString(36).slice(2, 8))
+    : e.pattern === "SOLID"
     ? `<path fill="currentColor" fill-rule="evenodd" stroke="none" d="${e.loops.map(L => "M " + L.map(p => `${X(p.x)} ${Y(p.y)}`).join(" L ") + " Z").join(" ")}"/>`
     : `<path d="${(hatchLines(e) || []).map(([a, b]) => `M ${X(a.x)} ${Y(a.y)} L ${X(b.x)} ${Y(b.y)}`).join(" ")}"/>`,
   valid: e => Array.isArray(e.loops) && e.loops.length > 0 && e.loops.every(L => Array.isArray(L) && L.length >= 3 && L.every(p => p && Number.isFinite(p.x) && Number.isFinite(p.y)))
@@ -768,7 +770,10 @@ function findBoundary(p, entities) {
 /* ===== 주석: 문자·치수·지시선·테이블 =====
    geom(e) → { lines:[[a,b]], arrows:[[tip,b1,b2]], texts:[{x,y,rot,h,value,align,base}] } 하나로 그리기·선택·내보내기 */
 let measure = (str, h) => [...str].reduce((w, c) => w + (c.charCodeAt(0) > 0x2E80 ? 1 : 0.6), 0) * h;
-const fmtDim = v => String(Math.round(v * 100 + 1e-7 * Math.sign(v)) / 100);
+// 치수 스타일 (문자 높이에 대한 배수) · 길이 형식
+let DS = { asz: 1, exo: 0.25, exe: 0.5, gap: 0.25, dec: 2, adec: 2, post: "", pre: "", scale: 1 };
+let lenFmt = (v, dec) => String(Math.round(v * Math.pow(10, dec) + 1e-7 * Math.sign(v)) / Math.pow(10, dec));
+const fmtDim = v => lenFmt(v, DS.dec), fmtAngD = v => String(Math.round(v * Math.pow(10, DS.adec) + 1e-7 * Math.sign(v)) / Math.pow(10, DS.adec));
 const LS = 1.666; // 줄 간격 비율
 function textCorners(t) {
   const w = measure(t.value, t.h), ox = t.align === "center" ? -w / 2 : t.align === "right" ? -w : 0;
@@ -797,13 +802,13 @@ function arrowAt(tip, from, sz) {
 }
 function dimValue(e) {
   if (e.text) return e.text;
-  if (e.kind === "r") return "R" + fmtDim(e.r);
-  if (e.kind === "d") return "Ø" + fmtDim(e.r * 2);
-  if (e.kind === "ang") return fmtDim((e.a1 - e.a0) * 180 / Math.PI) + "°";
+  if (e.kind === "r") return DS.pre + "R" + fmtDim(e.r) + DS.post;
+  if (e.kind === "d") return DS.pre + "Ø" + fmtDim(e.r * 2) + DS.post;
+  if (e.kind === "ang") return fmtAngD((e.a1 - e.a0) * 180 / Math.PI) + "°";
   if (e.kind === "arcl") return "⌒" + fmtDim((e.a1 - e.a0) * e.r);
   if (e.kind === "o") return fmtDim(Math.abs(e.axis === "x" ? e.p.x - e.org.x : e.p.y - e.org.y) < 5e-13 ? 0 : (e.axis === "x" ? e.p.x - e.org.x : e.p.y - e.org.y));
   const v = e.kind === "h" ? Math.abs(e.p2.x - e.p1.x) : e.kind === "v" ? Math.abs(e.p2.y - e.p1.y) : dist(e.p1, e.p2);
-  return fmtDim(v);
+  return DS.pre + fmtDim(v) + DS.post;
 }
 const GEOM = {
   text: e => ({ lines: [], arrows: [], texts: [{ x: e.x, y: e.y, rot: e.rot || 0, h: e.h, value: typeof withFields === "function" ? withFields(e.value) : e.value, align: e.align || "left", base: e.base || "bottom" }] }),
@@ -815,7 +820,7 @@ const GEOM = {
     }) };
   },
   dim: e => {
-    const h = e.h, asz = h, exo = h * 0.25, exe = h * 0.5, gap = h * 0.25, value = dimValue(e);
+    const h = e.h, asz = h * DS.asz, exo = h * DS.exo, exe = h * DS.exe, gap = h * DS.gap, value = dimValue(e);
     if (e.kind === "o") { // 세로좌표 치수: 피처 점 p → 지시선 끝 loc (x축=세로 지시선, y축=가로 지시선)
       const X = e.axis === "x", s = X ? Math.sign(e.loc.y - e.p.y) || 1 : Math.sign(e.loc.x - e.p.x) || 1;
       const A = X ? { x: e.p.x, y: e.p.y + s * gap * 2 } : { x: e.p.x + s * gap * 2, y: e.p.y };
@@ -1108,6 +1113,17 @@ TYPES.helix = {
   svg: (e, X, Y) => `<polyline points="${helixPts(e).map(p => `${X(p.x)},${Y(p.y)}`).join(" ")}"/>`,
   valid: e => fin0(e.cx, e.cy, e.r0, e.r1, e.h, e.turns) && e.r0 >= 0 && e.r1 >= 0 && e.r0 + e.r1 > 0 && e.turns > 0 && e.turns <= 500,
 };
+// 영역: 볼록 다각형 조각들의 합 (경계 = 한 번만 쓰인 변)
+function regionEdges(e) { const cnt = new Map(), key = (a, b) => `${a.x.toFixed(7)},${a.y.toFixed(7)}|${b.x.toFixed(7)},${b.y.toFixed(7)}`;
+  for (const P of e.polys) for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], k1 = key(a, b), k2 = key(b, a); if (cnt.has(k2)) cnt.set(k2, cnt.get(k2) + 1); else cnt.set(k1, (cnt.get(k1) || 0) + 1); }
+  const out = []; for (const P of e.polys) for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; if (cnt.get(key(a, b)) === 1) out.push([a, b]); } return out; }
+TYPES.region = {
+  segs: e => regionEdges(e), snaps: e => regionEdges(e).map(([a]) => ({ x: a.x, y: a.y, kind: "end" })), box: e => e.polys.flat(),
+  dist: (e, p) => e.polys.some(P => inLoop(p, P)) ? 0 : Math.min(...regionEdges(e).map(([a, b]) => segDist(p, a, b))),
+  dxf: (e, f) => regionEdges(e).flatMap(([a, b]) => TYPES.line.dxf({ x1: a.x, y1: a.y, x2: b.x, y2: b.y }, f)),
+  svg: (e, X, Y) => `<path d="${regionEdges(e).map(([a, b]) => `M ${X(a.x)} ${Y(a.y)} L ${X(b.x)} ${Y(b.y)}`).join(" ")}"/>`,
+  valid: e => Array.isArray(e.polys) && e.polys.length > 0 && e.polys.every(P => Array.isArray(P) && P.length >= 3 && P.every(p => p && Number.isFinite(p.x) && Number.isFinite(p.y))),
+};
 TYPES.donut = {
   segs: e => [e.ro, e.ri].filter(r => r > 0).flatMap(r => { const p = TYPES.circle.poly({ cx: e.cx, cy: e.cy, r }).pts; return p.map((q, i) => [q, p[(i + 1) % p.length]]); }),
   snaps: e => [{ x: e.cx, y: e.cy, kind: "center" }],
@@ -1316,6 +1332,8 @@ function transform(e, f) {
     q.h = e.h * f.s;
   } else if (e.type === "leader") {
     q.pts = e.pts.map(p => f.pt(p)); q.h = e.h * f.s;
+  } else if (e.type === "region") {
+    q.polys = e.polys.map(P => { const r = P.map(p => f.pt(p)); return f.mir !== null ? r.reverse() : r; });
   } else if (e.type === "hatch") {
     q.loops = e.loops.map(L => L.map(p => f.pt(p)));
     q.angle = f.mir !== null ? 2 * f.mir - (e.angle || 0) : (e.angle || 0) + f.rot;
@@ -1763,9 +1781,9 @@ function hangulToKeys(str) {
   });
 }
 
-return { LTYPES, LWEIGHTS, TYPES, TAU, norm, ang, dist, parsePoint, helixPts, hangulToKeys, segments, snapCandidates, nearestSnap, ortho, extents,
+return { regionEdges, LTYPES, LWEIGHTS, TYPES, TAU, norm, ang, dist, parsePoint, helixPts, hangulToKeys, segments, snapCandidates, nearestSnap, ortho, extents,
          segDist, distTo, inRect, circle3p, arc3p, arcFrom, ellipsePoint, toDXF, toSVG,
-         breakAt, joinEnts, lengthenAt, overkill, lengthOf, pointAlong, isClosedEnt, splinePts, parseDXF, expand, attdefsOf, refersTo, hasBlock, detectMatches, setBlocks: b => { BLOCKS = b; }, GEOM, ANNOT, dimValue, dimText: dimValue, textCorners, setMeasure: fn => { measure = fn; }, ACI, PATTERNS, hatchLines, findBoundary, inLoop, filletLines, chamferLines, XF, transform, prims, lineHits, circleHits, cutsOn, trimAt, extendAt, offsetEntity };
+         breakAt, joinEnts, lengthenAt, overkill, lengthOf, pointAlong, isClosedEnt, splinePts, parseDXF, expand, attdefsOf, refersTo, hasBlock, detectMatches, setBlocks: b => { BLOCKS = b; }, GEOM, ANNOT, dimValue, dimText: dimValue, setDimStyle: o => { DS = { ...DS, ...o }; }, getDimStyle: () => ({ ...DS }), setLenFmt: f => { lenFmt = f; }, textCorners, setMeasure: fn => { measure = fn; }, ACI, PATTERNS, hatchLines, findBoundary, inLoop, filletLines, chamferLines, XF, transform, prims, lineHits, circleHits, cutsOn, trimAt, extendAt, offsetEntity };
 })();
 
 /* ===== 3D: 메시 생성 · 불리언(BSP) · 단면 (순수 함수) =====
@@ -2417,7 +2435,17 @@ function drawEntity(e) {
     if (e.ri > 0) { ctx.moveTo(c.x + e.ri * view.scale, c.y); ctx.arc(c.x, c.y, e.ri * view.scale, 0, Math.PI * 2, true); }
     ctx.save(); ctx.fillStyle = ctx.strokeStyle; ctx.fill("evenodd"); ctx.restore();
   } else if (e.type === "hatch") {
-    if (e.pattern === "SOLID") {
+    if (e.pattern === "GRADIENT" && e.grad) { // 그라데이션: 두 색 선형·원통·구형
+      for (const L of e.loops) L.forEach((p, i) => { const q = w2s(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }), ctx.closePath();
+      const ex = CAD.extents([e]), c = w2s({ x: (ex.minX + ex.maxX) / 2, y: (ex.minY + ex.maxY) / 2 }), R = Math.hypot(ex.maxX - ex.minX, ex.maxY - ex.minY) / 2 * view.scale || 1;
+      const a = -(e.grad.angle || 0), dx = Math.cos(a) * R, dy = Math.sin(a) * R;
+      let gr;
+      if (e.grad.kind === "SPHERICAL") { gr = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, R); gr.addColorStop(0, e.grad.c2); gr.addColorStop(1, e.grad.c1); }
+      else if (e.grad.kind === "CYLINDER") { gr = ctx.createLinearGradient(c.x - dx, c.y - dy, c.x + dx, c.y + dy); gr.addColorStop(0, e.grad.c1); gr.addColorStop(0.5, e.grad.c2); gr.addColorStop(1, e.grad.c1); }
+      else { gr = ctx.createLinearGradient(c.x - dx, c.y - dy, c.x + dx, c.y + dy); gr.addColorStop(0, e.grad.c1); gr.addColorStop(1, e.grad.c2); }
+      ctx.save(); ctx.fillStyle = gr; ctx.fill("evenodd"); ctx.restore(); return;
+    }
+    if (e.pattern === "SOLID" || e.pattern === "GRADIENT") {
       for (const L of e.loops) L.forEach((p, i) => { const q = w2s(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }), ctx.closePath();
       ctx.save(); ctx.globalAlpha *= 0.55; ctx.fillStyle = ctx.strokeStyle; ctx.fill("evenodd"); ctx.restore();
       return;
