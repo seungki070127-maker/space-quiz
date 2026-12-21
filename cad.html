@@ -176,6 +176,7 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
 #dyn[hidden]{display:none}
 #viewcube{position:absolute;z-index:1;top:.5rem;right:.5rem;display:grid;gap:.2rem;padding:.3rem;background:var(--panel);border:1px solid var(--line);border-radius:6px;opacity:.88;font-size:11px}
 #viewcube:hover,#viewcube:focus-within{opacity:1}
+#viewcube[hidden]{display:none}
 .vcgrid{display:grid;grid-template-columns:repeat(3,1.9rem);gap:2px}
 .vcgrid button,.vcrow button{padding:.1rem 0;font-size:11px;min-width:0}
 .vcrow{display:grid;grid-template-columns:1fr 1fr;gap:2px}
@@ -199,6 +200,8 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
 #navwheel[hidden]{display:none}
 #navwheel button{font-size:11px;padding:.2rem .1rem}
 #iso-ind{background:#b45309;color:#fff;border-color:#b45309}
+#spacetabs{display:inline-flex;gap:2px}
+#spacetabs .sptab[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
 .lispout{margin:0;padding:.5rem .7rem;max-height:14rem;min-width:min(32rem,80vw);overflow:auto;font:12px ui-monospace,Consolas,monospace;white-space:pre-wrap;border-bottom:1px solid var(--line)}
 .lispin{display:flex;gap:.4rem;padding:.5rem .7rem}
 .lispin textarea{flex:1;font:12px ui-monospace,Consolas,monospace;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:3px}
@@ -374,6 +377,14 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
       <dt>PLOT / PAGESETUP / PUBLISH</dt><dd>플롯(용지·방향·영역·축척·흑백·선가중치·미리보기, PNG·PDF) / 페이지 설정 저장 / 열린 도면 모두를 PDF 한 파일로</dd>
       <dt>EXPORT / IMPORT</dt><dd>내보내기(DXF·SVG·PNG·PDF·STL·MCAD) / 다른 도면을 지금 도면에 합치기</dd>
       <dt>ETRANSMIT / PURGE / AUDIT / RECOVER</dt><dd>전달 ZIP(도면·DXF·외부 참조·보고서) / 쓰지 않는 블록·도면층 정리 / 오류 검사(Y=고침) / 손상된 파일 복구</dd>
+    </dl>
+    <h2>배치 (종이 공간)</h2>
+    <dl>
+      <dt>모형 / 배치1 / + (아래)</dt><dd>모형과 배치 사이 전환, 새 배치. 배치는 용지(mm) 위에 뷰포트로 모형을 보여 줍니다.</dd>
+      <dt>MV / VPSCALE</dt><dd>뷰포트 만들기(두 구석, F=맞춤, 2·3·4개) / 뷰포트 축척(1:50, 2:1 등)</dd>
+      <dt>MS / PS, 두 번 클릭</dt><dd>뷰포트 안에서 모형 작업(확대·이동·그리기) / 종이 공간으로. 뷰포트 안을 두 번 클릭하면 들어가고, 밖을 두 번 클릭하면 나옵니다.</dd>
+      <dt>CHSPACE / LO / PSLTSCALE</dt><dd>객체를 모형↔종이 공간으로 옮기기(크기 맞춤) / 배치 새로·복사·삭제·이름 바꾸기 / 종이 공간 축척으로 선종류 맞춤</dd>
+      <dt>배치에서 PLOT</dt><dd>배치 용지를 1:1로 출력(PAGESETUP으로 용지·방향)</dd>
     </dl>
     <h2>3D (솔리드 · 표면 · 메시 · 시각화 탭)</h2>
     <dl>
@@ -620,6 +631,7 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;pa
   </div>
 </section>
 <footer id="status">
+  <span id="spacetabs" role="group" aria-label="모형·배치"></span>
   <span id="coords">0.0000, 0.0000</span>
   <button id="btn-grid" type="button" aria-pressed="true" title="모눈 표시 (F7)">모눈 F7</button>
   <button id="btn-gsnap" type="button" aria-pressed="false" title="그리드 스냅 (F9, SNAP으로 간격)">스냅 F9</button>
@@ -1383,6 +1395,8 @@ function transform(e, f) {
     q.pts = e.pts.map(p => { const r = f.pt(p); return { x: r.x, y: r.y, z: (p.z || 0) * f.s }; });
   } else if (e.type === "light") {
     const p = P(e.x, e.y); q.x = p.x; q.y = p.y;
+  } else if (e.type === "viewport") {
+    const p = P(e.x, e.y); q.x = p.x; q.y = p.y; q.w = e.w * f.s; q.h = e.h * f.s;
   } else if (e.type === "helix") {
     const c = P(e.cx, e.cy); Object.assign(q, { cx: c.x, cy: c.y, r0: e.r0 * f.s, r1: e.r1 * f.s, h: e.h * f.s });
     if (f.mir !== null) { q.a0 = 2 * f.mir - (e.a0 || 0); q.cw = !e.cw; } else q.a0 = (e.a0 || 0) + f.rot;
@@ -2400,7 +2414,8 @@ function zoomAt(s, f) {
 }
 
 // 활성 뷰포트의 크기·가운데 (뷰포트가 없으면 캔버스 전체)
-const vpR = () => vports ? vports[activeVp] : { x: 0, y: 0, w: 1, h: 1 };
+const vpR = () => { if (space >= 0 && msVp && pv) { const vp = vpById(msVp); if (vp) { const k = pv.scale; return { x: (pv.ox + (vp.x - vp.w / 2) * k) / W, y: (pv.oy - (vp.y + vp.h / 2) * k) / H, w: vp.w * k / W, h: vp.h * k / H }; } }
+  return vports ? vports[activeVp] : { x: 0, y: 0, w: 1, h: 1 }; };
 const VW = () => vpR().w * W, VH = () => vpR().h * H, VX = () => (vpR().x + vpR().w / 2) * W, VY = () => (vpR().y + vpR().h / 2) * H;
 // 카메라 좌표 범위로 확대
 function zoomBox(x0, y0, x1, y1) { const w = Math.max(x1 - x0, 1e-9), h = Math.max(y1 - y0, 1e-9);
@@ -2408,6 +2423,7 @@ function zoomBox(x0, y0, x1, y1) { const w = Math.max(x1 - x0, 1e-9), h = Math.m
 function zoomWindow(a, b) { const A = is3D() ? cam(a) : a, B = is3D() ? cam(b) : b; zoomBox(Math.min(A.x, B.x), Math.min(A.y, B.y), Math.max(A.x, B.x), Math.max(A.y, B.y)); }
 function zoomExtentsQuiet() { const r = render; render = () => {}; try { zoomExtents(); } finally { render = r; } }
 function zoomExtents() {
+  if (space >= 0 && !msVp) { zoomPaper(); return; }
   if (is3D() || entities.some(e => e.type === "solid3d" || e.type === "poly3d")) { // 카메라 좌표로 범위 맞추기
     const P = entities.flatMap(pts3).map(cam);
     if (!P.length) { view.scale = 1; view.ox = W / 2; view.oy = H / 2; render(); return; }
@@ -2555,6 +2571,7 @@ function render() {
 function vpAt(x, y) { if (!vports) return; const k = vports.findIndex(v => x >= v.x * W && x <= (v.x + v.w) * W && y >= v.y * H && y <= (v.y + v.h) * H);
   if (k >= 0 && k !== activeVp) { vports[activeVp].view = { ...view }; activeVp = k; Object.assign(view, vports[k].view); render(); } }
 function renderOne() {
+  if (space >= 0) { renderPaper(); return; }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = colors.bg; ctx.fillRect(0, 0, W, H);
   // 모눈 (F7)
@@ -2629,6 +2646,7 @@ function drawEntities() {
   for (const e0 of entities) {
     if (!isVisible(e0)) continue;
     if (e0.type === "solid3d") { solids.push({ e: e0, e0, sel: selected.has(e0.id) }); continue; }
+    if (e0.type === "viewport") { drawViewport(e0, selected.has(e0.id)); continue; }
     const sel0 = selected.has(e0.id), isX = e0.type === "insert" && blocks[e0.name] && blocks[e0.name].xref;
     const clipOn = e0.type === "insert" && e0.clip && e0.clip.on !== false && e0.clip.pts.length >= 3;
     if (clipOn) { ctx.save(); ctx.beginPath(); e0.clip.pts.forEach((p, i) => { const q = w2s(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.closePath(); ctx.clip(); }
@@ -2851,8 +2869,16 @@ function log(msg) {
 }
 function setPrompt(t) { promptEl.textContent = t; }
 
-const snapshot = () => JSON.stringify({ entities, layers, curLayer, blocks, cons });
-function restore(str) { const d = JSON.parse(str); entities = d.entities; layers = d.layers; curLayer = d.curLayer; setBlocks(d.blocks || {}); cons = d.cons || []; selected.clear(); refreshLayerUI(); }
+const snapshot = () => { syncCurLayout(); return JSON.stringify({ model: getModel(), layouts, space, msVp, layers, curLayer, blocks, cons }); };
+function restore(str) {
+  const d = JSON.parse(str); layers = d.layers; curLayer = d.curLayer; setBlocks(d.blocks || {}); cons = d.cons || [];
+  const model = d.model || d.entities; layouts = d.layouts || layouts; space = d.space === undefined ? space : d.space;
+  if (space >= 0 && !layouts[space]) space = -1;
+  if (space < 0) { entities = model; modelEnts = null; paperEnts = null; msVp = null; }
+  else if (d.msVp && pv) { paperEnts = layouts[space].ents; entities = model; modelEnts = null; msVp = d.msVp; }
+  else { entities = layouts[space].ents; modelEnts = model; paperEnts = null; msVp = null; }
+  selected.clear(); refreshLayerUI(); renderSpaceTabs();
+}
 function change(fn, label) {
   undoStack.push({ s: snapshot(), label: label || activeName || "편집" });
   if (undoStack.length > 500) undoStack.shift();
@@ -5628,6 +5654,76 @@ function renderAliases() {
 }
 
 Object.assign(ALIASES, ALIAS_ADD, userAliases);
+/* ===== 14 명령 ===== */
+Object.assign(COMMANDS, {
+  LAYOUT() {
+    let ask = null;
+    const st = { raw: () => !!ask,
+      prompt: () => ask ? ask.p : `배치 옵션 [새로 만들기(N)/복사(C)/삭제(D)/이름 바꾸기(R)/목록(?)] <${space >= 0 ? layouts[space].name : "모형"}>:`,
+      text(t) { const k = t.trim().toUpperCase(), v = t.trim();
+        if (ask) { const a = ask; ask = null; return a.set(v); }
+        if (k === "N") { ask = { p: `새 배치 이름 <배치${layouts.length + 1}>:`, set: n => { finish(); newLayout(n || undefined); } }; return; }
+        if (k === "?") { log("배치: " + layouts.map(L => `${L.name}(${L.paper} ${L.orient})`).join(", ")); return finish(); }
+        if (k === "C") { ask = { p: "복사할 배치 이름:", set: n => { const L = layouts.find(x => x.name === n); if (!L) return log("없는 배치입니다."); syncCurLayout();
+          let nm = n + " (2)", c = 3; while (layouts.some(x => x.name === nm)) nm = `${n} (${c++})`; layouts.push({ ...JSON.parse(JSON.stringify(L)), name: nm, view: null }); log(`${nm}을(를) 만들었습니다.`); renderSpaceTabs(); save(); finish(); } }; return; }
+        if (k === "D") { ask = { p: "지울 배치 이름:", set: n => { const i = layouts.findIndex(x => x.name === n); if (i < 0) return log("없는 배치입니다."); if (layouts.length === 1) return log("배치는 하나 이상 있어야 합니다.");
+          if (space === i) setSpace(-1); layouts.splice(i, 1); if (space > i) space--; renderSpaceTabs(); save(); log(`${n}을(를) 지웠습니다.`); finish(); } }; return; }
+        if (k === "R") { ask = { p: "바꿀 배치 이름:", set: n => { const L = layouts.find(x => x.name === n); if (!L) return log("없는 배치입니다.");
+          ask = { p: "새 이름:", set: m => { if (!m || layouts.some(x => x.name === m)) return log("비어 있지 않은 새 이름을 입력하세요."); L.name = m; renderSpaceTabs(); save(); finish(); } }; } }; return; }
+        log("N, C, D, R 또는 ?를 입력하세요."); },
+      enter() { if (ask) { ask = null; return; } finish(); } };
+    return st;
+  },
+  MODEL() { setSpace(-1); return null; },
+  MVIEW() {
+    if (space < 0 || msVp) { log("MVIEW는 배치(종이 공간)에서 씁니다. 아래 '배치1' 탭을 누르세요."); return null; }
+    let a = null, n = 1;
+    const L = layouts[space], [pw, ph] = paperSize(L);
+    const add = (x0, y0, x1, y1) => { const list = []; const cols = n === 4 ? 2 : n, rows = n === 4 ? 2 : 1, w = (x1 - x0) / cols, h = (y1 - y0) / rows;
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) list.push(makeViewport(x0 + c * w, y0 + r * h, x0 + (c + 1) * w, y0 + (r + 1) * h, modelEnts));
+      change(() => list.forEach(v => addEntity(v)), "MVIEW"); log(`뷰포트 ${list.length}개를 만들었습니다.`); finish(); };
+    return { prompt: () => a ? "반대 구석 지정:" : `뷰포트의 구석 지정 또는 [맞춤(F)/2/3/4] <맞춤>:${n > 1 ? ` (${n}개)` : ""}`, base: () => a,
+      point(p) { lastPt = p; if (!a) { a = p; return; } if (p.x === a.x || p.y === a.y) return log("너비와 높이가 0이 아니어야 합니다."); add(Math.min(a.x, p.x), Math.min(a.y, p.y), Math.max(a.x, p.x), Math.max(a.y, p.y)); },
+      text(t) { const k = t.toUpperCase(); if (!a && k === "F") return add(10, 10, pw - 10, ph - 10); if (!a && ["2", "3", "4"].includes(k)) { n = +k; return; }
+        const p = parsePt(t, lastPt); if (p) this.point(p); else log("잘못된 입력입니다."); },
+      enter() { if (!a) return add(10, 10, pw - 10, ph - 10); finish(); },
+      preview: () => a ? [{ type: "pline", closed: true, pts: [a, { x: mouse.w.x, y: a.y }, mouse.w, { x: a.x, y: mouse.w.y }] }] : null };
+  },
+  MSPACE() {
+    if (space < 0) { log("배치에서만 쓸 수 있습니다."); return null; }
+    if (msVp) { log("이미 모형 공간입니다."); return null; }
+    const vps = entities.filter(e => e.type === "viewport");
+    if (!vps.length) { log("뷰포트가 없습니다. MVIEW로 만드세요."); return null; }
+    if (vps.length === 1) { enterMs(vps[0]); return null; }
+    return { prompt: () => "작업할 뷰포트 안을 클릭:", pickOne(raw) { const v = vps.find(e => Math.abs(raw.x - e.x) <= e.w / 2 && Math.abs(raw.y - e.y) <= e.h / 2); if (!v) return log("뷰포트 안을 클릭하세요."); finish(); enterMs(v); }, enter() { finish(); } };
+  },
+  PSPACE() { if (!msVp) { log(space < 0 ? "모형 탭입니다. 배치 탭을 누르세요." : "이미 종이 공간입니다."); return null; } exitMs(); log("종이 공간"); return null; },
+  VPSCALE() {
+    if (space < 0) { log("배치에서만 쓸 수 있습니다."); return null; }
+    let vp = msVp ? vpById(msVp) : null;
+    const setS = s => { if (msVp) { const keep = vp; exitMs(); vp = entities.find(e => e.id === keep.id); }
+      const id = vp.id; change(() => { entities = entities.map(e => e.id === id ? { ...e, scale: s } : e); }, "뷰포트 축척"); log(`뷰포트 축척: 1:${+(1 / s).toFixed(4)}`); finish(); };
+    return { prompt: () => vp ? `뷰포트 축척 입력 (예: 1:50, 2:1) <1:${+(1 / vp.scale).toFixed(4)}>:` : "뷰포트 선택:",
+      pickOne(raw) { if (vp) return; const e = hitTest(raw); if (!e || e.type !== "viewport") return log("뷰포트 테두리를 클릭하세요."); vp = e; },
+      text(t) { if (!vp) return log("뷰포트를 클릭하세요."); const s = parseScale(t); if (s) setS(s); else log("1:50처럼 입력하세요."); },
+      enter() { finish(); } };
+  },
+  CHSPACE() {
+    if (space < 0) { log("배치에서만 쓸 수 있습니다."); return null; }
+    const inMs = !!msVp;
+    return selectThen(() => {
+      const src = selEnts().filter(e => e.type !== "viewport"); if (!src.length) { log("옮길 객체를 선택하세요."); selected.clear(); return null; }
+      const vp = inMs ? vpById(msVp) : (curPaper().filter(e => e.type === "viewport").find(v => src.every(e => pts3(e).every(p => Math.abs(p.x - v.x) <= v.w / 2 && Math.abs(p.y - v.y) <= v.h / 2))) || curPaper().find(e => e.type === "viewport"));
+      if (!vp) { log("뷰포트가 없습니다."); selected.clear(); return null; }
+      const fs = inMs ? modelToPaper(vp) : paperToModel(vp), moved = src.map(e => { const q = fs.reduce((acc, f) => CAD.transform(acc, f), e); delete q.id; return q; }), ids = new Set(src.map(e => e.id));
+      change(() => { entities = entities.filter(e => !ids.has(e.id));
+        if (inMs) paperEnts = [...paperEnts, ...moved.map(q => ({ ...q, id: nextId++ }))]; else modelEnts = [...modelEnts, ...moved.map(q => ({ ...q, id: nextId++ }))]; }, "CHSPACE");
+      log(`${src.length}개 객체를 ${inMs ? "종이 공간" : "모형 공간"}으로 옮겼습니다.`); selected.clear(); return null;
+    }, "다른 공간으로 옮길 객체 선택 [엔터=완료]:");
+  },
+});
+ALIASES.MS = "MSPACE"; ALIASES.PS = "PSPACE"; ALIASES.MV = "MVIEW"; ALIASES.LO = "LAYOUT"; ALIASES.TILEMODE = "MODEL";
+
 let meshMode = false;
 function polyCentroid(p) { return { x: p.reduce((s, q) => s + q.x, 0) / p.length, y: p.reduce((s, q) => s + q.y, 0) / p.length }; }
 function sweepPath(src, surf) {
@@ -6316,6 +6412,117 @@ function setVports(n) {
   activeVp = 0; Object.assign(view, vports[0].view); render(); return true;
 }
 
+
+/* ===== 14. 배치(종이 공간) · 뷰포트 ===== */
+// space = -1 모형, 0.. = 배치 번호. 종이 공간에서는 entities = 배치 객체(mm), modelEnts = 모형 객체.
+// MSPACE(뷰포트 안 모형 작업) 중에는 entities = 모형, paperEnts = 배치 객체, msVp = 뷰포트 id, pv = 종이 화면 보기
+let layouts = [], space = -1, modelEnts = null, paperEnts = null, msVp = null, pv = null, modelView = null, paperModelOverride = null;
+const defaultLayouts = () => [{ name: "배치1", paper: "A3", orient: "가로", ents: [], init: false }];
+const paperSize = L => { const [a, b] = PAPERS[L.paper] || PAPERS.A3; return L.orient === "세로" ? [Math.min(a, b), Math.max(a, b)] : [Math.max(a, b), Math.min(a, b)]; };
+const getModel = () => space < 0 ? entities : msVp ? entities : modelEnts;
+const curPaper = () => space < 0 ? null : msVp ? paperEnts : entities;
+CAD.TYPES.viewport = {
+  segs: e => { const c = vpCorners(e); return c.map((p, i) => [p, c[(i + 1) % 4]]); },
+  snaps: e => vpCorners(e).map(p => ({ x: p.x, y: p.y, kind: "end" })),
+  box: e => vpCorners(e),
+  dxf: (e, f) => { const c = vpCorners(e); return c.flatMap((p, i) => CAD.TYPES.line.dxf({ x1: p.x, y1: p.y, x2: c[(i + 1) % 4].x, y2: c[(i + 1) % 4].y }, f)); },
+  svg: (e, X, Y) => { const c = vpCorners(e); return `<polygon points="${c.map(p => `${X(p.x)},${Y(p.y)}`).join(" ")}"/>`; },
+  valid: e => [e.x, e.y, e.w, e.h, e.cx, e.cy, e.scale].every(Number.isFinite) && e.w > 0 && e.h > 0 && e.scale > 0,
+};
+function vpCorners(e) { return [{ x: e.x - e.w / 2, y: e.y - e.h / 2 }, { x: e.x + e.w / 2, y: e.y - e.h / 2 }, { x: e.x + e.w / 2, y: e.y + e.h / 2 }, { x: e.x - e.w / 2, y: e.y + e.h / 2 }]; }
+// 뷰포트 하나 만들기: 모형 범위를 그 안에 맞춤
+function makeViewport(x0, y0, x1, y1, model) {
+  const w = Math.abs(x1 - x0), h = Math.abs(y1 - y0), x = (x0 + x1) / 2, y = (y0 + y1) / 2;
+  const P = (model || []).filter(isVisible).flatMap(pts3);
+  let cx = 0, cy = 0, scale = 1;
+  if (P.length) { const mx0 = Math.min(...P.map(p => p.x)), mx1 = Math.max(...P.map(p => p.x)), my0 = Math.min(...P.map(p => p.y)), my1 = Math.max(...P.map(p => p.y));
+    cx = (mx0 + mx1) / 2; cy = (my0 + my1) / 2; scale = Math.min(w / Math.max(mx1 - mx0, 1e-9), h / Math.max(my1 - my0, 1e-9)) * 0.9; }
+  return { type: "viewport", x, y, w, h, cx, cy, scale, layer: "0" };
+}
+function ensureDefaultVp(L, model) {
+  if (L.init) return; L.init = true;
+  if (L.ents.some(e => e.type === "viewport")) return;
+  const [pw, ph] = paperSize(L);
+  L.ents.push({ ...makeViewport(10, 10, pw - 10, ph - 10, model), id: Math.max(0, ...L.ents.map(e => e.id || 0), ...model.map(e => e.id || 0)) + 1 });
+}
+function syncCurLayout() { if (space >= 0 && layouts[space]) layouts[space].ents = curPaper(); }
+function setSpace(k) {
+  if (msVp) exitMs();
+  if (k === space) return;
+  syncCurLayout();
+  const model = getModel();
+  if (space < 0) modelView = { ...view }; else layouts[space].view = { ...view };
+  selected.clear(); selBox = null;
+  if (k < 0) { entities = model; modelEnts = null; space = -1; if (modelView) Object.assign(view, modelView); }
+  else {
+    const L = layouts[k]; ensureDefaultVp(L, model);
+    entities = L.ents; modelEnts = model; space = k; view.yaw = 0; view.pitch = 0;
+    if (L.view) Object.assign(view, L.view); else zoomPaper();
+  }
+  nextId = Math.max(nextId, ...entities.map(e => (e.id || 0) + 1), ...(modelEnts || []).map(e => (e.id || 0) + 1));
+  renderSpaceTabs(); render(); save();
+}
+function zoomPaper() { const [pw, ph] = paperSize(layouts[space]); view.yaw = 0; view.pitch = 0; view.scale = Math.min(W * 0.9 / pw, H * 0.9 / ph) || 1; view.ox = W / 2 - pw / 2 * view.scale; view.oy = H / 2 + ph / 2 * view.scale; render(); }
+const vpById = id => (paperEnts || entities).find(e => e.id === id && e.type === "viewport");
+function enterMs(vp) {
+  pv = { ...view, yaw: 0, pitch: 0 }; paperEnts = entities; entities = modelEnts; modelEnts = null; msVp = vp.id;
+  view.scale = pv.scale * vp.scale; view.ox = pv.ox + (vp.x - vp.cx * vp.scale) * pv.scale; view.oy = pv.oy - (vp.y - vp.cy * vp.scale) * pv.scale; view.yaw = vp.yaw || 0; view.pitch = vp.pitch || 0;
+  selected.clear(); log("모형 공간(뷰포트 안). 바깥으로 나가려면 PS 또는 뷰포트 밖을 두 번 클릭하세요."); renderSpaceTabs(); render();
+}
+function updateVpFromView() {
+  if (!msVp || !pv) return; const vp = vpById(msVp); if (!vp) return;
+  vp.scale = view.scale / pv.scale; vp.cx = (pv.ox + vp.x * pv.scale - view.ox) / (vp.scale * pv.scale); vp.cy = (view.oy - pv.oy + vp.y * pv.scale) / (vp.scale * pv.scale);
+  vp.yaw = view.yaw || 0; vp.pitch = view.pitch || 0;
+}
+function exitMs() {
+  if (!msVp) return; updateVpFromView();
+  modelEnts = entities; entities = paperEnts; paperEnts = null; msVp = null; Object.assign(view, pv); pv = null; selected.clear(); renderSpaceTabs(); render(); save();
+}
+// 종이 공간 그리기
+function renderPaper() {
+  const L = layouts[space]; if (!L) return;
+  const live = { ...view }, inMs = !!msVp; if (inMs) { updateVpFromView(); Object.assign(view, pv); }
+  const [pw, ph] = paperSize(L), keepC = { ...colors };
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = "#8d939b"; ctx.fillRect(0, 0, W, H);
+  const a = w2s({ x: 0, y: ph }), b = w2s({ x: pw, y: 0 });
+  ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(a.x + 5, a.y + 5, b.x - a.x, b.y - a.y);
+  ctx.fillStyle = "#fff"; ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+  const m1 = w2s({ x: 5, y: ph - 5 }), m2 = w2s({ x: pw - 5, y: 5 }); ctx.strokeStyle = "#b7bcc3"; ctx.setLineDash([4, 4]); ctx.lineWidth = 1; ctx.strokeRect(m1.x, m1.y, m2.x - m1.x, m2.y - m1.y); ctx.setLineDash([]);
+  colors.ent = "#000"; colors.bg = "#fff";
+  const keepE = entities; entities = inMs ? paperEnts : entities; paperModelOverride = inMs ? keepE : modelEnts;
+  try { drawEntities(); } finally { entities = keepE; paperModelOverride = null; colors = keepC; }
+  if (inMs) { const vp = vpById(msVp); if (vp) { const c = vpCorners(vp).map(w2s); ctx.strokeStyle = colors.sel; ctx.lineWidth = 3; ctx.beginPath(); c.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.stroke(); ctx.lineWidth = 1.2; } Object.assign(view, live); }
+  const ov = overlay(); if (ov) { ctx.strokeStyle = colors.preview; ctx.setLineDash([4, 3]); ov.forEach(drawEntity); ctx.setLineDash([]); }
+  drawMarks();
+}
+// 뷰포트 안에 모형 그리기
+function drawViewport(vp, sel) {
+  const c = vpCorners(vp).map(w2s), model = paperModelOverride || modelEnts || [];
+  ctx.save(); ctx.beginPath(); c.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.clip();
+  const keepV = { ...view }, keepE = entities, keepD = dashScale, keepSel = new Set(selected);
+  view.scale = keepV.scale * vp.scale; view.ox = keepV.ox + (vp.x - vp.cx * vp.scale) * keepV.scale; view.oy = keepV.oy - (vp.y - vp.cy * vp.scale) * keepV.scale; view.yaw = vp.yaw || 0; view.pitch = vp.pitch || 0;
+  if (psltscale) dashScale = () => keepV.scale;
+  entities = model; if (!msVp || msVp !== vp.id) selected.clear();
+  try { drawEntities(); } finally { Object.assign(view, keepV); entities = keepE; dashScale = keepD; selected.clear(); keepSel.forEach(i => selected.add(i)); ctx.restore(); }
+  ctx.strokeStyle = sel ? colors.sel : "#000"; ctx.lineWidth = 1; ctx.setLineDash(sel ? [6, 4] : []); ctx.beginPath(); c.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1.2;
+}
+// 종이 ↔ 모형 좌표 변환 (CHSPACE)
+const paperToModel = vp => [CAD.XF.move(-vp.x, -vp.y), CAD.XF.scale({ x: 0, y: 0 }, 1 / vp.scale), CAD.XF.move(vp.cx, vp.cy)];
+const modelToPaper = vp => [CAD.XF.move(-vp.cx, -vp.cy), CAD.XF.scale({ x: 0, y: 0 }, vp.scale), CAD.XF.move(vp.x, vp.y)];
+function renderSpaceTabs() {
+  const box = $("spacetabs"); if (!box) return;
+  if ($("viewcube")) $("viewcube").hidden = space >= 0 && !msVp; // 종이 공간에서는 뷰 큐브를 숨김
+  const mk = (label, k) => { const b = el("button", { type: "button", class: "sptab", "aria-pressed": String(space === k), text: label }); b.addEventListener("click", () => { if (cmd) esc(); setSpace(k); cmdInput.focus(); }); return b; };
+  const add = el("button", { type: "button", class: "sptab", title: "새 배치", "aria-label": "새 배치", text: "+" });
+  add.addEventListener("click", () => { if (cmd) esc(); newLayout(); cmdInput.focus(); });
+  box.replaceChildren(mk("모형", -1), ...layouts.map((L, i) => mk(L.name + (i === space && msVp ? " (모형)" : ""), i)), add);
+}
+function newLayout(name) {
+  let n = layouts.length + 1; while (layouts.some(L => L.name === "배치" + n)) n++;
+  layouts.push({ name: name || "배치" + n, paper: "A3", orient: "가로", ents: [], init: false }); setSpace(layouts.length - 1); log(`${layouts[layouts.length - 1].name}을(를) 만들었습니다.`);
+}
+const parseScale = t => { const m = String(t).trim().match(/^(\d*\.?\d+)\s*:\s*(\d*\.?\d+)$/); if (m) return +m[1] / +m[2]; return isNum(t) && +t > 0 ? +t : null; };
+
 /* ===== 외부 참조 ===== */
 async function readDrawing(f) {
   const text = await f.text();
@@ -6828,6 +7035,11 @@ cv.addEventListener("pointerup", ev => {
 });
 cv.addEventListener("dblclick", ev => {
   if (cmd) return;
+  if (space >= 0) { // 배치: 뷰포트 안 두 번 클릭 = 모형 공간, 밖 = 종이 공간
+    if (msVp) { const p = s2w({ x: ev.offsetX, y: ev.offsetY }), vp = vpById(msVp), sp = w2s(p), c = vpCorners(vp).map(q => ({ x: pv.ox + q.x * pv.scale, y: pv.oy - q.y * pv.scale }));
+      if (sp.x < Math.min(...c.map(q => q.x)) || sp.x > Math.max(...c.map(q => q.x)) || sp.y < Math.min(...c.map(q => q.y)) || sp.y > Math.max(...c.map(q => q.y))) { exitMs(); return; } }
+    else { const p = s2w({ x: ev.offsetX, y: ev.offsetY }), v = entities.find(e => e.type === "viewport" && Math.abs(p.x - e.x) <= e.w / 2 && Math.abs(p.y - e.y) <= e.h / 2); if (v) { selected.clear(); enterMs(v); return; } }
+  }
   const raw = s2w({ x: ev.offsetX, y: ev.offsetY }), e = hitTest(raw);
   if (e && CAD.ANNOT.has(e.type)) { selBox = null; selected.clear(); log(`${IDLE} TEXTEDIT`); start("TEXTEDIT", { e, p: raw }); cmdInput.focus(); }
 });
@@ -7256,6 +7468,8 @@ const TABS = {
     { title: "탐색", large: [{ cmd: "ZOOM_E", label: "전체 보기", icon: "zoomext" }], small: [{ cmd: "ZOOMIN", label: "확대", icon: "zoomin" }, { cmd: "ZOOMOUT", label: "축소", icon: "zoomout" }] },
     { title: "뷰", small: [{ cmd: "VIEW", label: "뷰 관리자", icon: "zoomext" }, { cmd: "PAN", label: "초점 이동", icon: "move" }, { cmd: "NAVSWHEEL", label: "탐색 휠", icon: "rotate" }, { cmd: "REGEN", label: "재생성", icon: "redo" }] },
     { title: "모형 뷰포트", small: [{ cmd: "VPORTS", label: "뷰포트 구성", icon: "array" }] },
+    { title: "배치 뷰포트", small: [{ cmd: "MVIEW", label: "뷰포트 만들기", icon: "rect" }, { cmd: "VPSCALE", label: "뷰포트 축척", icon: "scale" }, { cmd: "MSPACE", label: "모형 공간", icon: "zoomin" }, { cmd: "PSPACE", label: "종이 공간", icon: "zoomout" },
+      { cmd: "CHSPACE", label: "공간 변경", icon: "move" }, { cmd: "LAYOUT", label: "배치", icon: "layer" }] },
     { title: "팔레트", small: [{ cmd: "PROPERTIES", label: "특성", icon: "layer" }, { cmd: "QUICKCALC", label: "빠른 계산기", icon: "measuregeom" }, { cmd: "TOOLPALETTES", label: "도구 팔레트", icon: "insert" }] },
     { title: "3D 뷰", large: [{ cmd: "3DORBIT", label: "궤도", icon: "rotate" }], small: [{ cmd: "PLAN", label: "평면", icon: "rect" }, { cmd: "-VIEW", label: "표준 시점", icon: "zoomext" }, { cmd: "VSCURRENT", label: "표시 스타일", icon: "sph3" }] },
     { title: "팔레트", large: [{ cmd: "LAYER", label: "도면층 특성", icon: "layer", key: "LA" }, { cmd: "DETECT", label: "탐지", icon: "detect" }] },
@@ -7628,18 +7842,21 @@ function emptyLayers() { return [{ name: "0", color: 7, on: true, frozen: false,
 function markDirty() { if (docs[curDoc] && !docs[curDoc].dirty) { docs[curDoc].dirty = true; renderDocTabs(); } }
 function stashDoc() {
   const d = docs[curDoc]; if (!d) return;
-  Object.assign(d, { entities, layers, curLayer, blocks: { ...blocks }, cons, undo: undoStack.slice(), redo: redoStack.slice(), view: { ...view } });
+  syncCurLayout();
+  Object.assign(d, { entities: getModel(), layouts, space, modelView: space < 0 ? { ...view } : modelView, layers, curLayer, blocks: { ...blocks }, cons, undo: undoStack.slice(), redo: redoStack.slice(), view: { ...view } });
 }
 function useDoc(i) {
   const d = docs[i];
   curDoc = i;
   entities = d.entities; layers = d.layers; curLayer = d.curLayer; setBlocks(d.blocks || {}); cons = d.cons || [];
+  layouts = d.layouts && d.layouts.length ? d.layouts : defaultLayouts(); space = -1; modelEnts = null; paperEnts = null; msVp = null; pv = null; modelView = d.modelView || null;
   undoStack.length = 0; undoStack.push(...(d.undo || [])); redoStack.length = 0; redoStack.push(...(d.redo || []));
   nextId = entities.reduce((m, e) => Math.max(m, e.id + 1), 1);
   selected.clear(); selBox = null;
   refreshLayerUI(); renderDocTabs();
-  if (d.view) Object.assign(view, d.view); else zoomExtents();
-  render();
+  if (d.modelView || d.view) Object.assign(view, d.modelView || d.view); else zoomExtents();
+  if (d.space >= 0 && layouts[d.space]) { const sp = d.space; d.space = -1; setSpace(sp); }
+  renderSpaceTabs(); render();
 }
 function switchDoc(i) {
   if (bedit) { log("블록 편집기를 먼저 닫으세요."); return; }
@@ -7698,7 +7915,7 @@ const KEY = "minicad.v1";
 save = () => {
   try {
     stashDoc();
-    const pack = docs.map((d, i) => ({ id: d.id, name: d.name, dirty: !!d.dirty, curLayer: d.curLayer, layers: d.layers, blocks: d.blocks, ...(d.setup ? { setup: d.setup } : {}), ...(d.cons && d.cons.length ? { cons: d.cons } : {}),
+    const pack = docs.map((d, i) => ({ id: d.id, name: d.name, dirty: !!d.dirty, curLayer: d.curLayer, layers: d.layers, blocks: d.blocks, ...(d.setup ? { setup: d.setup } : {}), layouts: (d.layouts || []).map(L => ({ name: L.name, paper: L.paper, orient: L.orient, init: !!L.init, ents: L.ents })), space: d.space ?? -1, ...(d.cons && d.cons.length ? { cons: d.cons } : {}),
       entities: i === curDoc && bedit ? bedit.main : d.entities }));
     localStorage.setItem(KEY, JSON.stringify({ docs: pack, cur: curDoc }));
   } catch (e) { /* 저장 공간 부족 등은 무시 */ }
@@ -7718,8 +7935,11 @@ function sanitize(data) {
   if (!ls.some(l => l.name === "0")) ls.unshift({ name: "0", color: 7, on: true, frozen: false, locked: false });
   const cl = data && ls.some(l => l.name === data.curLayer && !l.frozen) ? data.curLayer : "0";
   for (const e of ents) if (!ls.some(l => l.name === e.layer)) e.layer = "0";
+  const lo = data && Array.isArray(data.layouts) ? data.layouts.filter(L => L && typeof L.name === "string" && L.name).map(L => ({ name: L.name, paper: PAPERS[L.paper] ? L.paper : "A3", orient: L.orient === "세로" ? "세로" : "가로", init: !!L.init,
+    ents: Array.isArray(L.ents) ? L.ents.filter(e => e && typeof e.id === "number" && CAD.TYPES[e.type] && CAD.TYPES[e.type].valid(e) && (e.type !== "insert" || Object.prototype.hasOwnProperty.call(bl, e.name))).map(e => ls.some(l => l.name === e.layer) ? e : { ...e, layer: "0" }) : [] })) : [];
+  const sp = data && Number.isInteger(data.space) && data.space >= 0 && data.space < lo.length ? data.space : -1;
   const cs = data && Array.isArray(data.cons) ? data.cons.filter(c => c && CONS_LABEL[c.t] && Array.isArray(c.ids) && c.ids.every(id => ents.some(e => e.id === id && e.type === "line"))) : [];
-  return { entities: ents, layers: ls, curLayer: cl, blocks: bl, cons: cs };
+  return { entities: ents, layers: ls, curLayer: cl, blocks: bl, cons: cs, ...(lo.length ? { layouts: lo } : {}), space: sp };
 }
 function load() {
   let data = null;
@@ -7749,7 +7969,7 @@ async function download(name, data, type) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   log(`${name} 로 내보냈습니다.`);
 }
-const exportEnts = () => bedit ? bedit.main : entities; // 블록 편집기 안에서도 원래 도면을 내보냄
+const exportEnts = () => bedit ? bedit.main : getModel(); // 블록 편집기 안에서도 원래 도면을 내보냄
 function docName() { return (docs[curDoc] && docs[curDoc].name) || "drawing"; }
 function exportAs(kind) {
   const ents = exportEnts(), n = docName();
@@ -7764,13 +7984,15 @@ const defaultSetup = () => ({ paper: "A4", orient: "가로", area: "범위", sca
 function curSetup() { const d = docs[curDoc]; if (!d) return defaultSetup(); if (!d.setup) d.setup = defaultSetup(); return d.setup; }
 // 한 도면을 용지 캔버스로 (ents·layers·blocks를 잠시 바꿔 그림)
 function plotCanvas(setup, src) {
-  const S = { ...defaultSetup(), ...setup }, [pw0, ph0] = PAPERS[S.paper] || PAPERS.A4, land = S.orient === "가로", pw = land ? pw0 : ph0, ph = land ? ph0 : pw0;
+  const S = { ...defaultSetup(), ...setup }; if (space >= 0 && !src && layouts[space]) { S.paper = layouts[space].paper; S.orient = layouts[space].orient; }
+  const [pw0, ph0] = PAPERS[S.paper] || PAPERS.A4, land = S.orient === "가로", pw = land ? pw0 : ph0, ph = land ? ph0 : pw0;
   const pxmm = S.dpi / 25.4, PW = Math.round(pw * pxmm), PH = Math.round(ph * pxmm), margin = 10 * pxmm;
   const saved = { ctx, view: { ...view }, colors: { ...colors }, entities, layers, blocks, sel: new Set(selected), lwtOn, W, H, dashScale, plotMono, plotLw };
   if (src) { entities = src.entities; layers = src.layers; setBlocks(src.blocks || {}); }
   // 플롯 영역 (카메라 좌표)
   let box;
-  if (S.area === "화면") { const a = s2w({ x: 0, y: 0 }), b = s2w({ x: saved.W, y: saved.H }); box = [a, b].map(p => (is3D() ? cam(p) : p)); box = { x0: Math.min(box[0].x, box[1].x), x1: Math.max(box[0].x, box[1].x), y0: Math.min(box[0].y, box[1].y), y1: Math.max(box[0].y, box[1].y) }; }
+  if (space >= 0 && !src && !msVp && (S.area === "범위" || S.area === "배치")) { const [lw, lh] = paperSize(layouts[space]); box = { x0: 0, x1: lw, y0: 0, y1: lh }; S.scale = "비율"; S.scaleN = 1; }
+  else if (S.area === "화면") { const a = s2w({ x: 0, y: 0 }), b = s2w({ x: saved.W, y: saved.H }); box = [a, b].map(p => (is3D() ? cam(p) : p)); box = { x0: Math.min(box[0].x, box[1].x), x1: Math.max(box[0].x, box[1].x), y0: Math.min(box[0].y, box[1].y), y1: Math.max(box[0].y, box[1].y) }; }
   else if (S.area === "윈도우" && S.win) box = { x0: Math.min(S.win[0].x, S.win[1].x), x1: Math.max(S.win[0].x, S.win[1].x), y0: Math.min(S.win[0].y, S.win[1].y), y1: Math.max(S.win[0].y, S.win[1].y) };
   else if (S.area === "한계" && drawLimits) box = { x0: drawLimits.x0, x1: drawLimits.x1, y0: drawLimits.y0, y1: drawLimits.y1 };
   else { const P = entities.filter(e => isVisible(e)).flatMap(pts3).map(p => (is3D() ? cam(p) : p)); if (!P.length) { restorePlot(saved); return null; }
@@ -7889,6 +8111,7 @@ function openPlotDlg(mode) {
 }
 function readPlotDlg() {
   const S = curSetup();
+  if (space >= 0 && layouts[space]) { layouts[space].paper = $("pl-paper").value; layouts[space].orient = $("pl-orient").value; }
   Object.assign(S, { paper: $("pl-paper").value, orient: $("pl-orient").value, area: $("pl-area").value, scale: $("pl-scale").value === "맞춤" ? "맞춤" : "비율",
     scaleN: Math.max(1e-6, +$("pl-scalen").value || 1), style: $("pl-style").value, lw: $("pl-lw").checked, dpi: +$("pl-dpi").value || 150, device: $("pl-device").value });
   return S;
@@ -7981,12 +8204,13 @@ Object.assign(CAD, {
   _exportEntities: () => JSON.parse(JSON.stringify(exportEnts())),
   _acquire: p => { acquirePoint(p); render(); },
   _fileMode: m => { fileMode = m; },
+  spaceInfo: () => ({ space, ms: msVp, layouts: layouts.map(L => L.name), model: getModel().length, paper: space >= 0 ? curPaper().length : 0 }), _paper: () => JSON.parse(JSON.stringify(curPaper() || [])),
   hitTestAt: p => { const e = hitTest(p); return e ? e.id : null; }, vportCount: () => vports ? vports.length : 1,
   draft: () => ({ snapOn, orthoOn, polarOn, polarInc, otrackOn, dynOn, gridOn, gridSpacing, snapGridOn, snapSpacing, osnap: [...osnapModes], ucs: { ...ucs } }),
   _draft(o) { if ("polarInc" in o) polarInc = o.polarInc; if ("osnap" in o) osnapModes = new Set(o.osnap); if ("polarOn" in o) setPolar(o.polarOn); if ("otrackOn" in o) setOtrack(o.otrackOn); if ("snapOn" in o) setSnap(o.snapOn); },
   _setEntitiesKeep(list) { selected.clear(); entities = JSON.parse(JSON.stringify(list)); nextId = entities.reduce((m, e) => Math.max(m, e.id + 1), nextId); save(); render(); },
   boxSelect: (wa, wb) => boxSelectScreen(w2s(wa), w2s(wb)),
-  _setEntities(list) { selected.clear(); if (!list.length) { setBlocks({}); layers = [{ name: "0", color: 7, on: true, frozen: false, locked: false }]; curLayer = "0"; refreshLayerUI(); } entities = JSON.parse(JSON.stringify(list)); nextId = entities.reduce((m, e) => Math.max(m, e.id + 1), 1); save(); render(); },
+  _setEntities(list) { if (space >= 0) setSpace(-1); selected.clear(); if (!list.length) { setBlocks({}); layers = [{ name: "0", color: 7, on: true, frozen: false, locked: false }]; curLayer = "0"; refreshLayerUI(); } entities = JSON.parse(JSON.stringify(list)); nextId = entities.reduce((m, e) => Math.max(m, e.id + 1), 1); save(); render(); },
 });
 window.CAD = CAD;
 </script>
