@@ -932,7 +932,7 @@ const near = (a, b, e = 1e-9) => Math.abs(a - b) < e;
   await go(['MEASURERAD', { pick: { x: 1, y: 0 } }]);
   ok((await ev(() => CAD.log())).slice(-1)[0] === '반지름 = 1, 지름 = 2', 'measure radius');
   await go(['ID', '1,2']);
-  ok((await ev(() => CAD.log())).slice(-1)[0] === 'X = 1  Y = 2', 'ID');
+  ok((await ev(() => CAD.log())).slice(-1)[0] === 'X = 1.0000  Y = 2.0000', 'ID');
   await set([L0, { id: 2, type: 'circle', cx: 0, cy: 9, r: 1 }]);
   await go(['SELECTALL']);
   ok((await ev(() => CAD.selected())).length === 2, 'SELECTALL');
