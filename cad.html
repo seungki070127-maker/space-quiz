@@ -2749,7 +2749,7 @@ function render() {
 }
 function vpAt(x, y) { if (!vports) return; const k = vports.findIndex(v => x >= v.x * W && x <= (v.x + v.w) * W && y >= v.y * H && y <= (v.y + v.h) * H);
   if (k >= 0 && k !== activeVp) { vports[activeVp].view = { ...view }; activeVp = k; Object.assign(view, vports[k].view); render(); } }
-// 2D 모눈: X/Y 간격 · 주 눈금선 · 적응형 · 한계 밖 표시 · 스냅 기준점/각도 · 등각
+// 2D 모눈: X/Y 간격 · 주 눈금선 · 적응형 · 한계 밖 표시 (등각 제도·스냅 각도와 관계없이 기본 배경 유지)
 function gridSteps() {
   if (!(gridSpacing > 0)) { const st = gridStep(); return { sx: st, sy: st }; }
   let sx = gridSpacing, sy = gridSpacingY || gridSpacing; const mul = gridMajor > 1 ? gridMajor : 5;
@@ -2764,26 +2764,13 @@ function drawGrid2D() {
   if (!gridBeyond && limits) { const a = w2s({ x: limits.x0, y: limits.y0 }), b = w2s({ x: limits.x1, y: limits.y1 }); ctx.beginPath(); ctx.rect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y)); ctx.clip(); }
   const cs = [{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: H }, { x: 0, y: H }].map(s2w);
   const line = (p, q) => { const a = w2s(p), b = w2s(q); if (Math.abs(a.x - b.x) < 1e-6) { const X = Math.round(a.x) + 0.5; ctx.moveTo(X, a.y); ctx.lineTo(X, b.y); } else if (Math.abs(a.y - b.y) < 1e-6) { const Y = Math.round(a.y) + 0.5; ctx.moveTo(a.x, Y); ctx.lineTo(b.x, Y); } else { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); } };
-  if (isoOn) { // 등각 모눈: 30° · 90° · 150° 세 방향
-    const d = st.sy * Math.cos(Math.PI / 6), R = Math.hypot(W, H) / view.scale;
-    for (const pass of [0, 1]) { ctx.strokeStyle = pass ? colors.grid2 : colors.grid; ctx.beginPath();
-      for (const deg of [30, 90, 150]) { const t = deg * Math.PI / 180, u = { x: Math.cos(t), y: Math.sin(t) }, n = { x: -u.y, y: u.x };
-        const ks = cs.map(p => ((p.x - snapBase.x) * n.x + (p.y - snapBase.y) * n.y) / d), k0 = Math.floor(Math.min(...ks)), k1 = Math.ceil(Math.max(...ks));
-        if (k1 - k0 > 1500) continue;
-        const mid = s2w({ x: W / 2, y: H / 2 });
-        for (let k = k0; k <= k1; k++) { if ((M > 1 && Math.abs(k) % M === 0) !== !!pass) continue;
-          const o = { x: snapBase.x + n.x * k * d, y: snapBase.y + n.y * k * d }, tm = (mid.x - o.x) * u.x + (mid.y - o.y) * u.y;
-          line({ x: o.x + u.x * (tm - R), y: o.y + u.y * (tm - R) }, { x: o.x + u.x * (tm + R), y: o.y + u.y * (tm + R) }); } }
-      ctx.stroke(); }
-    ctx.restore(); return;
-  }
-  const gs = cs.map(gU), x0 = Math.min(...gs.map(p => p.x)), x1 = Math.max(...gs.map(p => p.x)), y0 = Math.min(...gs.map(p => p.y)), y1 = Math.max(...gs.map(p => p.y));
+  const gs = cs.map(toU), x0 = Math.min(...gs.map(p => p.x)), x1 = Math.max(...gs.map(p => p.x)), y0 = Math.min(...gs.map(p => p.y)), y1 = Math.max(...gs.map(p => p.y));
   const { sx, sy } = st;
   if ((x1 - x0) / sx > 3000 || (y1 - y0) / sy > 3000) { ctx.restore(); return; }
   for (const pass of [0, 1]) {
     ctx.strokeStyle = pass ? colors.grid2 : colors.grid; ctx.beginPath();
-    for (let i = Math.floor(x0 / sx); i * sx <= x1; i++) { if ((Math.abs(i) % M === 0) !== !!pass) continue; line(gW({ x: i * sx, y: y0 }), gW({ x: i * sx, y: y1 })); }
-    for (let j = Math.floor(y0 / sy); j * sy <= y1; j++) { if ((Math.abs(j) % M === 0) !== !!pass) continue; line(gW({ x: x0, y: j * sy }), gW({ x: x1, y: j * sy })); }
+    for (let i = Math.floor(x0 / sx); i * sx <= x1; i++) { if ((Math.abs(i) % M === 0) !== !!pass) continue; line(toW({ x: i * sx, y: y0 }), toW({ x: i * sx, y: y1 })); }
+    for (let j = Math.floor(y0 / sy); j * sy <= y1; j++) { if ((Math.abs(j) % M === 0) !== !!pass) continue; line(toW({ x: x0, y: j * sy }), toW({ x: x1, y: j * sy })); }
     ctx.stroke();
   }
   ctx.restore();
