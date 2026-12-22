@@ -294,6 +294,10 @@ const near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
   ok((await ev(() => CAD.docs())).length === nd, 'opening the sample again reuses its tab');
   await page.goto('about:blank'); await page.goto(URL); await ev(() => localStorage.clear()); await page.goto('about:blank'); await page.goto(URL + '#boat');
   ok(await ev(() => CAD.currentDoc()) === '나무 보트 4면도', '#boat link opens the drawing');
+  ok(await ev(() => !CAD.layers().some(l => l.name === '밧줄') && !JSON.stringify(CAD.entities()).includes('밧줄')), 'boat has no rope');
+  await ev(() => { CAD._addLayer('밧줄'); CAD.run('L'); CAD.run('0,0'); CAD.run('5,5'); CAD.run(''); location.hash = ''; });
+  await ev(() => { location.hash = '#boat'; }); await page.waitForTimeout(100);
+  ok(await ev(() => CAD.docs().includes('나무 보트 4면도 (이전)') && CAD.currentDoc() === '나무 보트 4면도'), 'edited older sample is kept, new one opens');
 
   ok(errors.length === 0, 'no page errors ' + errors.join(' | '));
   await browser.close();
