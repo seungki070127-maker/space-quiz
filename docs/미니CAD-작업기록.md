@@ -223,3 +223,47 @@
 - 주석 모니터는 "정의점이 객체 위에 있는지"로 판단함(AutoCAD처럼 객체와 연결 정보를 따로 저장하지 않음). 각도 치수는 검사하지 않음.
 - 작업공간은 리본 탭 묶음만 바꿈(패널 배치·도구막대는 그대로). AutoCAD에 없는 "모든 도구"를 기본으로 둠.
 - 하드웨어 가속은 브라우저가 처리하므로 그래픽 성능 창에는 해상도와 3D 면 정렬만 있음.
+
+## 9. AutoCAD · 미니 CAD 같이 그리기 — 소방서 북카페 예제 (2026-12-22)
+
+### 요청
+- 사용자가 AutoCAD 2025 화면(`AutoCAD-FY25_Fire-Station-Book-Cafe_01_3D.dwg`: 벽돌 정면도 · SE 등각 숨김 뷰포트 · 도면층 17개)을 보내며 "오토캐드와 미니캐드 둘 다로 작업해서 사진과 같은 결과물을 만들고, 사용한 도구 종류를 정리하고, 다른 점·안 되는 점을 알려 달라"고 함.
+
+### 한 일
+- `examples/bookcafe/`
+  - `make-script.js`: 생성기.
+  - `bookcafe.scr`: 공용 스크립트 315줄.
+  - `minicad-result.png`, `minicad-layers.png`: 미니 CAD 결과.
+  - `bookcafe-minicad.dxf`: DXF 내보내기.
+  - `README.md`: 사용한 도구표와 다른 점.
+- 같은 스크립트를 두 프로그램에서 쓰려고 미니 CAD에 AutoCAD 명령행 형식을 더함.
+  - 명령: `-LAYER`, `COLOR`/`-COLOR`, `-HATCH`, `-ARRAY`, `-BLOCK`, `-INSERT`, `-VPORTS`, `CVPORT`(ID 2부터).
+  - `-VIEW`는 영문 이름(SEISO 등)을 받음.
+  - 시스템 변수: SETVAR와 OSMODE·DYNMODE·CLAYER·CECOLOR·HPNAME 등. 이름만 입력해도 됨.
+- 색상을 1~9에서 오토캐드 색상표(ACI) 1~255로 늘림.
+- 해치 패턴을 `.pat` 형식(원점·줄 이동·대시)으로 바꿈.
+  - 추가: AR-B816, AR-BRSTD, BRICK, SQUARE, DOTS, ANSI32.
+  - DASH는 진짜 파선이 됨.
+- 해치 경계에서 블록 안의 닫힌 객체도 섬으로 인식함.
+- 객체 선택에서 W·C 창(두 점)과 x,y 점 선택을 받음.
+- 좌표 입력:
+  - `#x,y` 절대 좌표.
+  - BOX 등 3D 기본체에서 `x,y,z`의 Z = 밑면 높이.
+  - 명령 앞 `_`·`.`는 무시.
+- 스크립트 실행을 `runScriptText`로 분리함.
+  - TEXT 내용은 공백을 포함해 줄 끝까지 받고, 한 줄 뒤 끝냄.
+  - 테스트용으로 `CAD.runScript`를 둠.
+- 도움말에 "오토캐드 명령행 형식" 절을 추가함.
+
+### 테스트
+- `tests/cad3.test.js`에 17번 묶음(-LAYER, ACI, -BLOCK/-INSERT, -ARRAY, -HATCH 섬·벽돌, 스크립트 TEXT, BOX z, -VPORTS/CVPORT/-VIEW/VSCURRENT, OSMODE)을 추가함.
+- 세 테스트 파일 모두 통과.
+
+### 다른 점 · 안 되는 점 (README에 자세히)
+- AutoCAD를 이 환경에서 직접 실행하지 못했음. CVPORT 번호, TEXT 끝내기, WEDGE 방향은 AutoCAD에서 확인이 필요함.
+- 해치:
+  - 문자를 섬으로 보지 않음.
+  - 경계는 닫힌 객체 하나씩만 찾음.
+  - DXF에서는 선 묶음으로 저장됨.
+- 3D는 매스 수준이고 메시 기반임. VSCURRENT가 모든 뷰포트에 함께 적용됨.
+- 뷰포트별 도면층 동결이 없음. 도면층 관리자가 떠 있는 창임. AI 어시스턴트는 없음.
