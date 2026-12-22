@@ -71,8 +71,8 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 #startpage .acts{display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:1.5rem}
 #startpage .acts button{padding:.6rem 1.2rem;font-size:15px}
 #startpage h3{font-size:1rem;color:var(--muted);margin:1rem 0 .5rem}
-#startpage .recent{display:grid;grid-template-columns:repeat(auto-fill,minmax(12rem,1fr));gap:.6rem}
-#startpage .recent button{text-align:left;padding:.8rem;min-height:4rem}
+#startpage :is(.recent,.samples){display:grid;grid-template-columns:repeat(auto-fill,minmax(12rem,1fr));gap:.6rem}
+#startpage :is(.recent,.samples) button{text-align:left;padding:.8rem;min-height:4rem}
 /* 패널 펼치기 */
 .ptitle{display:block;width:100%;border:none;border-top:1px solid var(--line);border-radius:0;background:transparent}
 button.ptitle[aria-expanded]::after{content:" ▾";font-size:10px}
@@ -340,6 +340,8 @@ body.clean>header,body.clean>#ribbon,body.clean>#doctabs{display:none}
     </div>
     <h3>최근 문서</h3>
     <div class="recent"></div>
+    <h3>예제 도면</h3>
+    <div class="samples" id="samples"></div>
   </section>
   <section id="help" hidden aria-label="도움말">
     <h2>그리기</h2>
@@ -8782,6 +8784,225 @@ function renderDocTabs() {
 }
 document.querySelector("[data-start]").addEventListener("click", () => { if (cmd) esc(); showStart(true); });
 
+/* ===== 예제 도면: 나무 보트 4면도 (단위 mm) =====
+   선체를 식으로 정한 뒤 위·옆·앞·뒤로 투영하므로 네 면의 치수가 서로 맞습니다.
+   x: 고물(-) → 뱃머리(+), y: 좌현(+) / 우현(-), z: 용골 윗면이 0 */
+function buildBoat() {
+  const ents = [], P = (x, y) => ({ x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 });
+  const add = (layer, e) => { ents.push({ ...e, id: ents.length + 1, layer }); };
+  const layers = [["0", 7], ["채색", 34, { transp: 72 }], ["나뭇결", 35, { lw: 0.09, transp: 35 }], ["판자", 32, { lw: 0.25 }], ["외형", 7, { lw: 0.5 }], ["밧줄", 42, { lw: 0.25 }],
+    ["숨은선", 8, { lw: 0.18, ltype: "HIDDEN" }], ["중심선", 1, { lw: 0.13, ltype: "CENTER" }], ["치수", 150, { lw: 0.18 }], ["문자", 7, { lw: 0.25 }], ["도면틀", 7, { lw: 0.35 }]]
+    .map(([name, color, o]) => ({ name, color, on: true, frozen: false, locked: false, ...o }));
+
+  /* --- 선형 --- */
+  const HALF = 1800, KEEL = 50, POST = 60, END = HALF - POST, BEAM = 700, RAIL = 85, RW = 65, STRAKES = 7, HEAD = 120;
+  const sheer = u => 600 + 200 * u * u, hz = t => t ** 1.7, plan = u => 1 - Math.abs(u) ** 2.3;
+  const hull = (u, t) => ({ x: u * (END - 430 * (1 - t) ** 2), y: 35 + 645 * plan(u) * (1 - (1 - t) ** 1.8), z: sheer(u) * hz(t) });
+  const span = (a, b, n, f) => Array.from({ length: n + 1 }, (_, i) => f(a + (b - a) * i / n));
+  const uAt = x => x / END, half = u => hull(u, 1).y;
+  // 높이 z에서의 선체 반폭 (바닥널 윤곽)
+  const at = (u, z) => hull(u, Math.min(1, z / sheer(u)) ** (1 / 1.7));
+  const LASH = [-1230, -760, -180, 420, 880, 1300], RIBS = [-1230, -760, -180, 420, 880, 1300];
+  const SEATS = [{ x: -820, w: 230 }, { x: 560, w: 260 }], SEATZ = 420, SOLEZ = 150;
+
+  /* --- 가려진 선 지우기: 위에 놓인 것부터 그리고, 아래 것은 위의 영역에서 잘라 냄 --- */
+  const inside = (p, L) => { let c = false; for (let i = 0, j = L.length - 1; i < L.length; j = i++) { const a = L[i], b = L[j];
+    if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; };
+  function sheet(ox, oy) {
+    const masks = [], fills = [];
+    const T = p => P(ox + p.x, oy + p.y), hid = p => masks.some(m => inside(p, m));
+    const emit = (layer, pts, closed, extra) => { if (pts.length > 1) add(layer, { type: "pline", pts: pts.map(T), closed: !!closed, ...extra }); };
+    const line = (layer, pts, closed, extra) => {
+      const src = closed ? [...pts, pts[0]] : pts, near = masks.length && src.some((p, i) => hid(p) || (i && span(0, 1, 40, k => ({ x: src[i - 1].x + (p.x - src[i - 1].x) * k, y: src[i - 1].y + (p.y - src[i - 1].y) * k })).some(hid)));
+      if (!near) return emit(layer, pts, closed, extra);
+      let run = hid(src[0]) ? [] : [src[0]];
+      for (let i = 1; i < src.length; i++) {
+        const a = src[i - 1], b = src[i], q = k => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }), n = Math.max(2, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 8));
+        for (let s = 1; s <= n; s++) { const h0 = hid(q((s - 1) / n)), h1 = hid(q(s / n));
+          if (h0 !== h1) { let lo = (s - 1) / n, hi = s / n; for (let r = 0; r < 14; r++) { const m = (lo + hi) / 2; if (hid(q(m)) === h0) lo = m; else hi = m; }
+            if (h1) { run.push(q(lo)); emit(layer, run, false, extra); run = []; } else run = [q(hi)]; } }
+        if (!hid(b)) run.push(b);
+      }
+      emit(layer, run, false, extra);
+    };
+    const area = (layer, pts, color) => { line(layer, pts, true); if (color) fills.push({ pts, color }); };
+    const mask = pts => masks.push(pts);
+    // 밧줄: 나란한 두 줄과 꼬임 무늬
+    const rope = (c, w = 26, loop = false) => {
+      const pts = []; for (let i = 0; i + (loop ? 0 : 1) < c.length; i++) for (let k = 0; k < 6; k++) { // 캣멀-롬으로 부드럽게
+        const g = j => loop ? c[(j + c.length) % c.length] : c[Math.max(0, Math.min(c.length - 1, j))], [p0, p1, p2, p3] = [g(i - 1), g(i), g(i + 1), g(i + 2)], s = k / 6;
+        const f = a => 0.5 * (2 * p1[a] + (p2[a] - p0[a]) * s + (2 * p0[a] - 5 * p1[a] + 4 * p2[a] - p3[a]) * s * s + (3 * p1[a] - p0[a] - 3 * p2[a] + p3[a]) * s ** 3);
+        pts.push({ x: f(0), y: f(1) }); }
+      pts.push(loop ? pts[0] : { x: c.at(-1)[0], y: c.at(-1)[1] });
+      const side = k => pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], L = Math.hypot(b.x - a.x, b.y - a.y) || 1; return { x: p.x - (b.y - a.y) / L * k, y: p.y + (b.x - a.x) / L * k }; });
+      const l = side(w / 2), r = side(-w / 2);
+      line("밧줄", l); line("밧줄", r); if (!loop) { line("밧줄", [l[0], r[0]]); line("밧줄", [l.at(-1), r.at(-1)]); }
+      let d = 0; for (let i = 1; i < pts.length; i++) { const L = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y); d += L; if (d > w * 0.9) { d = 0; line("밧줄", [r[i - 1], l[i]]); } }
+      const hit = []; for (let i = 1; i < pts.length; i++) hit.push([l[i - 1], l[i], r[i], r[i - 1]]);
+      fills.push({ quads: hit, color: 42 }); return () => hit.forEach(mask);
+    };
+    return { line, area, mask, rope, T, fills };
+  }
+  // 채색은 맨 뒤에 깔리도록 모아 두었다가 앞쪽에 넣음
+  const allFills = [], flush = (S, base) => { allFills.push(...base.map(f => ({ loops: f.loops.map(L => L.map(S.T)), color: f.color }))); };
+  // 나뭇결: 항상 같은 모양이 나오는 난수
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const arrow = (x, y, v, o = {}) => add("문자", { type: "text", x, y, h: 70, value: v, ...o });
+  const dim = (kind, p1, p2, loc) => add("치수", { type: "dim", kind, p1: P(p1.x, p1.y), p2: P(p2.x, p2.y), loc: P(loc.x, loc.y), h: 60 });
+  const center = (a, b) => add("중심선", { type: "line", x1: a[0], y1: a[1], x2: b[0], y2: b[1], ltscale: 100 });
+  const title = (x, y, name, sub) => { add("문자", { type: "text", x, y, h: 130, value: name, align: "center" }); add("문자", { type: "text", x, y: y - 110, h: 65, value: sub, align: "center" });
+    const w = 420; add("문자", { type: "line", x1: x - w, y1: y - 30, x2: x + w, y2: y - 30, lw: 0.5 }); };
+  const note = (p, q, v) => add("치수", { type: "leader", pts: [P(...p), P(...q)], value: v, h: 60 });
+
+  /* 1. 평면도 (위에서 봄) */
+  const PX = 0, PY = 1870; {
+    const S = sheet(PX, PY), N = 60, U = 0.985;
+    const edge = (off, s, a = -U, b = U) => span(a, b, N, u => ({ x: hull(u, 1).x, y: s * Math.max(0, half(u) + off) }));
+    const ring = off => [...edge(off, 1), ...edge(off, -1).reverse()], outer = ring(20), inner = ring(20 - RW);
+    // 고물 기둥 머리와 밧줄 (맨 위)
+    const box = (x0, y0, x1, y1) => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
+    const ropeMain = S.rope([[-1745, 0], [-1560, 60], [-1330, 40], [-1100, -60], [-900, -40], [-700, 60], [-480, 120], [-330, 60], [-290, -70], [-150, -150], [60, -140], [150, -30], [90, 90], [-60, 110], [-150, 10], [-70, -70], [20, -40]]);
+    ropeMain();
+    S.rope([[1640, -40], [1580, -110], [1660, -150], [1740, -90], [1700, -10], [1610, 10], [1570, -60]])();
+    const cap = box(-HALF, -75, -1680, 75); S.area("외형", cap); S.mask(cap); S.line("판자", box(-1780, -55, -1700, 55), true);
+    const stem = box(1690, -35, HALF, 35); S.area("외형", stem); S.mask(stem);
+    for (const x of LASH) for (const s of [1, -1]) { const u = uAt(x), y = half(u) + 20, m = (half(u + 0.01) - half(u - 0.01)) / (0.02 * END) * s;
+      const q = [-30, 30].flatMap(d => [[d, 8], [d, -RW - 8]]).map(([d, k]) => ({ x: x + d, y: s * (y + k) + m * d })), L = [q[0], q[1], q[3], q[2]];
+      S.area("밧줄", L); for (const d of [-10, 10]) S.line("밧줄", [{ x: x + d, y: s * (y + 8) + m * d }, { x: x + d, y: s * (y - RW - 8) + m * d }]);
+      S.mask(L); S.fills.push({ pts: L, color: 42 }); }
+    S.line("외형", outer, true); S.line("외형", inner, true);
+    S.line("판자", ring(20 - RW * 0.62), true);
+    // 뱃전 이음매
+    for (const x of [-1000, 150, 1100]) for (const s of [1, -1]) S.line("판자", [{ x: x - 40, y: s * (half(uAt(x - 40)) + 20) }, { x: x + 40, y: s * (half(uAt(x + 40)) + 20 - RW) }]);
+    // 뱃전 아래는 모두 안쪽 윤곽 안에서만 보임
+    S.mask([...outer.slice(0, N + 1), ...inner.slice(0, N + 1).reverse()]); S.mask([...outer.slice(N + 1), ...inner.slice(N + 1).reverse()]);
+    for (const { x, w } of SEATS) { const y = x0 => half(uAt(x0)) - 20, L = [{ x: x - w / 2, y: -y(x - w / 2) }, { x: x + w / 2, y: -y(x + w / 2) }, { x: x + w / 2, y: y(x + w / 2) }, { x: x - w / 2, y: y(x - w / 2) }];
+      S.line("외형", L, true); S.line("판자", [{ x: x + 10, y: -y(x) }, { x: x + 10, y: y(x) }]);
+      for (let i = 0; i < 9; i++) { const gx = x - w / 2 + 18 + rnd() * (w - 36), y0 = -y(x) + 60 + rnd() * (y(x) * 1.2), l = 150 + rnd() * 350; S.line("나뭇결", span(0, 1, 6, k => ({ x: gx + Math.sin(k * 5 + i) * 6, y: Math.min(y(x) - 50, y0 + l * k) }))); }
+      S.mask(L); S.fills.push({ pts: L, color: 30 }); }
+    for (const x of RIBS) for (const s of [1, -1]) { const u = uAt(x), a = half(u) - 45, b = at(u, SOLEZ).y; if (a - b > 25) { const L = box(x - 22, s * b, x + 22, s * a); S.area("판자", L); S.mask(L); } }
+    // 바닥널 (길이 방향 판자)
+    const SU = 0.9, sole = [...span(-SU, SU, 40, u => ({ x: at(u, SOLEZ).x, y: at(u, SOLEZ).y })), ...span(SU, -SU, 40, u => ({ x: at(u, SOLEZ).x, y: -at(u, SOLEZ).y }))];
+    S.line("외형", sole, true, { lw: 0.35 });
+    const soleX = y => { let lo = 0, hi = SU; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (at(m, SOLEZ).y > y) lo = m; else hi = m; } return at(lo, SOLEZ).x; };
+    for (let y = -420; y <= 420; y += 105) { const X = soleX(Math.abs(y)); if (X > 100) { S.line("판자", [{ x: -X, y }, { x: X, y }]);
+      for (let i = 0; i < 5; i++) { const x0 = -X * 0.9 + rnd() * X * 1.5, yy = y + 25 + rnd() * 55, l = 200 + rnd() * 400; if (soleX(Math.abs(yy) + 12) > x0 + l && soleX(Math.abs(yy) + 12) > -x0) S.line("나뭇결", span(0, 1, 8, k => ({ x: x0 + l * k, y: yy + Math.sin(k * 6 + i) * 7 }))); } } }
+    // 안쪽 외판 (바닥널 위로 보이는 이음선)
+    for (let j = 3; j < STRAKES; j++) for (const s of [1, -1]) S.line("판자", span(-0.97, 0.97, N, u => { const h = hull(u, j / STRAKES), f = at(u, SOLEZ); return { x: h.x, y: s * Math.max(Math.min(h.y, half(u) - 45), f.y) }; }));
+    flush(S, [{ loops: [outer], color: 34 }, { loops: [sole], color: 32 }, { loops: [cap], color: 36 }, { loops: [stem], color: 36 }, ...S.fills.map(f => ({ loops: f.quads || [f.pts], color: f.color }))]);
+    center([PX - 2000, PY], [PX + 2000, PY]); center([PX, PY - 790], [PX, PY + 800]);
+    dim("h", { x: PX - HALF, y: PY }, { x: PX + HALF, y: PY }, { x: PX, y: PY + 1130 });
+    dim("v", { x: PX, y: PY - BEAM }, { x: PX, y: PY + BEAM }, { x: PX - 2050, y: PY });
+    for (const { x, w } of SEATS) dim("h", { x: PX + x - w / 2, y: PY + 600 }, { x: PX + x + w / 2, y: PY + 600 }, { x: PX + x, y: PY + 910 });
+    dim("h", { x: PX + SEATS[0].x + SEATS[0].w / 2, y: PY + 600 }, { x: PX + SEATS[1].x - SEATS[1].w / 2, y: PY + 600 }, { x: PX, y: PY + 910 });
+    note([PX + 1090, PY + 455], [PX + 1750, PY + 760], "① 뱃전"); note([PX + 620, PY - 200], [PX + 1500, PY - 720], "② 좌판"); note([PX + 1010, PY - 100], [PX + 1900, PY - 400], "③ 바닥널");
+    note([PX - 480, PY + 120], [PX - 1050, PY + 760], "⑦ 밧줄");
+    title(PX, PY - 960, "평면도", "위에서 본 모습");
+  }
+
+  /* 2. 측면도 (우현, 뱃머리가 오른쪽) */
+  const SX = 0, SY = -450; {
+    const S = sheet(SX, SY), N = 60, V = p => ({ x: p.x, y: p.z });
+    const prof = (s, off) => span(0, 1, 24, t => { const h = hull(s, t), g = hull(s, Math.min(1, t + 0.01)), d = hull(s, Math.max(0, t - 0.01)), L = Math.hypot(g.x - d.x, g.z - d.z) || 1; return { x: h.x + s * Math.abs(g.z - d.z) / L * off, y: h.z - Math.abs(g.x - d.x) / L * off }; });
+    const strake = (t, dz = 0) => span(-1, 1, N, u => { const h = hull(u, t); return { x: h.x, y: h.z + dz }; });
+    // 뱃머리 밧줄 고리 (뱃전에 감겨 늘어짐)
+    S.rope([[1690, 800], [1630, 840], [1560, 800], [1600, 740], [1690, 745], [1740, 800], [1690, 860], [1600, 850]])();
+    S.rope([[1700, 770], [1725, 600], [1715, 400], [1735, 230], [1700, 120], [1640, 150], [1650, 320], [1640, 520], [1650, 730]])();
+    for (const x of LASH) { const z = sheer(uAt(x)), m = (sheer(uAt(x) + 0.01) - sheer(uAt(x) - 0.01)) / (0.02 * END), L = [[-30, 10], [30, 10], [30, -RAIL - 10], [-30, -RAIL - 10]].map(([d, k]) => ({ x: x + d, y: z + k + m * d }));
+      S.area("밧줄", L); for (const d of [-10, 10]) S.line("밧줄", [{ x: x + d, y: z + 10 + m * d }, { x: x + d, y: z - RAIL - 10 + m * d }]); S.mask(L); S.fills.push({ pts: L, color: 42 }); }
+    // 선수재 · 고물 기둥
+    const stem = [...prof(1, 0), ...prof(1, POST).reverse()], stern = [...prof(-1, 0), { x: -END, y: 800 + HEAD }, { x: -HALF, y: 800 + HEAD }, ...prof(-1, POST).reverse()];
+    const cap = [{ x: -HALF, y: 800 + HEAD }, { x: -1680, y: 800 + HEAD }, { x: -1680, y: 865 + HEAD }, { x: -HALF, y: 865 + HEAD }];
+    S.area("외형", cap); S.mask(cap); S.area("외형", stem); S.area("외형", stern);
+    // 뱃전 띠
+    const top = strake(1), low = top.map(p => ({ x: p.x, y: p.y - RAIL })), rail = [...top, ...low.slice().reverse()];
+    S.line("외형", top); S.line("외형", low);
+    S.line("나뭇결", top.map((p, i) => ({ x: p.x, y: p.y - RAIL * (0.4 + 0.12 * Math.sin(i / 5)) })));
+    S.mask(stem); S.mask(stern); S.mask(rail);
+    // 외판 이음선 · 못 · 나뭇결
+    for (let j = 1; j < STRAKES; j++) S.line("판자", strake(j / STRAKES));
+    for (let j = 1; j <= STRAKES; j++) { const tm = (j - 0.5) / STRAKES;
+      for (const x of RIBS) { const h = hull(uAt(x), tm); if (h.z < sheer(uAt(x)) - RAIL - 12 && h.z > 20) add("판자", { type: "circle", cx: P(SX + h.x, 0).x, cy: P(0, SY + h.z).y, r: 7 }); }
+      for (let i = 0; i < 9; i++) { const u0 = -0.9 + rnd() * 1.55, l = 0.08 + rnd() * 0.2, t = (j - 0.8 + rnd() * 0.6) / STRAKES; S.line("나뭇결", span(0, 1, 10, k => { const h = V(hull(u0 + l * k, t)); return { x: h.x, y: h.y + Math.sin(k * 6 + i) * 4 }; })); }
+      const ub = -0.55 + ((j * 0.37) % 1) * 1.1; S.line("판자", [V(hull(ub, (j - 1) / STRAKES)), V(hull(ub, j / STRAKES))]); }
+    // 용골
+    const kx = END - 430, keel = [{ x: -kx, y: 0 }, { x: kx, y: 0 }, { x: kx, y: -POST }, { x: -kx, y: -POST }];
+    S.area("외형", keel);
+    // 안쪽 숨은선: 좌판, 바닥널
+    const H = (a, b, c, d) => add("숨은선", { type: "pline", closed: true, ltscale: 160, pts: [P(SX + a, SY + b), P(SX + c, SY + b), P(SX + c, SY + d), P(SX + a, SY + d)] });
+    for (const { x, w } of SEATS) H(x - w / 2, SEATZ - 35, x + w / 2, SEATZ);
+    add("숨은선", { type: "line", ltscale: 160, x1: P(SX - at(0.9, SOLEZ).x, 0).x, y1: SY + SOLEZ, x2: P(SX + at(0.9, SOLEZ).x, 0).x, y2: SY + SOLEZ });
+    const body = [...top, ...prof(1, 0).reverse(), ...prof(-1, 0)];
+    flush(S, [{ loops: [body], color: 34 }, { loops: [rail], color: 36 }, { loops: [stem], color: 36 }, { loops: [stern], color: 36 }, { loops: [keel], color: 36 }, { loops: [cap], color: 36 }, ...S.fills.map(f => ({ loops: f.quads || [f.pts], color: f.color }))]);
+    center([SX, SY - 200], [SX, SY + 860]);
+    dim("h", { x: SX - kx, y: SY - POST }, { x: SX + kx, y: SY - POST }, { x: SX, y: SY - 330 });
+    dim("h", { x: SX - HALF, y: SY + 700 }, { x: SX + HALF, y: SY + 700 }, { x: SX, y: SY - 520 });
+    dim("v", { x: SX - kx, y: SY - POST }, { x: SX - HALF, y: SY + 800 + HEAD + 65 }, { x: SX - 2050, y: SY });
+    dim("v", { x: SX + kx, y: SY - POST }, { x: SX + HALF, y: SY + 800 }, { x: SX + 2050, y: SY });
+    note([SX - 1100, SY + 330], [SX - 1000, SY + 1010], "④ 외판"); note([SX + 850, SY - 35], [SX + 1420, SY - 200], "⑤ 용골"); note([SX + 1622, SY + 180], [SX + 1000, SY + 1010], "⑥ 선수재");
+    title(SX, SY - 690, "측면도", "우현 · 뱃머리가 오른쪽");
+  }
+
+  /* 3·4. 정면도(뱃머리) · 배면도(고물) */
+  const endView = (X, bow) => {
+    const S = sheet(X, SY), m = bow ? -1 : 1, e = bow ? 1 : -1; // m: 우현(-y)이 놓이는 쪽
+    const c = (t, dz = 0) => s => span(0, 1, 40, k => { const h = hull(e * k, t); return { x: s * h.y, y: h.z + dz }; });
+    const box = (x0, y0, x1, y1) => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
+    if (bow) { const k = 1; // 우현 쪽은 뱃머리에서 볼 때 왼쪽
+      S.rope([[-60 * k, 830], [40, 870], [100, 810], [30, 760], [-80, 770], [-130, 820], [-60, 880], [30, 830]])();
+      S.rope([[-60, 770], [-95, 600], [-80, 400], [-110, 230], [-60, 120], [10, 170], [0, 340], [15, 540], [10, 750]])(); }
+    else S.rope([[-60, 850], [0, 835], [60, 850], [70, 875], [0, 862], [-70, 875]])();
+    const topZ = 800 + (bow ? 0 : HEAD), post = box(-35, -POST, 35, topZ), cap = box(-75, 800 + HEAD, 75, 865 + HEAD);
+    if (!bow) { S.area("외형", cap); S.mask(cap); }
+    S.area("외형", post); S.mask(post);
+    if (bow) { S.line("외형", cap, true, { lw: 0.25 }); S.line("외형", box(-35, 800, 35, 800 + HEAD), true, { lw: 0.25 }); } // 뒤쪽 고물 기둥
+    for (const x of LASH.filter(x => x * e > 0)) for (const s of [1, -1]) { const u = uAt(x), h = half(u), z = sheer(u), q = d => { const v = u + e * d / END; return { x: s * (half(v) + 20), y: sheer(v) }; }, a = q(-30), b = q(30);
+      const L = [{ x: a.x, y: a.y + 10 }, { x: b.x, y: b.y + 10 }, { x: b.x, y: b.y - RAIL - 10 }, { x: a.x, y: a.y - RAIL - 10 }]; if (h > 60 && z) { S.area("밧줄", L); S.mask(L); S.fills.push({ pts: L, color: 42 }); } }
+    const fillsRail = [];
+    for (const s of [1, -1]) { const top = span(0, 1, 40, k => ({ x: s * (half(k) + 20 * plan(k)), y: sheer(k) })), low = top.map(p => ({ x: p.x, y: p.y - RAIL })), L = [...top, ...low.slice().reverse()];
+      S.area("외형", L); S.mask(L); fillsRail.push(L); }
+    const mid = s => span(0, 1, 30, t => { const h = hull(0, t); return { x: s * h.y, y: h.z }; });
+    for (const s of [1, -1]) { S.line("외형", mid(s)); for (let j = 1; j < STRAKES; j++) S.line("판자", c(j / STRAKES)(s));
+      for (let j = 1; j <= STRAKES; j++) for (let i = 0; i < 3; i++) { const u0 = 0.15 + rnd() * 0.5, l = 0.1 + rnd() * 0.2, t = (j - 0.75 + rnd() * 0.5) / STRAKES; S.line("나뭇결", span(0, 1, 6, k => { const h = hull(e * (u0 + l * k), t); return { x: s * h.y, y: h.z }; })); } }
+    S.line("외형", [{ x: -35, y: 0 }, { x: 35, y: 0 }]);
+    add("숨은선", { type: "line", ltscale: 160, x1: P(X - at(0, SEATZ).y, 0).x, y1: SY + SEATZ, x2: P(X + at(0, SEATZ).y, 0).x, y2: SY + SEATZ });
+    add("숨은선", { type: "line", ltscale: 160, x1: P(X - at(0, SOLEZ).y, 0).x, y1: SY + SOLEZ, x2: P(X + at(0, SOLEZ).y, 0).x, y2: SY + SOLEZ });
+    const sh = s => span(0, 1, 40, k => ({ x: s * half(k), y: sheer(k) }));
+    flush(S, [{ loops: [[...mid(-1).slice().reverse(), ...mid(1), ...sh(1), ...sh(-1).reverse()]], color: 34 }, ...fillsRail.map(L => ({ loops: [L], color: 36 })), { loops: [post], color: 36 }, { loops: [cap], color: 36 }, ...S.fills.map(f => ({ loops: f.quads || [f.pts], color: f.color }))]);
+    center([X, SY - 200], [X, SY + 1130]);
+    dim("h", { x: X - BEAM, y: SY + 560 }, { x: X + BEAM, y: SY + 560 }, { x: X, y: SY - 330 });
+    const o = m * -1; dim("v", { x: X + o * 35, y: SY }, { x: X + o * hull(0, 1).y, y: SY + 600 }, { x: X + o * 860, y: SY });
+    title(X, SY - 690, bow ? "정면도" : "배면도", bow ? "뱃머리(앞)에서 본 모습" : "고물(뒤)에서 본 모습");
+  };
+  const EX = 2980; endView(EX, true); endView(-EX, false);
+
+  /* 도면틀 · 표제란 · 부재표 (A3 1:20) */
+  const W = 8000, Hh = 5540, FX = -W / 2, FY = -2050, R = (x0, y0, x1, y1, lw) => add("도면틀", { type: "pline", closed: true, pts: [P(x0, y0), P(x1, y0), P(x1, y1), P(x0, y1)], ...(lw ? { lw } : {}) });
+  R(FX, FY, FX + W, FY + Hh, 0.7);
+  arrow(0, FY + Hh - 260, "나무 보트 4면도", { h: 170, align: "center" });
+  const table = (x, y, cw, cells) => add("문자", { type: "table", x, y, cols: cells[0].length, cw, rh: 125, h: 58, cells });
+  table(FX + 150, FY + Hh - 350, 540, [["부재표", "", ""], ["번호·이름", "재료", "크기 (mm)"], ["① 뱃전", "참나무", "65 × 85"], ["② 좌판 2개", "소나무", "폭 230 · 260"], ["③ 바닥널", "소나무", "폭 105"], ["④ 외판 7단", "삼나무", "두께 15"],
+    ["⑤ 용골", "참나무", "70 × 60"], ["⑥ 선수재", "참나무", "70 × 60"], ["⑦ 밧줄", "마", "지름 26"]]);
+  table(FX + W - 150 - 4 * 620, FY + 150 + 4 * 125, 620, [["나무 보트", "", "", ""], ["축척", "1:20 (A3)", "단위", "mm"], ["전체 길이", "3,600", "최대 폭", "1,400"], ["투상법", "제3각법", "치수 기준", "사진 비례 추정"]]);
+  arrow(FX + 150, FY + 270, "사진에 치수가 없어 전체 길이를 3,600 mm로 가정하고 나머지는 비례로 정했습니다.", { h: 62 });
+  arrow(FX + 150, FY + 150, "실제로 제작할 때는 치수를 다시 확인하세요.", { h: 62 });
+
+  const fills = allFills.map(f => ({ type: "hatch", pattern: "SOLID", scale: 1, angle: 0, loops: f.loops, color: f.color, layer: "채색" }));
+  return { name: "나무 보트 4면도", layers, curLayer: "0", blocks: {}, setup: { paper: "A3", orient: "가로", area: "범위", scale: "비율", scaleN: 20, style: "acad", lw: true, dpi: 150, device: "PDF", win: null },
+    entities: [...fills, ...ents].map((e, i) => ({ ...e, id: i + 1 })) };
+}
+/* 예제 도면: 이미 열려 있으면 그 탭으로 가고, 없으면 새 탭으로 엶 */
+const SAMPLES = { boat: { title: "나무 보트 4면도", sub: "평면도 · 측면도 · 정면도 · 배면도", build: buildBoat } };
+function openSample(key) {
+  const S = Object.prototype.hasOwnProperty.call(SAMPLES, key) ? SAMPLES[key] : null; if (!S || bedit) return false;
+  const i = docs.findIndex(d => d.name === S.title);
+  if (i >= 0) { showStart(false); switchDoc(i); }
+  else { const d = S.build(); addDoc({ id: docSeq++, dirty: false, view: null, ...d }); log(`예제 도면 "${S.title}"을(를) 열었습니다.`); }
+  return true;
+}
+$("samples").replaceChildren(...Object.entries(SAMPLES).map(([k, s]) => { const b = el("button", { type: "button", "data-sample": k }, [el("strong", { text: s.title }), el("div", { text: s.sub })]); b.addEventListener("click", () => openSample(k)); return b; }));
+addEventListener("hashchange", () => openSample(location.hash.slice(1)));
+
 /* ===== 저장 / 내보내기 ===== */
 const KEY = "minicad.v1";
 save = () => {
@@ -9375,6 +9596,7 @@ new MutationObserver(() => { readColors(); render(); }).observe(document.documen
 new ResizeObserver(resize).observe(cv);
 resize();
 if (entities.length) zoomExtents();
+openSample(location.hash.slice(1)); // 주소 끝에 #boat 를 붙이면 예제 도면이 바로 열림
 log("위쪽 홈 리본 버튼을 누르거나 명령을 입력하세요. 예: L(선), PL(폴리선), C(원), A(호), REC(직사각형), EL(타원). 빈 곳을 드래그하면 선택됩니다.");
 
 Object.assign(CAD, {
