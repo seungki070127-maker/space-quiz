@@ -453,6 +453,16 @@ body.clean>header,body.clean>#ribbon,body.clean>#doctabs{display:none}
       <dt>D / ST / CUI</dt><dd>치수 스타일(화살표·간격·정밀도·머리말·꼬리말) / 문자 스타일(글꼴·폭 비율·기울기) / 명령 별칭 추가·삭제</dd>
       <dt>SAVETEMPLATE / NEW</dt><dd>지금 도면을 템플릿으로 저장 / 템플릿을 골라 새 도면</dd>
     </dl>
+    <h2>오토캐드 명령행 형식 (스크립트 호환)</h2>
+    <dl>
+      <dt>-LAYER</dt><dd>M 만들기·S 현재·N 새로(쉼표로 여러 개)·C 색·L 선종류·LW 선가중치·TR 투명도·ON/OFF·F/T·LO/U — 대화상자 없이</dd>
+      <dt>COLOR / -COLOR</dt><dd>새 객체 색: 1~255 색 번호(오토캐드 색상표), RED 같은 이름, BYLAYER</dd>
+      <dt>-HATCH / -ARRAY</dt><dd>-HATCH P 이름 축척 각도 → 내부 점 → 엔터 (AR-B816·AR-BRSTD·BRICK 벽돌, DASH, DOTS, SQUARE, ANSI32) / -ARRAY R 행 열 (행·열이 1이면 간격 생략)</dd>
+      <dt>-BLOCK / -INSERT</dt><dd>-BLOCK 이름 기준점 객체(원본은 지움) / -INSERT 이름 점 X축척 Y축척 회전</dd>
+      <dt>-VPORTS / CVPORT / -VIEW</dt><dd>-VPORTS 2 H·V, 3 L·R·A·B·H·V, 4, SI / CVPORT 2부터 뷰포트 ID / -VIEW SEISO·SWISO·NEISO·NWISO·TOP·FRONT…</dd>
+      <dt>선택 · 좌표 · 변수</dt><dd>객체 선택에서 W·C 창(두 점), x,y 점, L·P·ALL / #x,y 절대 좌표 / x,y,z 첫 점 = 밑면 높이(BOX·CYLINDER…) / OSMODE·ORTHOMODE·GRIDMODE·SNAPMODE·DYNMODE·CLAYER·CECOLOR·TEXTSIZE·HPNAME·HPSCALE·HPANG, SETVAR / 명령 앞 _ . 무시</dd>
+      <dt>SCRIPT</dt><dd>띄어쓰기 = 엔터. TEXT 내용만 줄 끝까지 공백 포함하고 한 줄 뒤 끝남 (오토캐드와 같음). 예제: examples/bookcafe/bookcafe.scr</dd>
+    </dl>
     <h2>상태 표시줄 (아래쪽)</h2>
     <dl>
       <dt>F3 / F7 / F8 / F9</dt><dd>객체 스냅(▾=14가지 종류 고르기) / 모눈 / 직교 / 스냅(▾=그리드·극좌표 스냅)</dd>
@@ -833,7 +843,7 @@ function parsePoint(str, last) {
   return p && Number.isFinite(p.x) && Number.isFinite(p.y) ? p : null;
 }
 function parseRaw(str, last) {
-  const s = String(str).trim();
+  const s = String(str).trim().replace(/^[#*](?=[-+.\d])/, ""); // #x,y · *x,y = 절대 좌표 (오토캐드 동적 입력 표기)
   let m;
   if ((m = s.match(RE_ABS))) return { x: +m[1], y: +m[2] };
   if (!last) return null;
@@ -947,26 +957,45 @@ const TYPES = {
 };
 
 /* 해치: loops = 닫힌 경계 점 목록들(짝홀 규칙), pattern, scale, angle(라디안) */
+// 해치 패턴: acadiso.pat 형식 줄 = [각도, 원점X, 원점Y, 줄 방향 이동, 줄 간격, 대시...] (mm, 대시 +선 / -빈칸 / 0 점)
+// 짧은 형식 [각도, 간격]은 실선 줄
 const PATTERNS = { ANSI31: [[45, 3.175]], ANSI37: [[45, 3.175], [135, 3.175]], LINE: [[0, 3.175]], NET: [[0, 3.175], [90, 3.175]], NET3: [[0, 3.175], [60, 3.175], [120, 3.175]],
-  DASH: [[0, 3.175]], CROSS: [[45, 6.35], [135, 6.35]], SOLID: [], GRADIENT: [] };
+  DASH: [[0, 0, 0, 3.175, 3.175, 3.175, -3.175]], CROSS: [[45, 6.35], [135, 6.35]],
+  ANSI32: [[45, 0, 0, 0, 9.525], [45, 4.49013, 0, 0, 9.525]],
+  "AR-B816": [[0, 0, 0, 0, 203.2], [90, 0, 0, 203.2, 203.2, 203.2, -203.2]],
+  "AR-BRSTD": [[0, 0, 0, 0, 67.733], [90, 0, 0, 67.733, 101.6, 67.733, -67.733]],
+  BRICK: [[0, 0, 0, 0, 6.35], [90, 0, 0, 6.35, 6.35, 6.35, -6.35], [90, 3.175, 0, 6.35, 6.35, -3.175, 3.175]],
+  SQUARE: [[0, 0, 0, 0, 3.175, 3.175, -3.175], [90, 0, 0, 0, 3.175, 3.175, -3.175]],
+  DOTS: [[0, 0, 0, 0.79375, 1.5875, 0, -1.5875]],
+  SOLID: [], GRADIENT: [] };
+const patFam = f => f.length === 2 ? { a: f[0], ox: 0, oy: 0, dx: 0, dy: f[1], dash: [] } : { a: f[0], ox: f[1], oy: f[2], dx: f[3], dy: f[4], dash: f.slice(5) };
 function hatchLines(e, cap = 4000) {
   const out = [], edges = [];
   for (const L of e.loops) for (let i = 0; i < L.length; i++) edges.push([L[i], L[(i + 1) % L.length]]);
-  for (const [deg, sp0] of PATTERNS[e.pattern] || []) {
-    const a = deg * Math.PI / 180 + (e.angle || 0), sp = sp0 * e.scale;
+  for (const F of (PATTERNS[e.pattern] || []).map(patFam)) {
+    const ea = e.angle || 0, a = F.a * Math.PI / 180 + ea, sp = Math.abs(F.dy * e.scale), sh = F.dx * e.scale * Math.sign(F.dy || 1);
+    if (!(sp > 0)) continue;
     const d = { x: Math.cos(a), y: Math.sin(a) }, n = { x: -d.y, y: d.x };
+    const O = { x: (F.ox * Math.cos(ea) - F.oy * Math.sin(ea)) * e.scale, y: (F.ox * Math.sin(ea) + F.oy * Math.cos(ea)) * e.scale };
+    const c0 = O.x * n.x + O.y * n.y, s0 = O.x * d.x + O.y * d.y, dash = F.dash.map(v => v * e.scale), per = dash.reduce((x, v) => x + Math.abs(v), 0);
     let lo = Infinity, hi = -Infinity;
     for (const L of e.loops) for (const p of L) { const v = p.x * n.x + p.y * n.y; lo = Math.min(lo, v); hi = Math.max(hi, v); }
     if ((hi - lo) / sp > cap) return null;
-    for (let k = Math.ceil(lo / sp); k * sp <= hi; k++) {
-      const c = k * sp, ts = [];
+    for (let k = Math.ceil((lo - c0) / sp); c0 + k * sp <= hi; k++) {
+      const c = c0 + k * sp, ts = [], st = s0 + k * sh;
+      const P = t => ({ x: n.x * c + d.x * t, y: n.y * c + d.y * t });
+      const seg = (t0, t1) => { if (!dash.length || !(per > 0)) { out.push([P(t0), P(t1)]); return; }
+        let t = st + Math.floor((t0 - st) / per) * per;
+        for (let g = 0; t < t1 && g < 100000; g++) { const v = dash[g % dash.length], L = Math.abs(v);
+          if (v >= 0) { const a1 = Math.max(t, t0), b1 = Math.min(t + (v === 0 ? sp * 0.02 : L), t1); if (b1 > a1) out.push([P(a1), P(b1)]); }
+          t += v === 0 ? 0 : L; if (v === 0 && dash.length === 1) break; if (out.length > cap * 4) return; } };
       for (const [p, q] of edges) {
         const s1 = p.x * n.x + p.y * n.y - c, s2 = q.x * n.x + q.y * n.y - c;
         if ((s1 > 0) !== (s2 > 0)) { const t = s1 / (s1 - s2); ts.push((p.x + (q.x - p.x) * t) * d.x + (p.y + (q.y - p.y) * t) * d.y); }
       }
       ts.sort((x, y) => x - y);
-      for (let i = 0; i + 1 < ts.length; i += 2) out.push([{ x: n.x * c + d.x * ts[i], y: n.y * c + d.y * ts[i] }, { x: n.x * c + d.x * ts[i + 1], y: n.y * c + d.y * ts[i + 1] }]);
-      if (out.length > cap) return null;
+      for (let i = 0; i + 1 < ts.length; i += 2) seg(ts[i], ts[i + 1]);
+      if (out.length > cap * 4) return null;
     }
   }
   return out;
@@ -1478,6 +1507,12 @@ const fnum = n => Math.abs(n) < 1e-10 ? 0 : +n.toFixed(10);
 
 // 오토캐드 색상 번호(ACI) → 화면 색 (7은 배경에 따라 흰/검)
 const ACI = { 1: "#ff0000", 2: "#ffff00", 3: "#00ff00", 4: "#00ffff", 5: "#0000ff", 6: "#ff00ff", 7: null, 8: "#808080", 9: "#c0c0c0" };
+// 10~249: 색상환 15°마다 10칸 (짝수=진한 색, 홀수=흐린 색 · 밝기 255/204/153/127/76), 250~255: 회색 단계 (오토캐드 색상표와 같은 배치)
+(() => { const hx = n => Math.floor(n + 1e-9).toString(16).padStart(2, "0"), V = [255, 204, 153, 127, 76];
+  for (let n = 10; n <= 249; n++) { const h = (Math.floor(n / 10) - 1) * 15, sub = n % 10, v = V[sub >> 1] / 255, s = sub % 2 ? 0.5 : 1;
+    const f = k => { const kk = (k + h / 60) % 6; return v - v * s * Math.max(0, Math.min(kk, 4 - kk, 1)); };
+    ACI[n] = "#" + hx(f(5) * 255) + hx(f(3) * 255) + hx(f(1) * 255); }
+  [51, 80, 105, 130, 190, 255].forEach((g, i) => { ACI[250 + i] = "#" + hx(g) + hx(g) + hx(g); }); })();
 /* 선종류 (acad.lin 과 같은 패턴, 도면 단위) */
 const LTYPES = {
   CONTINUOUS: { d: "실선 ________", p: [] }, DASHED: { d: "파선 __ __ __", p: [0.5, -0.25] }, HIDDEN: { d: "숨은선 _ _ _ _", p: [0.25, -0.125] },
@@ -4288,8 +4323,8 @@ const COMMANDS = {
     };
     return st;
   },
-  BLOCK() {
-    let name = null, base = null;
+  BLOCK(opt) {
+    let name = null, base = null; const erase = opt === "erase", ts = mkTextSel();
     const make = () => {
       const src = selEnts();
       if (!src.length) { log("선택한 객체가 없어 블록을 만들지 않았습니다."); finish(); return; }
@@ -4299,19 +4334,24 @@ const COMMANDS = {
       change(() => {
         setBlocks({ ...blocks, [name]: { ents } });
         entities = entities.filter(e => !ids.has(e.id));
-        addEntity({ type: "insert", name, x: base.x, y: base.y, sx: 1, sy: 1, rot: 0, attrs });
+        if (!erase) addEntity({ type: "insert", name, x: base.x, y: base.y, sx: 1, sy: 1, rot: 0, attrs });
       });
-      log(`블록 ${name}을(를) 만들었습니다.`); selected.clear(); finish(); refreshInsertMenu();
+      log(erase ? `블록 ${name}을(를) 만들고 원본 객체를 지웠습니다 (-BLOCK).` : `블록 ${name}을(를) 만들었습니다.`); selected.clear(); finish(); refreshInsertMenu();
     };
     const st = {
       raw: () => name === null,
-      prompt: () => name === null ? "블록 이름 입력:" : !base ? "기준점 지정:" : "객체 선택 [엔터=완료]:",
+      prompt: () => name === null ? "블록 이름 입력:" : !base ? "기준점 지정:" : ts.prompt() || "객체 선택 [엔터=완료]:",
       text(t) {
         if (name === null) { if (CAD.hasBlock(t)) return log(`이미 있는 블록 이름입니다: ${t}`); name = t; return; }
         if (!base) { const p = parsePt(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다."); return; }
-        log("화면에서 객체를 클릭하거나 드래그해 선택하세요.");
+        const k = t.toUpperCase();
+        if (ts.handle(t)) return;
+        if (k === "L") { const e = [...entities].reverse().find(isPickable); if (e) selected.add(e.id); log(`${selected.size}개를 찾음`); render(); return; }
+        if (k === "ALL") { entities.filter(isPickable).forEach(e => selected.add(e.id)); log(`${selected.size}개를 찾음`); render(); return; }
+        if (k === "P") { prevSel.forEach(id => { if (entities.some(e => e.id === id && isPickable(e))) selected.add(id); }); log(`${selected.size}개를 찾음`); render(); return; }
+        log("화면에서 객체를 클릭하거나 드래그해 선택하세요. (L=마지막, ALL=모두, P=이전)");
       },
-      point(p) { if (name === null) return log("먼저 이름을 입력하세요."); lastPt = p; base = p; if (selected.size) make(); },
+      point(p) { if (name === null) return log("먼저 이름을 입력하세요."); lastPt = p; base = p; if (selected.size && !erase) make(); },
       get pick() { return base && name !== null ? raw => toggleSelect(raw) : undefined; },
       enter() { if (name === null) return log("이름을 입력해야 합니다."); if (!base) return finish(); make(); },
     };
@@ -4536,7 +4576,7 @@ const COMMANDS = {
       TL: ["left", "top", "맨 위 왼쪽"], TC: ["center", "top", "맨 위 중심"], TR: ["right", "top", "맨 위 오른쪽"], ML: ["left", "middle", "중간 왼쪽"], MC: ["center", "middle", "중간 중심"], MR: ["right", "middle", "중간 오른쪽"] };
     const jprops = () => just && just !== "L" ? { align: J[just][0], ...(J[just][1] !== "bottom" ? { base: J[just][1] } : {}) } : {};
     const st = {
-      raw: () => mode === "txt",
+      raw: () => mode === "txt", spaces: () => mode === "txt",
       prompt: () => mode === "pt" ? `문자의 ${just && just !== "L" ? J[just][2] + " " : "시작"}점 지정 또는 [자리맞추기(J)]:` : mode === "j" ? "옵션 입력 [왼쪽(L)/중심(C)/오른쪽(R)/중간(M)/맨 위 왼쪽(TL)/맨 위 중심(TC)/맨 위 오른쪽(TR)/중간 왼쪽(ML)/중간 중심(MC)/중간 오른쪽(MR)]:"
         : mode === "h" ? `높이 지정 <${textH}>:` : mode === "rot" ? "문자의 회전 각도 지정 <0>:" : "문자 입력 [빈 줄 엔터=완료]:",
       base: () => at,
@@ -4549,6 +4589,7 @@ const COMMANDS = {
         if (mode === "txt") {
           const e = { type: "text", x: at.x, y: at.y, h, rot, value: t, ...jprops() };
           change(() => addEntity(e));
+          if (scriptRun) return finish(); // 스크립트에서는 한 줄 입력 후 끝 (오토캐드 명령행 TEXT와 같음)
           at = { x: at.x + Math.sin(rot) * h * 1.666, y: at.y - Math.cos(rot) * h * 1.666 }; // 다음 줄
           return;
         }
@@ -4593,7 +4634,7 @@ const COMMANDS = {
     return { prompt: () => src ? "대상 객체 선택 [엔터=종료]:" : "원본 객체 선택:",
       pickOne(raw) {
         const e = hitTest(raw); if (!e) return log("객체를 찾지 못했습니다.");
-        if (!src) { src = e; log(`현재 활성 설정: 도면층 ${src.layer || "0"}, 색상 ${src.color ? COLOR_NAMES[src.color] : "ByLayer"}`); return; }
+        if (!src) { src = e; log(`현재 활성 설정: 도면층 ${src.layer || "0"}, 색상 ${src.color ? colorName(src.color) : "ByLayer"}`); return; }
         if (e.id === src.id) return;
         const s0 = src;
         const P = ["color", "ltype", "lw", "transp", "ltscale", "mat"];
@@ -5010,7 +5051,7 @@ const COMMANDS = {
   },
   ARRAYPOLAR() { return selectThen(() => arrayPolar()); },
   HATCH(opt) {
-    const loops = [], used = new Set(), grad = opt === "gradient";
+    const loops = [], used = new Set(), grad = opt === "gradient", dash = opt === "dash"; // dash: -HATCH (P → 이름 → 축척 → 각도, 오토캐드 명령행 순서)
     const prompt = () => grad ? `내부 점 선택 또는 [색1(C1)/색2(C2)/종류(T)/각도(A)] <${gradDef.kind} ${gradDef.c1}→${gradDef.c2}>:` : `내부 점 선택 또는 [패턴(P)/축척(S)/각도(A)] <${hatchDef.pattern}>:`;
     const mkH = () => grad ? { type: "hatch", loops, pattern: "GRADIENT", scale: 1, angle: 0, grad: { ...gradDef, angle: gradDef.angle * Math.PI / 180 } }
       : { type: "hatch", loops, pattern: hatchDef.pattern, scale: hatchDef.scale || autoScale(), angle: hatchDef.angle * Math.PI / 180 };
@@ -5018,7 +5059,8 @@ const COMMANDS = {
     const addAt = p => {
       const rg = visEnts().find(e => e.type === "region" && e.polys.some(P => CAD.inLoop(p, P))); // 영역 안: 영역 전체를 경계로
       if (rg) { if (used.has(rg.id)) return log("이미 고른 경계입니다."); used.add(rg.id); loops.push(...rg.polys.map(P => P.map(q => ({ x: q.x, y: q.y })))); log("영역을 경계로 골랐습니다."); render(); return; }
-      const b = CAD.findBoundary(p, visEnts().filter(e => e.type !== "hatch"));
+      // 블록 참조 안의 닫힌 객체도 경계·섬으로 (오토캐드와 같음)
+      const b = CAD.findBoundary(p, visEnts().filter(e => e.type !== "hatch").flatMap(e => e.type === "insert" ? CAD.expand(e).map((c, i) => ({ ...c, id: `${e.id}:${i}` })) : [e]));
       if (!b) return log("닫힌 경계를 찾을 수 없습니다.");
       let n = 0;
       for (const { e, L } of b) if (!used.has(e.id)) { used.add(e.id); loops.push(L.map(q => ({ x: q.x, y: q.y }))); n++; }
@@ -5035,21 +5077,23 @@ const COMMANDS = {
       pickOne(raw) { if (!ask) addAt(raw); },
       text(t) {
         const k = t.toUpperCase();
-        if (ask) { ask.set(t); ask = null; return; }
+        if (ask) { const nx = ask.set(t); ask = nx && nx.prompt ? nx : null; return; }
         if (grad) {
           const col = v => /^#[0-9a-f]{6}$/i.test(v.trim()) ? v.trim() : CAD.ACI[+v] || null;
           if (k === "C1" || k === "C2") { ask = { prompt: `${k === "C1" ? "첫" : "두"} 번째 색 (#rrggbb 또는 색 번호 1~9):`, set: v => { const c = col(v); if (c) gradDef[k === "C1" ? "c1" : "c2"] = c; else log("#rrggbb 또는 1~9를 입력하세요."); } }; return; }
           if (k === "T") { ask = { prompt: "종류 [선형(L)/원통(C)/구형(S)]:", set: v => { const m = { L: "LINEAR", C: "CYLINDER", S: "SPHERICAL" }[v.toUpperCase()]; if (m) gradDef.kind = m; else log("L, C 또는 S를 입력하세요."); } }; return; }
           if (k === "A") { ask = { prompt: "각도 입력 (도):", set: v => { if (isNum(v)) gradDef.angle = +v; else log("각도를 숫자로 입력하세요."); } }; return; }
         }
-        if (k === "P") { ask = { prompt: `패턴 이름 입력 [${Object.keys(CAD.PATTERNS).filter(p => p !== "GRADIENT").join("/")}]:`, set: v => { const u = v.toUpperCase(); if (CAD.PATTERNS[u] && u !== "GRADIENT") hatchDef.pattern = u; else log("지원하는 패턴: " + Object.keys(CAD.PATTERNS).filter(p => p !== "GRADIENT").join(", ")); } }; return; }
+        const angAsk = () => ({ prompt: `패턴 각도 지정 <${hatchDef.angle}>:`, set: v => { if (isNum(v)) hatchDef.angle = +v; else log("각도를 숫자로 입력하세요."); } });
+        const scaleAsk = () => ({ prompt: `패턴 축척 지정 <${hatchDef.scale || 1}>:`, next: angAsk, set: v => { if (isNum(v) && +v > 0) hatchDef.scale = +v; else log("0보다 큰 숫자를 입력하세요."); return angAsk(); } });
+        if (k === "P") { ask = { prompt: `패턴 이름 입력 [${Object.keys(CAD.PATTERNS).filter(p => p !== "GRADIENT").join("/")}]:`, set: v => { const u = v.toUpperCase(); if (CAD.PATTERNS[u] && u !== "GRADIENT") { hatchDef.pattern = u; if (dash) return scaleAsk(); } else log("지원하는 패턴: " + Object.keys(CAD.PATTERNS).filter(p => p !== "GRADIENT").join(", ")); } }; return; }
         if (k === "S") { ask = { prompt: "패턴 축척 입력 (0=자동):", set: v => { if (isNum(v) && +v >= 0) hatchDef.scale = +v || null; else log("0 이상의 숫자를 입력하세요."); } }; return; }
         if (k === "A") { ask = { prompt: "패턴 각도 입력 (도):", set: v => { if (isNum(v)) hatchDef.angle = +v; else log("각도를 숫자로 입력하세요."); } }; return; }
         const p = parsePt(t, lastPt);
         if (p) addAt(p); else log("잘못된 점 입력입니다.");
       },
       enter() {
-        if (ask) { ask = null; return; }
+        if (ask) { ask = ask.next ? ask.next() : null; return; }
         if (loops.length) {
           const h = mkH();
           if (h.pattern !== "SOLID" && h.pattern !== "GRADIENT" && !CAD.hatchLines(h)) { log("해치 간격이 너무 촘촘합니다. 축척(S)을 키우세요."); return; }
@@ -5169,8 +5213,9 @@ const heightStep = (prompt, base, done, preview) => ({ prompt, base, value: v =>
   point: q => { const d = CAD.dist(q, base()); if (!d) { log("0이 아닌 값을 입력하세요."); return false; } return done(d); }, preview, bad: "높이를 숫자로 입력하세요." });
 const add3 = (mesh, sub = "solid", label = "3D") => { const e = solidOf(mesh, meshMode ? "mesh" : sub); meshMode = false; change(() => addEntity(e), label); finish(); return true; };
 function prim3d(kind) {
-  let c = null, c2 = null, r = null, r1 = 0, d = false, sides = 4, cube = false;
-  const make = h => {
+  let c = null, c2 = null, r = null, r1 = 0, d = false, sides = 4, cube = false, baseZ = 0;
+  const make = h => { const m0 = make0(h); if (!baseZ) return m0; return { ...m0, v: m0.v.map(p => Array.isArray(p) ? [p[0], p[1], p[2] + baseZ] : { ...p, z: p.z + baseZ }) }; };
+  const make0 = h => {
     let m;
     if (kind === "box") m = cube ? G3.box(c.x, c.y, 0, c2.x, c2.y, Math.sign(h) * Math.abs(c2.x - c.x)) : G3.box(c.x, c.y, 0, c2.x, c2.y, h);
     else if (kind === "wedge") m = G3.wedge(c.x, c.y, c2.x, c2.y, h);
@@ -5202,7 +5247,11 @@ function prim3d(kind) {
       point: q => add3(make(CAD.dist(q, c)), "solid", kind.toUpperCase()), preview: () => prev(CAD.dist(mouse.w, c)) });
     if (kind !== "cylinder") steps.push({ prompt: "윗면 반지름 지정 <0>:", value: v => { if (v < 0) return false; r1 = v; st.goto(steps.length - 2); return false; }, enter: () => st.goto(steps.length - 2) });
   }
-  const st = stepper(steps);
+  const st = stepper(steps), t0 = st.text;
+  st.text = t => { // AutoCAD처럼 x,y,z 입력: 첫 점의 Z = 밑면 높이
+    const m = String(t).match(/^\s*([-+]?[\d.]+(?:e[-+]?\d+)?)\s*,\s*([-+]?[\d.]+(?:e[-+]?\d+)?)\s*,\s*([-+]?[\d.]+(?:e[-+]?\d+)?)\s*$/i);
+    if (m) { if (c === null) baseZ = +m[3]; return t0(`${m[1]},${m[2]}`); }
+    return t0(t); };
   return st;
 }
 function pickProfiles(promptText, then, opts = {}) {
@@ -5502,7 +5551,10 @@ Object.assign(COMMANDS, {
   VISUALSTYLES() { return COMMANDS.VSCURRENT(); },
   "-VIEW"() {
     const names = Object.keys(VIEWS);
-    return { raw: () => true, prompt: () => `시점 이름 [${names.join("/")}]:`, text(t) { const v = VIEWS[t.trim()]; if (!v) return log("목록의 이름을 입력하세요."); setView3(v[0], v[1], true); finish(); }, enter() { finish(); } };
+    const EN = { TOP: "위", BOTTOM: "아래", FRONT: "앞", BACK: "뒤", LEFT: "왼쪽", RIGHT: "오른쪽", SWISO: "남서 등각", SEISO: "남동 등각", NEISO: "북동 등각", NWISO: "북서 등각" };
+    return { raw: () => true, prompt: () => `시점 이름 [${names.join("/")}] 또는 [TOP/BOTTOM/FRONT/BACK/LEFT/RIGHT/SWISO/SEISO/NEISO/NWISO/직교(O)]:`,
+      text(t) { const k = t.trim().replace(/^_/, "").toUpperCase(); if (k === "O" || k === "ORTHOGRAPHIC") return; // AutoCAD: O 다음에 방향 이름
+        const v = VIEWS[t.trim()] || VIEWS[EN[k]]; if (!v) return log("목록의 이름을 입력하세요."); setView3(v[0], v[1], true); finish(); }, enter() { finish(); } };
   },
   MATERIALS() { openMaterials(); return null; },
   LIGHT() {
@@ -5697,11 +5749,20 @@ $("script-file").addEventListener("change", async () => {
   }
   // 스크립트: 줄마다, 띄어쓰기 = 엔터 (빈 줄 = 엔터)
   log(`스크립트 ${f.name} 실행`);
-  if (cmd) esc();
-  for (const line of text.replace(/\r?\n$/, "").split(/\r?\n/)) { if (line.trim().startsWith(";")) continue; if (!line.trim()) { run(""); continue; }
-    if (line.trim().startsWith("(")) { lispEval(() => LISP.run(line)); continue; }
-    for (const tok of line.trim().split(/\s+/)) run(tok); }
+  runScriptText(text);
 });
+// 스크립트(.scr): 줄마다, 띄어쓰기 = 엔터 (빈 줄 = 엔터). 문자 내용 입력(TEXT)만 줄 끝까지 공백 포함 (오토캐드와 같음)
+let scriptRun = false;
+function runScriptText(text) {
+  if (cmd) esc();
+  scriptRun = true;
+  try {
+    for (const line of text.replace(/^\ufeff/, "").replace(/\r?\n$/, "").split(/\r?\n/)) { if (line.trim().startsWith(";")) continue; if (!line.trim()) { run(""); continue; }
+      if (line.trim().startsWith("(")) { lispEval(() => LISP.run(line)); continue; }
+      const toks = line.trim().split(/\s+/);
+      for (let k = 0; k < toks.length; k++) { if (cmd && cmd.spaces && cmd.spaces()) { run(toks.slice(k).join(" ")); break; } run(toks[k]); } }
+  } finally { scriptRun = false; }
+}
 function saveLispSource(name, text) { try { const all = JSON.parse(localStorage.getItem("minicad.lisp") || "{}"); all[name] = text; localStorage.setItem("minicad.lisp", JSON.stringify(all)); } catch (e) { /* 무시 */ } }
 // 시작할 때 불러온 LISP 다시 읽기 (시작 세트)
 try { const all = JSON.parse(localStorage.getItem("minicad.lisp") || "{}"); for (const src of Object.values(all)) { try { LISP.run(src); } catch (e) { /* 무시 */ } } } catch (e) { /* 무시 */ }
@@ -5774,6 +5835,37 @@ Object.assign(COMMANDS, {
   "-PAN"() { let a = null; return stepper([{ prompt: "기준점 또는 변위 지정:", point: q => { a = q; return true; } },
     { prompt: "두 번째 점 지정:", base: () => a, point: q => { const A = w2s(a), B = w2s(q); view.ox += B.x - A.x; view.oy += B.y - A.y; pushViewHist(); finish(); return true; } }]); },
   REGEN() { bspCache = null; render(); log("모형 재생성 중."); return null; },
+  // ===== 오토캐드 명령행(대시) 형식: 스크립트에서 대화상자 없이 =====
+  COLOR() { return colorCmd(); },
+  "-COLOR"() { return colorCmd(); },
+  SETVAR() { let nm = null; return { prompt: () => nm ? `${nm}의 새 값 입력 <${sysGet(nm)}>:` : `변수 이름 입력 [${Object.keys(SYSV).join("/")}]:`, raw: () => !!nm,
+    text(t) { if (!nm) { const k = t.toUpperCase(); if (!SYSV[k]) return log(`지원하지 않는 시스템 변수입니다: ${t}`); nm = k; return; } sysSet(nm, t); finish(); }, enter() { finish(); } }; },
+  "-LAYER"() { return layerCmd(); },
+  "-ARRAY"() { return selectThen(() => ({ prompt: () => "배열 유형 입력 [직사각형(R)/원형(P)] <R>:",
+    text(t) { const k = t.toUpperCase(); if (k === "R") cmd = dashArrayRect(); else if (k === "P" || k === "PO") cmd = arrayPolar(); else log("R 또는 P를 입력하세요."); },
+    enter() { cmd = dashArrayRect(); } })); },
+  "-HATCH"() { return COMMANDS.HATCH("dash"); },
+  "-BHATCH"() { return COMMANDS.HATCH("dash"); },
+  "-BLOCK"() { return COMMANDS.BLOCK("erase"); },
+  "-INSERT"() { return insertCmd(); },
+  "-VPORTS"() { // 오토캐드: 개수 → 배치 방향 (2: 가로/세로, 3: 왼쪽/오른쪽/위/아래/가로/세로)
+    let n = null;
+    const go = key => { if (setVports(key, true)) { log(`뷰포트 ${n}개로 나눴습니다 (${key}).`); finish(); } };
+    return { prompt: () => n === null ? "옵션 입력 [단일(SI)/2/3/4] <3>:" : n === "2" ? "구성 옵션 입력 [가로(H)/세로(V)] <V>:" : "구성 옵션 입력 [가로(H)/세로(V)/위(A)/아래(B)/왼쪽(L)/오른쪽(R)] <R>:",
+      text(t) { const k = t.toUpperCase();
+        if (n === null) { if (k === "SI" || k === "1") { setVports(1); log("뷰포트를 하나로 합쳤습니다."); return finish(); } if (k === "4") { n = "4"; return go(4); } if (k === "2" || k === "3") { n = k; return; } return log("SI, 2, 3, 4 중에서 입력하세요."); }
+        if (n === "2") { if (k === "H" || k === "V") return go(k === "H" ? "2H" : "2V"); return log("H 또는 V를 입력하세요."); }
+        if (["H", "V", "A", "B", "L", "R"].includes(k)) return go("3" + k); log("H, V, A, B, L, R 중에서 입력하세요."); },
+      enter() { if (n === null) { n = "3"; return; } go(n === "2" ? "2V" : "3R"); } };
+  },
+  CVPORT() { // 오토캐드처럼 뷰포트 ID 2부터 (2 = 첫 번째 뷰포트)
+    const cnt = () => vports ? vports.length : 1;
+    return { prompt: () => `CVPORT의 새 값 입력 (뷰포트 ID 2~${cnt() + 1}) <${activeVp + 2}>:`,
+      text(t) { const k = parseInt(t, 10) - 2; if (!vports) { log("뷰포트가 하나뿐입니다."); return finish(); }
+        if (!(k >= 0 && k < vports.length)) return log(`2~${vports.length + 1} 사이 ID를 입력하세요.`);
+        if (k !== activeVp) { vports[activeVp].view = { ...view }; activeVp = k; Object.assign(view, vports[k].view); }
+        log(`뷰포트 ${k + 2}을(를) 활성화했습니다.`); render(); finish(); }, enter() { finish(); } };
+  },
   REGENALL() { return COMMANDS.REGEN(); },
   REDRAW() { render(); return null; },
   VIEW() { openViews(); return null; },
@@ -6166,17 +6258,33 @@ const topic = w => { const c = w.charCodeAt(w.length - 1); return c >= 0xAC00 &&
 function todoNotice(name) { const [label, stage] = TODO[name]; log(`${label}(${name})${topic(label)} ${stage}단계에서 추가 예정입니다.`); }
 
 /* 객체 선택 단계: 미리 선택돼 있으면 바로 실행 */
+// 명령행 선택 (스크립트·키보드): W/C 창 두 점, 점 x,y = 그 위치 객체 (오토캐드 선택 옵션)
+function mkTextSel() {
+  let win = null;
+  const r = { prompt: () => win ? (win.a ? "반대 구석 지정:" : "첫 번째 구석 지정:") : null };
+  r.handle = t => { const k = String(t).toUpperCase();
+    if (k === "W" || k === "C") { win = { mode: k === "W" ? "window" : "crossing", a: null }; return true; }
+    const p = parsePt(t, lastPt); if (!p) return false;
+    if (win) { if (!win.a) { win.a = p; return true; }
+      const R = { minX: Math.min(win.a.x, p.x), minY: Math.min(win.a.y, p.y), maxX: Math.max(win.a.x, p.x), maxY: Math.max(win.a.y, p.y) }; let n = 0;
+      for (const e of entities) if (isPickable(e) && CAD.inRect(annoEff(e), R, win.mode)) for (const m of groupOf(e)) { if (!selected.has(m.id)) n++; selected.add(m.id); }
+      log(`${n}개를 찾음`); win = null; render(); return true; }
+    const e = hitTest(w2s(p)); if (e) { for (const m of groupOf(e)) selected.add(m.id); log("1개를 찾음"); } else log("객체를 찾지 못했습니다."); render(); return true; };
+  return r;
+}
 function selectThen(action, promptText = "객체 선택 [엔터=완료]:") {
   const act = () => { prevSel = [...selected]; return action(); };
+  const ts = mkTextSel();
   if (selected.size) return act() || null;
   return {
-    prompt: () => promptText,
+    prompt: () => ts.prompt() || promptText,
     pick(raw) { toggleSelect(raw); },
     text(t) { const k = String(t).toUpperCase();
+      if (ts.handle(t)) return;
       if (k === "ALL") { entities.filter(isPickable).forEach(e => selected.add(e.id)); log(`${selected.size}개를 찾음`); render(); return; }
       if (k === "P") { prevSel.forEach(id => { if (entities.some(e => e.id === id && isPickable(e))) selected.add(id); }); log(`${selected.size}개를 찾음 (이전 선택)`); render(); return; }
       if (k === "L") { const e = [...entities].reverse().find(isPickable); if (e) selected.add(e.id); render(); return; }
-      log("화면에서 객체를 클릭하거나 드래그해 선택하세요. (ALL=모두, P=이전, L=마지막)"); },
+      log("화면에서 객체를 클릭하거나 드래그해 선택하세요. (ALL=모두, P=이전, L=마지막, W/C=창, x,y=점)"); },
     enter() { const nxt = selected.size ? act() : null; if (nxt) cmd = nxt; else finish(); },
   };
 }
@@ -6767,7 +6875,7 @@ function refreshProps() {
     let inp;
     const shown = r.val === undefined ? "*여러 값*" : r.val;
     if (r.ro) inp = el("span", { text: String(shown) });
-    else if (r.kind === "color") inp = el("select", {}, [el("option", { value: "", text: "ByLayer" }), ...Object.entries(COLOR_NAMES).map(([v, t]) => el("option", { value: v, text: t }))]);
+    else if (r.kind === "color") inp = el("select", {}, [el("option", { value: "", text: "ByLayer" }), ...COLOR_LIST.map(([v, t]) => el("option", { value: v, text: t }))]);
     else if (r.kind === "layer") inp = el("select", {}, layers.map(l => el("option", { value: l.name, text: l.name })));
     else if (r.kind === "ltype") inp = el("select", {}, [el("option", { value: "", text: "ByLayer" }), ...Object.keys(CAD.LTYPES).map(k => el("option", { value: k, text: k }))]);
     else if (r.kind === "lw") inp = el("select", {}, [el("option", { value: "", text: "ByLayer" }), ...CAD.LWEIGHTS.map(v => el("option", { value: String(v), text: v.toFixed(2) + " mm" }))]);
@@ -6805,12 +6913,15 @@ function calc(expr) {
 }
 /* 타일 뷰포트 */
 let vports = null, activeVp = 0;
-function setVports(n) {
+function setVports(n, same) { // same: 모든 뷰포트가 현재 시점 그대로 (-VPORTS, 오토캐드와 같음)
   const cur = { ...view };
-  const layouts = { 1: [[0, 0, 1, 1]], 2: [[0, 0, .5, 1], [.5, 0, .5, 1]], "2H": [[0, 0, 1, .5], [0, .5, 1, .5]], 3: [[0, 0, .5, 1], [.5, 0, .5, .5], [.5, .5, .5, .5]], 4: [[0, 0, .5, .5], [.5, 0, .5, .5], [0, .5, .5, .5], [.5, .5, .5, .5]] };
+  const layouts = { 1: [[0, 0, 1, 1]], 2: [[0, 0, .5, 1], [.5, 0, .5, 1]], "2H": [[0, 0, 1, .5], [0, .5, 1, .5]], 3: [[0, 0, .5, 1], [.5, 0, .5, .5], [.5, .5, .5, .5]], 4: [[0, 0, .5, .5], [.5, 0, .5, .5], [0, .5, .5, .5], [.5, .5, .5, .5]],
+    "3L": [[0, 0, .6, 1], [.6, 0, .4, .5], [.6, .5, .4, .5]], "3R": [[.4, 0, .6, 1], [0, 0, .4, .5], [0, .5, .4, .5]],
+    "3A": [[0, 0, 1, .5], [0, .5, .5, .5], [.5, .5, .5, .5]], "3B": [[0, .5, 1, .5], [0, 0, .5, .5], [.5, 0, .5, .5]],
+    "3H": [[0, 0, 1, 1 / 3], [0, 1 / 3, 1, 1 / 3], [0, 2 / 3, 1, 1 / 3]], "3V": [[0, 0, 1 / 3, 1], [1 / 3, 0, 1 / 3, 1], [2 / 3, 0, 1 / 3, 1]], "2V": [[0, 0, .5, 1], [.5, 0, .5, 1]] };
   const L = layouts[n]; if (!L) return false;
   if (L.length === 1) { vports = null; activeVp = 0; render(); return true; }
-  vports = L.map(([x, y, w, h], k) => ({ x, y, w, h, view: { ...cur, yaw: cur.yaw || 0, pitch: cur.pitch || 0, ox: cur.ox * w + x * W, oy: cur.oy * h + y * H, scale: cur.scale * Math.min(w, h), ...(k === 1 && L.length >= 3 ? { yaw: VIEWS["남서 등각"][0], pitch: VIEWS["남서 등각"][1] } : {}) } }));
+  vports = L.map(([x, y, w, h], k) => ({ x, y, w, h, view: { ...cur, yaw: cur.yaw || 0, pitch: cur.pitch || 0, ox: cur.ox * w + x * W, oy: cur.oy * h + y * H, scale: cur.scale * Math.min(w, h), ...(k === 1 && L.length >= 3 && !same ? { yaw: VIEWS["남서 등각"][0], pitch: VIEWS["남서 등각"][1] } : {}) } }));
   // 뷰포트마다 그 안에 맞춰 보기
   vports.forEach((vp, k) => { activeVp = k; Object.assign(view, vp.view); zoomExtentsQuiet(); vp.view = { ...view }; });
   activeVp = 0; Object.assign(view, vports[0].view); render(); return true;
@@ -7534,7 +7645,7 @@ function run(text) {
   const t = CAD.hangulToKeys(String(text).trim());
   if (!cmd) {
     if (!t) { if (lastCmd) { log(`${IDLE} ${lastCmd}`); start(lastCmd); } return; }
-    const up = t.toUpperCase(), name = ALIASES[up] || (COMMANDS[up] || TODO[up] ? up : null);
+    const up = t.toUpperCase().replace(/^[_.]+(?=[-A-Z0-9])/, "").replace(/^([-]?)_/, "$1"), name = ALIASES[up] || (COMMANDS[up] || TODO[up] ? up : null);
     log(`${IDLE} ${t}`);
     if (!name) return log(`알 수 없는 명령입니다: "${t}"`);
     start(name);
@@ -8200,14 +8311,14 @@ function buildRibbon() {
     }
     if (p.colorBox) {
       const sel = el("select", { id: "color-select", "aria-label": "객체 색상", title: "객체를 선택했으면 그 색을, 아니면 새로 그릴 객체의 색을 바꿉니다." },
-        [el("option", { value: "bylayer", text: "ByLayer" }), ...Object.entries(COLOR_NAMES).map(([v, t]) => el("option", { value: v, text: t }))]);
+        [el("option", { value: "bylayer", text: "ByLayer" }), ...COLOR_LIST.map(([v, t]) => el("option", { value: v, text: t }))]);
       sel.addEventListener("change", () => {
         const v = sel.value === "bylayer" ? 0 : +sel.value;
         if (selected.size) {
           const ids = new Set(selected);
           change(() => { entities = entities.map(e => ids.has(e.id) ? (v ? { ...e, color: v } : (({ color, ...r }) => r)(e)) : e); }, "색상");
-          log(`${ids.size}개 객체의 색을 ${v ? COLOR_NAMES[v] : "ByLayer"}(으)로 바꿨습니다.`); selected.clear(); render();
-        } else { curColor = v; log(`새 객체 색상: ${v ? COLOR_NAMES[v] : "ByLayer"}`); }
+          log(`${ids.size}개 객체의 색을 ${v ? colorName(v) : "ByLayer"}(으)로 바꿨습니다.`); selected.clear(); render();
+        } else { curColor = v; log(`새 객체 색상: ${v ? colorName(v) : "ByLayer"}`); }
         cmdInput.focus();
       });
       smalls.appendChild(el("div", { class: "layer" }, [sel]));
@@ -8345,6 +8456,9 @@ document.addEventListener("keydown", ev => {
 
 /* ===== 도면층 UI ===== */
 const COLOR_NAMES = { 1: "빨간색", 2: "노란색", 3: "초록색", 4: "하늘색", 5: "파란색", 6: "자홍색", 7: "흰색/검은색", 8: "회색", 9: "밝은 회색" };
+const colorName = n => COLOR_NAMES[n] || `색 ${n}`;
+// 목록: 기본 9색 + 오토캐드 색상 번호 10~255
+const COLOR_LIST = [...Object.entries(COLOR_NAMES), ...Array.from({ length: 246 }, (_, i) => [String(i + 10), `색 ${i + 10}`])];
 function setCurrentLayer(name) {
   const l = layers.find(x => x.name === name); if (!l) return;
   if (l.frozen) { log("동결된 도면층은 현재로 설정할 수 없습니다."); return; }
@@ -8352,6 +8466,100 @@ function setCurrentLayer(name) {
 }
 const layerPrev = [];
 // 도면층 상태 변경 (도면층 이전 LAYERP용 기록 포함)
+// 시스템 변수 (스크립트에서 오토캐드처럼 이름만 입력해도 됨: OSMODE 0)
+const SYSV = {
+  OSMODE: [() => snapOn && osnapModes.size ? 1 : 0, v => setSnap(+v !== 0 && +v < 16384)], ORTHOMODE: [() => +orthoOn, v => setOrtho(+v === 1)],
+  GRIDMODE: [() => +gridOn, v => setGrid(+v === 1)], SNAPMODE: [() => +snapGridOn, v => setGSnap(+v === 1)], DYNMODE: [() => dynOn ? 3 : 0, v => setDyn(+v !== 0)],
+  CLAYER: [() => curLayer, v => setCurrentLayer(v)], TEXTSIZE: [() => textH, v => { if (+v > 0) textH = +v; }], CECOLOR: [() => curColor || "BYLAYER", v => { const c = parseACI(v); if (c !== null) curColor = c; }],
+  HPNAME: [() => hatchDef.pattern, v => { const u = v.toUpperCase(); if (CAD.PATTERNS[u]) hatchDef.pattern = u; }], HPSCALE: [() => hatchDef.scale || 1, v => { if (+v > 0) hatchDef.scale = +v; }],
+  HPANG: [() => hatchDef.angle, v => { if (isNum(v)) hatchDef.angle = +v; }], CMDECHO: [() => 1, () => {}], MEASUREMENT: [() => 1, () => {}], FILEDIA: [() => 1, () => {}], LUNITS: [() => 2, () => {}],
+};
+const sysGet = n => SYSV[n][0]();
+// 시스템 변수 이름을 명령처럼 (OSMODE 0, CLAYER Walls …)
+for (const n of Object.keys(SYSV)) if (!COMMANDS[n]) COMMANDS[n] = () => ({ raw: () => true, prompt: () => `${n}의 새 값 입력 <${sysGet(n)}>:`, text(t) { sysSet(n, t); finish(); }, enter() { finish(); } });
+function sysSet(n, v) { try { SYSV[n][1](String(v).trim()); log(`${n} = ${sysGet(n)}`); } catch (err) { log(`${n} 값을 바꿀 수 없습니다.`); } }
+// COLOR / -COLOR: 새 객체 색 (0=ByBlock, 256=ByLayer, 1~255 색 번호, 영문 이름)
+const ACI_EN = { RED: 1, YELLOW: 2, GREEN: 3, CYAN: 4, BLUE: 5, MAGENTA: 6, WHITE: 7, BLACK: 7, BYLAYER: 0, BYBLOCK: 0 };
+function parseACI(t) { const k = String(t).trim().toUpperCase(); if (k in ACI_EN) return ACI_EN[k]; if (k === "256") return 0;
+  const n = +k; return Number.isInteger(n) && n >= 1 && n <= 255 ? n : null; }
+function colorCmd() {
+  return { prompt: () => `새 객체 색상 입력 [ByLayer/색 번호 1~255/RED/YELLOW/GREEN/CYAN/BLUE/MAGENTA/WHITE] <${curColor ? curColor : "ByLayer"}>:`,
+    text(t) { const v = parseACI(t); if (v === null) return log("1~255 색 번호 또는 색 이름을 입력하세요.");
+      curColor = v; log(`새 객체 색상: ${v ? colorName(v) : "ByLayer"}`); syncLayerSelect(); finish(); }, enter() { finish(); } };
+}
+// -LAYER: 오토캐드 명령행 도면층 (스크립트용)
+function layerCmd() {
+  let op = null, val = null;
+  const OPS = { "?": "?", M: "M", MAKE: "M", S: "S", SET: "S", N: "N", NEW: "N", ON: "ON", OFF: "OFF", C: "C", COLOR: "C", L: "L", LTYPE: "L", LW: "LW", LWEIGHT: "LW",
+    F: "F", FREEZE: "F", T: "T", THAW: "T", LO: "LO", LOCK: "LO", U: "U", UNLOCK: "U", TR: "TR", TRANSPARENCY: "TR" };
+  const ask = () => ({ M: "만들 도면층 이름 입력:", S: "현재로 설정할 도면층 이름 입력:", N: "새 도면층 이름 입력 (쉼표로 여러 개):", ON: "켤 도면층 이름 입력:", OFF: "끌 도면층 이름 입력:",
+    F: "동결할 도면층 이름 입력:", T: "동결 해제할 도면층 이름 입력:", LO: "잠글 도면층 이름 입력:", U: "잠금 해제할 도면층 이름 입력:",
+    C: val === null ? "색상 이름 또는 번호(1~255) 입력:" : `색상 ${colorName(val)}을(를) 줄 도면층 이름 입력 <${curLayer}>:`,
+    L: val === null ? "선종류 이름 입력:" : `선종류 ${val}을(를) 줄 도면층 이름 입력 <${curLayer}>:`,
+    LW: val === null ? "선가중치 입력 (mm):" : `선가중치 ${val}을(를) 줄 도면층 이름 입력 <${curLayer}>:`,
+    TR: val === null ? "투명도 값 입력 (0~90):" : `투명도 ${val}을(를) 줄 도면층 이름 입력 <${curLayer}>:` })[op];
+  const names = t => t.split(",").map(x => x.trim()).filter(Boolean);
+  const ensure = n => { if (!layers.some(l => l.name === n)) layers = [...layers, { name: n, color: 7, on: true, frozen: false, locked: false }]; };
+  const setProp = (list, fn) => { const miss = list.filter(n => !layers.some(l => l.name === n)); if (miss.length) log(`도면층을 찾을 수 없습니다: ${miss.join(", ")}`);
+    setLayerState(() => { layers = layers.map(l => list.includes(l.name) ? fn(l) : l); }, "-LAYER"); };
+  const done = () => { op = null; val = null; refreshLayerUI(); render(); };
+  const st = {
+    raw: () => op !== null && !(["C", "L", "LW", "TR"].includes(op) && val === null),
+    prompt: () => op ? ask() : "옵션 입력 [?/만들기(M)/현재(S)/새로 만들기(N)/켜기(ON)/끄기(OFF)/색상(C)/선종류(L)/선가중치(LW)/투명도(TR)/동결(F)/동결 해제(T)/잠금(LO)/잠금 해제(U)]:",
+    text(t) {
+      if (op === null) { const k = OPS[t.toUpperCase()]; if (!k) return log("목록의 옵션을 입력하세요.");
+        if (k === "?") { log("도면층: " + layers.map(l => `${l.name}(색 ${l.color}${l.on ? "" : ", 끔"}${l.frozen ? ", 동결" : ""}${l.locked ? ", 잠금" : ""})`).join(" · ")); return; }
+        op = k; return; }
+      if (["C", "L", "LW", "TR"].includes(op) && val === null) {
+        if (op === "C") { const v = parseACI(t); if (!v) return log("1~255 색 번호 또는 색 이름을 입력하세요."); val = v; return; }
+        if (op === "L") { const k = t.toUpperCase(); if (!CAD.LTYPES[k]) return log(`선종류를 찾을 수 없습니다: ${t}`); val = k; return; }
+        if (op === "LW") { const v = +t; if (!(v >= 0)) return log("0 이상의 숫자를 입력하세요."); val = CAD.LWEIGHTS.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a); return; }
+        if (op === "TR") { const v = +t; if (!(v >= 0 && v <= 90)) return log("0~90 사이 값을 입력하세요."); val = v; return; }
+      }
+      const list = names(t);
+      if (op === "M") { const n = list[0]; change(() => { ensure(n); curLayer = n; }, "-LAYER"); log(`도면층 ${n}을(를) 만들고 현재로 설정했습니다.`); return done(); }
+      if (op === "N") { change(() => list.forEach(ensure), "-LAYER"); log(`도면층 ${list.join(", ")}을(를) 만들었습니다.`); return done(); }
+      if (op === "S") { const l = layers.find(x => x.name === list[0]); if (!l) return log(`도면층을 찾을 수 없습니다: ${list[0]}`); setCurrentLayer(l.name); log(`현재 도면층: ${curLayer}`); return done(); }
+      const fx = { ON: l => ({ ...l, on: true }), OFF: l => ({ ...l, on: false }), F: l => l.name === curLayer ? l : ({ ...l, frozen: true }), T: l => ({ ...l, frozen: false }),
+        LO: l => ({ ...l, locked: true }), U: l => ({ ...l, locked: false }), C: l => ({ ...l, color: val }), L: l => ({ ...l, ltype: val === "CONTINUOUS" ? undefined : val }),
+        LW: l => ({ ...l, lw: val }), TR: l => ({ ...l, transp: val }) }[op];
+      setProp(list, fx); log(`도면층 ${list.join(", ")}: 바꿨습니다.`); done();
+    },
+    enter() { if (op === null) return finish();
+      if (["C", "L", "LW", "TR"].includes(op) && val !== null) return st.text(curLayer);
+      op = null; val = null; },
+  };
+  return st;
+}
+// -INSERT: 블록 이름 → 삽입점 → X 축척 → Y 축척 → 회전 (오토캐드 순서)
+function insertCmd() {
+  let name = null, at = null, sx = null, sy = null;
+  const make = rot => { change(() => addEntity({ type: "insert", name, x: at.x, y: at.y, sx, sy, rot: rot * Math.PI / 180, attrs: Object.fromEntries(CAD.attdefsOf(name).map(d => [d.tag, d.def || ""])) }), "-INSERT"); lastBlock = name; finish(); };
+  const st = { raw: () => name === null,
+    prompt: () => name === null ? "블록 이름 입력:" : !at ? "삽입점 지정:" : sx === null ? "X 축척 비율 입력 <1>:" : sy === null ? `Y 축척 비율 입력 <${sx}>:` : "회전 각도 지정 <0>:",
+    point(p) { if (name === null || at) return; lastPt = p; at = p; },
+    text(t) { if (name === null) { if (!CAD.hasBlock(t)) return log(`블록을 찾을 수 없습니다: ${t}`); name = t; return; }
+      if (!at) { const p = parsePt(t, lastPt); if (p) st.point(p); else log("잘못된 점 입력입니다."); return; }
+      const v = +t; if (!isFinite(v)) return log("숫자를 입력하세요.");
+      if (sx === null) { if (!v) return log("0이 아닌 값을 입력하세요."); sx = v; return; } if (sy === null) { if (!v) return log("0이 아닌 값을 입력하세요."); sy = v; return; } make(v); },
+    enter() { if (name === null || !at) return finish(); if (sx === null) { sx = 1; return; } if (sy === null) { sy = sx; return; } make(0); },
+    preview: () => name && !at ? [{ type: "insert", name, x: mouse.w.x, y: mouse.w.y, sx: 1, sy: 1, rot: 0, attrs: {} }] : null };
+  return st;
+}
+// -ARRAY 직사각형: 행 수 → 열 수 → (행이 2개 이상이면) 행 간격 → (열이 2개 이상이면) 열 간격 — 오토캐드 명령행 순서
+function dashArrayRect() {
+  const src = selEnts(), v = { rows: 1, cols: 1, dy: 0, dx: 0 }; let step = 0;
+  const make = () => { if (v.rows * v.cols > 10000) { log("항목이 너무 많습니다 (최대 10000)."); return finish(); }
+    change(() => { for (let r = 0; r < v.rows; r++) for (let c = 0; c < v.cols; c++) if (r || c) addCopies(src.map(e => CAD.transform(e, CAD.XF.move(c * v.dx, r * v.dy)))); }, "-ARRAY");
+    log(`${v.rows}행 × ${v.cols}열 배열을 만들었습니다.`); selected.clear(); finish(); };
+  const next = () => { while (true) { if (step === 2 && v.rows < 2) { step = 3; continue; } if (step === 3 && v.cols < 2) { step = 4; continue; } break; } if (step >= 4) make(); };
+  return { prompt: () => ["행 수 입력 (---) <1>:", "열 수 입력 (|||) <1>:", "행 사이의 거리 입력 (---):", "열 사이의 거리 지정 (|||):"][step],
+    text(t) { const x = +t; if (!isFinite(x)) return log("숫자를 입력하세요.");
+      if (step < 2) { if (!(Number.isInteger(x) && x >= 1)) return log("1 이상의 정수를 입력하세요."); v[step ? "cols" : "rows"] = x; }
+      else v[step === 2 ? "dy" : "dx"] = x;
+      step++; next(); },
+    enter() { if (step < 2) { step++; next(); } } };
+}
 function setLayerState(fn, label) {
   layerPrev.push(JSON.stringify({ layers, curLayer }));
   if (layerPrev.length > 100) layerPrev.shift();
@@ -8450,7 +8658,7 @@ function refreshLayerUI() {
     const name = el("input", { class: "lname", value: l.name, "aria-label": "도면층 이름", ...(l.name === "0" ? { readonly: "" } : {}) });
     const chk = (cls, on, label) => { const c = el("input", { type: "checkbox", class: cls, "aria-label": `${l.name} ${label}` }); c.checked = on; return c; };
     const color = el("select", { class: "lcolor", "aria-label": `${l.name} 색상` },
-      Object.entries(COLOR_NAMES).map(([v, t]) => el("option", { value: v, text: t })));
+      COLOR_LIST.map(([v, t]) => el("option", { value: v, text: t })));
     color.value = String(l.color);
     const sw = el("span", { class: "sw" }); sw.style.background = CAD.ACI[l.color] || "var(--ent)";
     const del = el("button", { type: "button", class: "ldel", "aria-label": `${l.name} 삭제`, title: "도면층 삭제", text: "삭제" });
@@ -8977,7 +9185,7 @@ function syncQP() {
     return el("label", {}, [document.createTextNode(label), s]);
   };
   const kids = [el("h2", { text: `빠른 특성 — ${ents.length}개 (${types.length === 1 ? TYPE_NAMES[types[0]] || types[0] : "여러 종류"})` }),
-    row("색상", [["", "도면층별"], ...Object.entries(COLOR_NAMES).map(([k, v]) => [k, `${k} ${v}`])], sameVal("color", ""), (e, v) => { if (v) e.color = +v; else delete e.color; }),
+    row("색상", [["", "도면층별"], ...COLOR_LIST.map(([k, v]) => [k, `${k} ${v}`])], sameVal("color", ""), (e, v) => { if (v) e.color = +v; else delete e.color; }),
     row("도면층", layers.map(l => [l.name, l.name]), sameVal("layer", "0"), (e, v) => { e.layer = v; }),
     row("선종류", [["", "도면층별"], ...Object.keys(CAD.LTYPES).map(k => [k, k])], sameVal("ltype", ""), (e, v) => { if (v) e.ltype = v; else delete e.ltype; })];
   if (ents.length === 1) { const e = ents[0];
@@ -9190,7 +9398,7 @@ Object.assign(CAD, {
       polarRel: v => { polarRel = v; }, polarDist: v => { polarDist = v; }, gridMajor: v => { gridMajor = v; }, gridAdaptive: v => { gridAdaptive = v; }, gridBeyond: v => { gridBeyond = v; }, gridSpacingY: v => { gridSpacingY = v; },
       apMagnet: v => { apMagnet = v; }, aperture: v => { aperture = v; }, isoOn: v => setIso(v), isoPlane: v => setIsoPlane(v), annoNew: v => { annoNew = v; }, snapGridOn: v => setGSnap(v), orthoOn: v => setOrtho(v), gridSpacing: v => { gridSpacing = v; }, snapSpacing: v => { snapSpacing = v; } };
     for (const [k, v] of Object.entries(o)) if (S[k]) S[k](v); render(); },
-  mouseWorld: () => ({ ...mouse.w }), vportCount: () => vports ? vports.length : 1,
+  mouseWorld: () => ({ ...mouse.w }), runScript: t => runScriptText(String(t)), activeVport: () => activeVp, visualStyle: () => visualStyle, vportCount: () => vports ? vports.length : 1,
   draft: () => ({ snapOn, orthoOn, polarOn, polarInc, otrackOn, dynOn, gridOn, gridSpacing, snapGridOn, snapSpacing, osnap: [...osnapModes], ucs: { ...ucs } }),
   _draft(o) { if ("polarInc" in o) polarInc = o.polarInc; if ("osnap" in o) osnapModes = new Set(o.osnap); if ("polarOn" in o) setPolar(o.polarOn); if ("otrackOn" in o) setOtrack(o.otrackOn); if ("snapOn" in o) setSnap(o.snapOn); },
   _setEntitiesKeep(list) { selected.clear(); entities = JSON.parse(JSON.stringify(list)); nextId = entities.reduce((m, e) => Math.max(m, e.id + 1), nextId); save(); render(); },
