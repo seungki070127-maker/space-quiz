@@ -1,0 +1,3753 @@
+{
+ "className": "Folder",
+ "children": [
+  {
+   "name": "Ground",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     400,
+     4,
+     400
+    ],
+    "CFrame": [
+     0,
+     -2.2,
+     0,
+     1,
+     0,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     1
+    ],
+    "Color": [
+     0.37254901960784315,
+     0.5882352941176471,
+     0.29411764705882354
+    ],
+    "Material": "Grass",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "Field",
+   "className": "Part",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     240,
+     0.4,
+     240
+    ],
+    "CFrame": [
+     0,
+     -0.2,
+     0,
+     1,
+     0,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     1
+    ],
+    "Color": [
+     0.47058823529411764,
+     0.7450980392156863,
+     0.35294117647058826
+    ],
+    "Material": "Grass",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth"
+   }
+  },
+  {
+   "name": "SpawnLocation",
+   "className": "SpawnLocation",
+   "properties": {
+    "Anchored": true,
+    "Size": [
+     16,
+     0.4,
+     16
+    ],
+    "CFrame": [
+     0,
+     0.2,
+     0,
+     1,
+     0,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     1
+    ],
+    "Color": [
+     0.9215686274509803,
+     0.8823529411764706,
+     0.7647058823529411
+    ],
+    "Material": "SmoothPlastic",
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Neutral": true,
+    "Duration": 0
+   }
+  },
+  {
+   "name": "Plots",
+   "className": "Folder",
+   "children": [
+    {
+     "name": "Plot01",
+     "className": "Model",
+     "children": [
+      {
+       "name": "Base",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         32,
+         0.4,
+         26
+        ],
+        "CFrame": [
+         -100,
+         0,
+         -150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.7450980392156863,
+         0.5882352941176471,
+         0.39215686274509803
+        ],
+        "Material": "Ground",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "Sign",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         14,
+         4,
+         0.6
+        ],
+        "CFrame": [
+         -100,
+         7,
+         -163,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.9803921568627451,
+         0.9411764705882353,
+         0.8431372549019608
+        ],
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "SignPost",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.8,
+         6,
+         0.8
+        ],
+        "CFrame": [
+         -100,
+         3,
+         -163.5,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceBack",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         32,
+         3,
+         0.6
+        ],
+        "CFrame": [
+         -100,
+         1.5,
+         -163,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceLeft",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.6,
+         3,
+         26
+        ],
+        "CFrame": [
+         -116,
+         1.5,
+         -150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceRight",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.6,
+         3,
+         26
+        ],
+        "CFrame": [
+         -84,
+         1.5,
+         -150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Plot02",
+     "className": "Model",
+     "children": [
+      {
+       "name": "Base",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         32,
+         0.4,
+         26
+        ],
+        "CFrame": [
+         -60,
+         0,
+         -150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.7450980392156863,
+         0.5882352941176471,
+         0.39215686274509803
+        ],
+        "Material": "Ground",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "Sign",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         14,
+         4,
+         0.6
+        ],
+        "CFrame": [
+         -60,
+         7,
+         -163,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.9803921568627451,
+         0.9411764705882353,
+         0.8431372549019608
+        ],
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "SignPost",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.8,
+         6,
+         0.8
+        ],
+        "CFrame": [
+         -60,
+         3,
+         -163.5,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceBack",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         32,
+         3,
+         0.6
+        ],
+        "CFrame": [
+         -60,
+         1.5,
+         -163,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceLeft",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.6,
+         3,
+         26
+        ],
+        "CFrame": [
+         -76,
+         1.5,
+         -150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceRight",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.6,
+         3,
+         26
+        ],
+        "CFrame": [
+         -44,
+         1.5,
+         -150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Plot03",
+     "className": "Model",
+     "children": [
+      {
+       "name": "Base",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         32,
+         0.4,
+         26
+        ],
+        "CFrame": [
+         -20,
+         0,
+         -150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.7450980392156863,
+         0.5882352941176471,
+         0.39215686274509803
+        ],
+        "Material": "Ground",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "Sign",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         14,
+         4,
+         0.6
+        ],
+        "CFrame": [
+         -20,
+         7,
+         -163,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.9803921568627451,
+         0.9411764705882353,
+         0.8431372549019608
+        ],
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "SignPost",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.8,
+         6,
+         0.8
+        ],
+        "CFrame": [
+         -20,
+         3,
+         -163.5,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceBack",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         32,
+         3,
+         0.6
+        ],
+        "CFrame": [
+         -20,
+         1.5,
+         -163,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceLeft",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.6,
+         3,
+         26
+        ],
+        "CFrame": [
+         -36,
+         1.5,
+         -150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceRight",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.6,
+         3,
+         26
+        ],
+        "CFrame": [
+         -4,
+         1.5,
+         -150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Plot04",
+     "className": "Model",
+     "children": [
+      {
+       "name": "Base",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         32,
+         0.4,
+         26
+        ],
+        "CFrame": [
+         20,
+         0,
+         -150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.7450980392156863,
+         0.5882352941176471,
+         0.39215686274509803
+        ],
+        "Material": "Ground",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "Sign",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         14,
+         4,
+         0.6
+        ],
+        "CFrame": [
+         20,
+         7,
+         -163,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.9803921568627451,
+         0.9411764705882353,
+         0.8431372549019608
+        ],
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "SignPost",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.8,
+         6,
+         0.8
+        ],
+        "CFrame": [
+         20,
+         3,
+         -163.5,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceBack",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         32,
+         3,
+         0.6
+        ],
+        "CFrame": [
+         20,
+         1.5,
+         -163,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceLeft",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.6,
+         3,
+         26
+        ],
+        "CFrame": [
+         4,
+         1.5,
+         -150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceRight",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.6,
+         3,
+         26
+        ],
+        "CFrame": [
+         36,
+         1.5,
+         -150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Plot05",
+     "className": "Model",
+     "children": [
+      {
+       "name": "Base",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         32,
+         0.4,
+         26
+        ],
+        "CFrame": [
+         60,
+         0,
+         -150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.7450980392156863,
+         0.5882352941176471,
+         0.39215686274509803
+        ],
+        "Material": "Ground",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "Sign",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         14,
+         4,
+         0.6
+        ],
+        "CFrame": [
+         60,
+         7,
+         -163,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.9803921568627451,
+         0.9411764705882353,
+         0.8431372549019608
+        ],
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "SignPost",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.8,
+         6,
+         0.8
+        ],
+        "CFrame": [
+         60,
+         3,
+         -163.5,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceBack",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         32,
+         3,
+         0.6
+        ],
+        "CFrame": [
+         60,
+         1.5,
+         -163,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceLeft",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.6,
+         3,
+         26
+        ],
+        "CFrame": [
+         44,
+         1.5,
+         -150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceRight",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.6,
+         3,
+         26
+        ],
+        "CFrame": [
+         76,
+         1.5,
+         -150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Plot06",
+     "className": "Model",
+     "children": [
+      {
+       "name": "Base",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         32,
+         0.4,
+         26
+        ],
+        "CFrame": [
+         100,
+         0,
+         -150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.7450980392156863,
+         0.5882352941176471,
+         0.39215686274509803
+        ],
+        "Material": "Ground",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "Sign",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         14,
+         4,
+         0.6
+        ],
+        "CFrame": [
+         100,
+         7,
+         -163,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.9803921568627451,
+         0.9411764705882353,
+         0.8431372549019608
+        ],
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "SignPost",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.8,
+         6,
+         0.8
+        ],
+        "CFrame": [
+         100,
+         3,
+         -163.5,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceBack",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         32,
+         3,
+         0.6
+        ],
+        "CFrame": [
+         100,
+         1.5,
+         -163,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceLeft",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.6,
+         3,
+         26
+        ],
+        "CFrame": [
+         84,
+         1.5,
+         -150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceRight",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.6,
+         3,
+         26
+        ],
+        "CFrame": [
+         116,
+         1.5,
+         -150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Plot07",
+     "className": "Model",
+     "children": [
+      {
+       "name": "Base",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         32,
+         0.4,
+         26
+        ],
+        "CFrame": [
+         -100,
+         0,
+         150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.7450980392156863,
+         0.5882352941176471,
+         0.39215686274509803
+        ],
+        "Material": "Ground",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "Sign",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         14,
+         4,
+         0.6
+        ],
+        "CFrame": [
+         -100,
+         7,
+         163,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.9803921568627451,
+         0.9411764705882353,
+         0.8431372549019608
+        ],
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "SignPost",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.8,
+         6,
+         0.8
+        ],
+        "CFrame": [
+         -100,
+         3,
+         163.5,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceBack",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         32,
+         3,
+         0.6
+        ],
+        "CFrame": [
+         -100,
+         1.5,
+         163,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceLeft",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.6,
+         3,
+         26
+        ],
+        "CFrame": [
+         -116,
+         1.5,
+         150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceRight",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.6,
+         3,
+         26
+        ],
+        "CFrame": [
+         -84,
+         1.5,
+         150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Plot08",
+     "className": "Model",
+     "children": [
+      {
+       "name": "Base",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         32,
+         0.4,
+         26
+        ],
+        "CFrame": [
+         -60,
+         0,
+         150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.7450980392156863,
+         0.5882352941176471,
+         0.39215686274509803
+        ],
+        "Material": "Ground",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "Sign",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         14,
+         4,
+         0.6
+        ],
+        "CFrame": [
+         -60,
+         7,
+         163,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.9803921568627451,
+         0.9411764705882353,
+         0.8431372549019608
+        ],
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "SignPost",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.8,
+         6,
+         0.8
+        ],
+        "CFrame": [
+         -60,
+         3,
+         163.5,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceBack",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         32,
+         3,
+         0.6
+        ],
+        "CFrame": [
+         -60,
+         1.5,
+         163,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceLeft",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.6,
+         3,
+         26
+        ],
+        "CFrame": [
+         -76,
+         1.5,
+         150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceRight",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.6,
+         3,
+         26
+        ],
+        "CFrame": [
+         -44,
+         1.5,
+         150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Plot09",
+     "className": "Model",
+     "children": [
+      {
+       "name": "Base",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         32,
+         0.4,
+         26
+        ],
+        "CFrame": [
+         -20,
+         0,
+         150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.7450980392156863,
+         0.5882352941176471,
+         0.39215686274509803
+        ],
+        "Material": "Ground",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "Sign",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         14,
+         4,
+         0.6
+        ],
+        "CFrame": [
+         -20,
+         7,
+         163,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.9803921568627451,
+         0.9411764705882353,
+         0.8431372549019608
+        ],
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "SignPost",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.8,
+         6,
+         0.8
+        ],
+        "CFrame": [
+         -20,
+         3,
+         163.5,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceBack",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         32,
+         3,
+         0.6
+        ],
+        "CFrame": [
+         -20,
+         1.5,
+         163,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceLeft",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.6,
+         3,
+         26
+        ],
+        "CFrame": [
+         -36,
+         1.5,
+         150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceRight",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.6,
+         3,
+         26
+        ],
+        "CFrame": [
+         -4,
+         1.5,
+         150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Plot10",
+     "className": "Model",
+     "children": [
+      {
+       "name": "Base",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         32,
+         0.4,
+         26
+        ],
+        "CFrame": [
+         20,
+         0,
+         150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.7450980392156863,
+         0.5882352941176471,
+         0.39215686274509803
+        ],
+        "Material": "Ground",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "Sign",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         14,
+         4,
+         0.6
+        ],
+        "CFrame": [
+         20,
+         7,
+         163,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.9803921568627451,
+         0.9411764705882353,
+         0.8431372549019608
+        ],
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "SignPost",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.8,
+         6,
+         0.8
+        ],
+        "CFrame": [
+         20,
+         3,
+         163.5,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceBack",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         32,
+         3,
+         0.6
+        ],
+        "CFrame": [
+         20,
+         1.5,
+         163,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceLeft",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.6,
+         3,
+         26
+        ],
+        "CFrame": [
+         4,
+         1.5,
+         150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceRight",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.6,
+         3,
+         26
+        ],
+        "CFrame": [
+         36,
+         1.5,
+         150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Plot11",
+     "className": "Model",
+     "children": [
+      {
+       "name": "Base",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         32,
+         0.4,
+         26
+        ],
+        "CFrame": [
+         60,
+         0,
+         150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.7450980392156863,
+         0.5882352941176471,
+         0.39215686274509803
+        ],
+        "Material": "Ground",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "Sign",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         14,
+         4,
+         0.6
+        ],
+        "CFrame": [
+         60,
+         7,
+         163,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.9803921568627451,
+         0.9411764705882353,
+         0.8431372549019608
+        ],
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "SignPost",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.8,
+         6,
+         0.8
+        ],
+        "CFrame": [
+         60,
+         3,
+         163.5,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceBack",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         32,
+         3,
+         0.6
+        ],
+        "CFrame": [
+         60,
+         1.5,
+         163,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceLeft",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.6,
+         3,
+         26
+        ],
+        "CFrame": [
+         44,
+         1.5,
+         150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceRight",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.6,
+         3,
+         26
+        ],
+        "CFrame": [
+         76,
+         1.5,
+         150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Plot12",
+     "className": "Model",
+     "children": [
+      {
+       "name": "Base",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         32,
+         0.4,
+         26
+        ],
+        "CFrame": [
+         100,
+         0,
+         150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.7450980392156863,
+         0.5882352941176471,
+         0.39215686274509803
+        ],
+        "Material": "Ground",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "Sign",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         14,
+         4,
+         0.6
+        ],
+        "CFrame": [
+         100,
+         7,
+         163,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.9803921568627451,
+         0.9411764705882353,
+         0.8431372549019608
+        ],
+        "Material": "SmoothPlastic",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "SignPost",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.8,
+         6,
+         0.8
+        ],
+        "CFrame": [
+         100,
+         3,
+         163.5,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceBack",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         32,
+         3,
+         0.6
+        ],
+        "CFrame": [
+         100,
+         1.5,
+         163,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceLeft",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.6,
+         3,
+         26
+        ],
+        "CFrame": [
+         84,
+         1.5,
+         150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      },
+      {
+       "name": "FenceRight",
+       "className": "Part",
+       "properties": {
+        "Anchored": true,
+        "Size": [
+         0.6,
+         3,
+         26
+        ],
+        "CFrame": [
+         116,
+         1.5,
+         150,
+         1,
+         0,
+         0,
+         0,
+         1,
+         0,
+         0,
+         0,
+         1
+        ],
+        "Color": [
+         0.5490196078431373,
+         0.37254901960784315,
+         0.23529411764705882
+        ],
+        "Material": "Wood",
+        "TopSurface": "Smooth",
+        "BottomSurface": "Smooth"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Trees",
+   "className": "Folder",
+   "children": [
+    {
+     "name": "Trunk",
+     "className": "Part",
+     "properties": {
+      "Anchored": true,
+      "Size": [
+       3,
+       12,
+       3
+      ],
+      "CFrame": [
+       -160,
+       6,
+       -168,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "Color": [
+       0.43137254901960786,
+       0.29411764705882354,
+       0.17647058823529413
+      ],
+      "Material": "Wood",
+      "TopSurface": "Smooth",
+      "BottomSurface": "Smooth"
+     }
+    },
+    {
+     "name": "Leaves",
+     "className": "Part",
+     "properties": {
+      "Anchored": true,
+      "Size": [
+       14,
+       14,
+       14
+      ],
+      "CFrame": [
+       -160,
+       17,
+       -168,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "Color": [
+       0.27450980392156865,
+       0.5490196078431373,
+       0.2549019607843137
+      ],
+      "Material": "Grass",
+      "TopSurface": "Smooth",
+      "BottomSurface": "Smooth",
+      "Shape": "Ball"
+     }
+    },
+    {
+     "name": "Trunk",
+     "className": "Part",
+     "properties": {
+      "Anchored": true,
+      "Size": [
+       3,
+       12,
+       3
+      ],
+      "CFrame": [
+       160,
+       6,
+       -168,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "Color": [
+       0.43137254901960786,
+       0.29411764705882354,
+       0.17647058823529413
+      ],
+      "Material": "Wood",
+      "TopSurface": "Smooth",
+      "BottomSurface": "Smooth"
+     }
+    },
+    {
+     "name": "Leaves",
+     "className": "Part",
+     "properties": {
+      "Anchored": true,
+      "Size": [
+       14,
+       14,
+       14
+      ],
+      "CFrame": [
+       160,
+       17,
+       -168,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "Color": [
+       0.27450980392156865,
+       0.5490196078431373,
+       0.2549019607843137
+      ],
+      "Material": "Grass",
+      "TopSurface": "Smooth",
+      "BottomSurface": "Smooth",
+      "Shape": "Ball"
+     }
+    },
+    {
+     "name": "Trunk",
+     "className": "Part",
+     "properties": {
+      "Anchored": true,
+      "Size": [
+       3,
+       12,
+       3
+      ],
+      "CFrame": [
+       -160,
+       6,
+       -112,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "Color": [
+       0.43137254901960786,
+       0.29411764705882354,
+       0.17647058823529413
+      ],
+      "Material": "Wood",
+      "TopSurface": "Smooth",
+      "BottomSurface": "Smooth"
+     }
+    },
+    {
+     "name": "Leaves",
+     "className": "Part",
+     "properties": {
+      "Anchored": true,
+      "Size": [
+       14,
+       14,
+       14
+      ],
+      "CFrame": [
+       -160,
+       17,
+       -112,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "Color": [
+       0.27450980392156865,
+       0.5490196078431373,
+       0.2549019607843137
+      ],
+      "Material": "Grass",
+      "TopSurface": "Smooth",
+      "BottomSurface": "Smooth",
+      "Shape": "Ball"
+     }
+    },
+    {
+     "name": "Trunk",
+     "className": "Part",
+     "properties": {
+      "Anchored": true,
+      "Size": [
+       3,
+       12,
+       3
+      ],
+      "CFrame": [
+       160,
+       6,
+       -112,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "Color": [
+       0.43137254901960786,
+       0.29411764705882354,
+       0.17647058823529413
+      ],
+      "Material": "Wood",
+      "TopSurface": "Smooth",
+      "BottomSurface": "Smooth"
+     }
+    },
+    {
+     "name": "Leaves",
+     "className": "Part",
+     "properties": {
+      "Anchored": true,
+      "Size": [
+       14,
+       14,
+       14
+      ],
+      "CFrame": [
+       160,
+       17,
+       -112,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "Color": [
+       0.27450980392156865,
+       0.5490196078431373,
+       0.2549019607843137
+      ],
+      "Material": "Grass",
+      "TopSurface": "Smooth",
+      "BottomSurface": "Smooth",
+      "Shape": "Ball"
+     }
+    },
+    {
+     "name": "Trunk",
+     "className": "Part",
+     "properties": {
+      "Anchored": true,
+      "Size": [
+       3,
+       12,
+       3
+      ],
+      "CFrame": [
+       -160,
+       6,
+       -56,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "Color": [
+       0.43137254901960786,
+       0.29411764705882354,
+       0.17647058823529413
+      ],
+      "Material": "Wood",
+      "TopSurface": "Smooth",
+      "BottomSurface": "Smooth"
+     }
+    },
+    {
+     "name": "Leaves",
+     "className": "Part",
+     "properties": {
+      "Anchored": true,
+      "Size": [
+       14,
+       14,
+       14
+      ],
+      "CFrame": [
+       -160,
+       17,
+       -56,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "Color": [
+       0.27450980392156865,
+       0.5490196078431373,
+       0.2549019607843137
+      ],
+      "Material": "Grass",
+      "TopSurface": "Smooth",
+      "BottomSurface": "Smooth",
+      "Shape": "Ball"
+     }
+    },
+    {
+     "name": "Trunk",
+     "className": "Part",
+     "properties": {
+      "Anchored": true,
+      "Size": [
+       3,
+       12,
+       3
+      ],
+      "CFrame": [
+       160,
+       6,
+       -56,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "Color": [
+       0.43137254901960786,
+       0.29411764705882354,
+       0.17647058823529413
+      ],
+      "Material": "Wood",
+      "TopSurface": "Smooth",
+      "BottomSurface": "Smooth"
+     }
+    },
+    {
+     "name": "Leaves",
+     "className": "Part",
+     "properties": {
+      "Anchored": true,
+      "Size": [
+       14,
+       14,
+       14
+      ],
+      "CFrame": [
+       160,
+       17,
+       -56,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "Color": [
+       0.27450980392156865,
+       0.5490196078431373,
+       0.2549019607843137
+      ],
+      "Material": "Grass",
+      "TopSurface": "Smooth",
+      "BottomSurface": "Smooth",
+      "Shape": "Ball"
+     }
+    },
+    {
+     "name": "Trunk",
+     "className": "Part",
+     "properties": {
+      "Anchored": true,
+      "Size": [
+       3,
+       12,
+       3
+      ],
+      "CFrame": [
+       -160,
+       6,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "Color": [
+       0.43137254901960786,
+       0.29411764705882354,
+       0.17647058823529413
+      ],
+      "Material": "Wood",
+      "TopSurface": "Smooth",
+      "BottomSurface": "Smooth"
+     }
+    },
+    {
+     "name": "Leaves",
+     "className": "Part",
+     "properties": {
+      "Anchored": true,
+      "Size": [
+       14,
+       14,
+       14
+      ],
+      "CFrame": [
+       -160,
+       17,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "Color": [
+       0.27450980392156865,
+       0.5490196078431373,
+       0.2549019607843137
+      ],
+      "Material": "Grass",
+      "TopSurface": "Smooth",
+      "BottomSurface": "Smooth",
+      "Shape": "Ball"
+     }
+    },
+    {
+     "name": "Trunk",
+     "className": "Part",
+     "properties": {
+      "Anchored": true,
+      "Size": [
+       3,
+       12,
+       3
+      ],
+      "CFrame": [
+       160,
+       6,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "Color": [
+       0.43137254901960786,
+       0.29411764705882354,
+       0.17647058823529413
+      ],
+      "Material": "Wood",
+      "TopSurface": "Smooth",
+      "BottomSurface": "Smooth"
+     }
+    },
+    {
+     "name": "Leaves",
+     "className": "Part",
+     "properties": {
+      "Anchored": true,
+      "Size": [
+       14,
+       14,
+       14
+      ],
+      "CFrame": [
+       160,
+       17,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "Color": [
+       0.27450980392156865,
+       0.5490196078431373,
+       0.2549019607843137
+      ],
+      "Material": "Grass",
+      "TopSurface": "Smooth",
+      "BottomSurface": "Smooth",
+      "Shape": "Ball"
+     }
+    },
+    {
+     "name": "Trunk",
+     "className": "Part",
+     "properties": {
+      "Anchored": true,
+      "Size": [
+       3,
+       12,
+       3
+      ],
+      "CFrame": [
+       -160,
+       6,
+       56,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "Color": [
+       0.43137254901960786,
+       0.29411764705882354,
+       0.17647058823529413
+      ],
+      "Material": "Wood",
+      "TopSurface": "Smooth",
+      "BottomSurface": "Smooth"
+     }
+    },
+    {
+     "name": "Leaves",
+     "className": "Part",
+     "properties": {
+      "Anchored": true,
+      "Size": [
+       14,
+       14,
+       14
+      ],
+      "CFrame": [
+       -160,
+       17,
+       56,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "Color": [
+       0.27450980392156865,
+       0.5490196078431373,
+       0.2549019607843137
+      ],
+      "Material": "Grass",
+      "TopSurface": "Smooth",
+      "BottomSurface": "Smooth",
+      "Shape": "Ball"
+     }
+    },
+    {
+     "name": "Trunk",
+     "className": "Part",
+     "properties": {
+      "Anchored": true,
+      "Size": [
+       3,
+       12,
+       3
+      ],
+      "CFrame": [
+       160,
+       6,
+       56,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "Color": [
+       0.43137254901960786,
+       0.29411764705882354,
+       0.17647058823529413
+      ],
+      "Material": "Wood",
+      "TopSurface": "Smooth",
+      "BottomSurface": "Smooth"
+     }
+    },
+    {
+     "name": "Leaves",
+     "className": "Part",
+     "properties": {
+      "Anchored": true,
+      "Size": [
+       14,
+       14,
+       14
+      ],
+      "CFrame": [
+       160,
+       17,
+       56,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "Color": [
+       0.27450980392156865,
+       0.5490196078431373,
+       0.2549019607843137
+      ],
+      "Material": "Grass",
+      "TopSurface": "Smooth",
+      "BottomSurface": "Smooth",
+      "Shape": "Ball"
+     }
+    },
+    {
+     "name": "Trunk",
+     "className": "Part",
+     "properties": {
+      "Anchored": true,
+      "Size": [
+       3,
+       12,
+       3
+      ],
+      "CFrame": [
+       -160,
+       6,
+       112,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "Color": [
+       0.43137254901960786,
+       0.29411764705882354,
+       0.17647058823529413
+      ],
+      "Material": "Wood",
+      "TopSurface": "Smooth",
+      "BottomSurface": "Smooth"
+     }
+    },
+    {
+     "name": "Leaves",
+     "className": "Part",
+     "properties": {
+      "Anchored": true,
+      "Size": [
+       14,
+       14,
+       14
+      ],
+      "CFrame": [
+       -160,
+       17,
+       112,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "Color": [
+       0.27450980392156865,
+       0.5490196078431373,
+       0.2549019607843137
+      ],
+      "Material": "Grass",
+      "TopSurface": "Smooth",
+      "BottomSurface": "Smooth",
+      "Shape": "Ball"
+     }
+    },
+    {
+     "name": "Trunk",
+     "className": "Part",
+     "properties": {
+      "Anchored": true,
+      "Size": [
+       3,
+       12,
+       3
+      ],
+      "CFrame": [
+       160,
+       6,
+       112,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "Color": [
+       0.43137254901960786,
+       0.29411764705882354,
+       0.17647058823529413
+      ],
+      "Material": "Wood",
+      "TopSurface": "Smooth",
+      "BottomSurface": "Smooth"
+     }
+    },
+    {
+     "name": "Leaves",
+     "className": "Part",
+     "properties": {
+      "Anchored": true,
+      "Size": [
+       14,
+       14,
+       14
+      ],
+      "CFrame": [
+       160,
+       17,
+       112,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "Color": [
+       0.27450980392156865,
+       0.5490196078431373,
+       0.2549019607843137
+      ],
+      "Material": "Grass",
+      "TopSurface": "Smooth",
+      "BottomSurface": "Smooth",
+      "Shape": "Ball"
+     }
+    },
+    {
+     "name": "Trunk",
+     "className": "Part",
+     "properties": {
+      "Anchored": true,
+      "Size": [
+       3,
+       12,
+       3
+      ],
+      "CFrame": [
+       -160,
+       6,
+       168,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "Color": [
+       0.43137254901960786,
+       0.29411764705882354,
+       0.17647058823529413
+      ],
+      "Material": "Wood",
+      "TopSurface": "Smooth",
+      "BottomSurface": "Smooth"
+     }
+    },
+    {
+     "name": "Leaves",
+     "className": "Part",
+     "properties": {
+      "Anchored": true,
+      "Size": [
+       14,
+       14,
+       14
+      ],
+      "CFrame": [
+       -160,
+       17,
+       168,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "Color": [
+       0.27450980392156865,
+       0.5490196078431373,
+       0.2549019607843137
+      ],
+      "Material": "Grass",
+      "TopSurface": "Smooth",
+      "BottomSurface": "Smooth",
+      "Shape": "Ball"
+     }
+    },
+    {
+     "name": "Trunk",
+     "className": "Part",
+     "properties": {
+      "Anchored": true,
+      "Size": [
+       3,
+       12,
+       3
+      ],
+      "CFrame": [
+       160,
+       6,
+       168,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "Color": [
+       0.43137254901960786,
+       0.29411764705882354,
+       0.17647058823529413
+      ],
+      "Material": "Wood",
+      "TopSurface": "Smooth",
+      "BottomSurface": "Smooth"
+     }
+    },
+    {
+     "name": "Leaves",
+     "className": "Part",
+     "properties": {
+      "Anchored": true,
+      "Size": [
+       14,
+       14,
+       14
+      ],
+      "CFrame": [
+       160,
+       17,
+       168,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "Color": [
+       0.27450980392156865,
+       0.5490196078431373,
+       0.2549019607843137
+      ],
+      "Material": "Grass",
+      "TopSurface": "Smooth",
+      "BottomSurface": "Smooth",
+      "Shape": "Ball"
+     }
+    }
+   ]
+  },
+  {
+   "name": "Walls",
+   "className": "Folder",
+   "children": [
+    {
+     "name": "Wall",
+     "className": "Part",
+     "properties": {
+      "Anchored": true,
+      "Size": [
+       400,
+       80,
+       2
+      ],
+      "CFrame": [
+       0,
+       40,
+       -200,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "Color": [
+       1,
+       1,
+       1
+      ],
+      "Material": "SmoothPlastic",
+      "TopSurface": "Smooth",
+      "BottomSurface": "Smooth",
+      "Transparency": 1
+     }
+    },
+    {
+     "name": "Wall",
+     "className": "Part",
+     "properties": {
+      "Anchored": true,
+      "Size": [
+       400,
+       80,
+       2
+      ],
+      "CFrame": [
+       0,
+       40,
+       200,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "Color": [
+       1,
+       1,
+       1
+      ],
+      "Material": "SmoothPlastic",
+      "TopSurface": "Smooth",
+      "BottomSurface": "Smooth",
+      "Transparency": 1
+     }
+    },
+    {
+     "name": "Wall",
+     "className": "Part",
+     "properties": {
+      "Anchored": true,
+      "Size": [
+       2,
+       80,
+       400
+      ],
+      "CFrame": [
+       -200,
+       40,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "Color": [
+       1,
+       1,
+       1
+      ],
+      "Material": "SmoothPlastic",
+      "TopSurface": "Smooth",
+      "BottomSurface": "Smooth",
+      "Transparency": 1
+     }
+    },
+    {
+     "name": "Wall",
+     "className": "Part",
+     "properties": {
+      "Anchored": true,
+      "Size": [
+       2,
+       80,
+       400
+      ],
+      "CFrame": [
+       200,
+       40,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1
+      ],
+      "Color": [
+       1,
+       1,
+       1
+      ],
+      "Material": "SmoothPlastic",
+      "TopSurface": "Smooth",
+      "BottomSurface": "Smooth",
+      "Transparency": 1
+     }
+    }
+   ]
+  }
+ ]
+}

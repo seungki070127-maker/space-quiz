@@ -1,0 +1,37 @@
+{
+  "name": "RabbitCatch",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": { "$path": "src/shared" },
+      "Remotes": {
+        "$className": "Folder",
+        "Train": { "$className": "RemoteEvent" },
+        "BuyTraining": { "$className": "RemoteEvent" },
+        "BuySlot": { "$className": "RemoteEvent" },
+        "Notify": { "$className": "RemoteEvent" }
+      }
+    },
+    "ServerScriptService": {
+      "Server": { "$path": "src/server" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Client": { "$path": "src/client" }
+      }
+    },
+    "Workspace": {
+      "$properties": { "StreamingEnabled": false },
+      "Map": { "$path": "src/map/Map.model.json" }
+    },
+    "Lighting": {
+      "$properties": {
+        "Ambient": [0.45, 0.45, 0.5],
+        "OutdoorAmbient": [0.55, 0.55, 0.6],
+        "Brightness": 2.5,
+        "ClockTime": 13,
+        "GlobalShadows": true
+      }
+    }
+  }
+}
