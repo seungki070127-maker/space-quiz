@@ -1,1 +1,10 @@
-{ "name": "Island", "tree": { "$path": "assets/Island.model.json" } }
+{
+  "name": "Island",
+  "tree": {
+    "$className": "Model",
+    "IslandShape": { "$path": "island/IslandShape.luau" },
+    "TerrainBuilder": { "$path": "island/TerrainBuilder.luau" },
+    "BuildOnStart": { "$path": "island/BuildOnStart.server.luau" },
+    "Props": { "$path": "assets/Island.model.json" }
+  }
+}

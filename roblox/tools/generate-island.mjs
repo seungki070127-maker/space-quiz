@@ -1,10 +1,7 @@
-// 무인도 모델을 만듭니다: node tools/generate-island.mjs
-// 결과: assets/Island.model.json (Rojo로 Island.rbxm 빌드). 단위는 스터드, 물 높이는 y = 0.
+// 무인도의 소품(야자나무·난파선·부두·제트스키)을 만듭니다: node tools/generate-island.mjs  (lune 필요)
+// 땅과 바다는 island/IslandShape.luau가 만듭니다. 단위는 스터드, 물 높이는 y = 0.
+import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
-
-export const RUN_SPEED = 16; // 로블록스 기본 달리기 속도(스터드/초)
-export const LENGTH = RUN_SPEED * 10; // 끝에서 끝까지 10초
-const SEGMENTS = 32;
 
 let seed = 11;
 const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -47,92 +44,95 @@ function triangle(group, p, q, r, facing, thickness, color, extra) {
   }
 }
 
-// ---- 땅 ----
-const SAND = [240, 214, 150], WET = [214, 184, 122], GRASS = [122, 184, 82], GRASS2 = [96, 160, 70], BOTTOM = [205, 190, 140];
-// 방향마다 해안선까지의 거리. 동서 끝에서 끝까지가 정확히 LENGTH입니다.
-const wobble = (t) => 1 + 0.07 * Math.sin(3 * t + 0.6) + 0.05 * Math.sin(5 * t + 2) + 0.03 * Math.sin(7 * t);
-const rawShore = (t) => wobble(t) / Math.hypot(Math.cos(t) / 80, Math.sin(t) / 60);
-const fit = [rawShore(0), rawShore(Math.PI)];
-export const shore = (t) => {
-  const k = (1 + Math.cos(t)) / 2;
-  return rawShore(t) * ((LENGTH / 2 / fit[0]) * k + (LENGTH / 2 / fit[1]) * (1 - k));
-};
-const RINGS = [[0, 9], [0.17, 8.4], [0.34, 6.6], [0.5, 4.8], [0.64, 3.4], [0.76, 2.3], [0.88, 1.1], [1, 0], [1.16, -3], [1.36, -8]];
-const point = (ring, s) => {
-  s %= SEGMENTS; // 한 바퀴 돌아 처음과 정확히 이어지게
-  const [r, y] = RINGS[ring], t = s / SEGMENTS * Math.PI * 2;
-  const bump = ring > 0 && ring < 6 ? 0.55 * Math.sin(s * 2.4 + ring * 1.9) : 0;
-  const inner = ring > 0 && ring < 7 ? 1 + 0.035 * Math.sin(s * 3.1 + ring * 2.3) : 1;
-  return [Math.cos(t) * shore(t) * r * inner, y + bump, Math.sin(t) * shore(t) * r * inner];
-};
 const shade = (color, k) => color.map((v) => Math.round(Math.max(0, Math.min(255, v * k))));
-const ringColor = (ring) => (ring < 3 ? GRASS2 : ring < 4 ? GRASS : ring < 6 ? SAND : ring < 7 ? WET : BOTTOM);
-export const ground = [];
-for (let ring = 0; ring < RINGS.length - 1; ring++)
-  for (let s = 0; s < SEGMENTS; s++) {
-    const a = point(ring, s), b = point(ring, s + 1), c = point(ring + 1, s), d = point(ring + 1, s + 1);
-    for (const t of ring === 0 ? [[a, c, d]] : (s + ring) % 2 ? [[a, b, c], [b, c, d]] : [[a, b, d], [a, c, d]]) {
-      ground.push(t);
-      triangle("Ground", ...t, [0, 1, 0], 1.5, shade(ringColor(ring), between(0.96, 1.04)));
-    }
-  }
-// 해안 물거품
-for (let s = 0; s < SEGMENTS; s++) {
-  const at = (n, k) => { const t = (n % SEGMENTS) / SEGMENTS * Math.PI * 2; return [Math.cos(t) * shore(t) * k, 0.12, Math.sin(t) * shore(t) * k]; };
-  const w = (n) => 1.035 + 0.012 * Math.sin((n % SEGMENTS) * 1.9);
-  for (const t of [[at(s, 0.992), at(s + 1, 0.992), at(s, w(s))], [at(s + 1, 0.992), at(s, w(s)), at(s + 1, w(s + 1))]])
-    triangle("Foam", ...t, [0, 1, 0], 0.1, [255, 255, 255], { transparency: 0.25, collide: false });
-}
-part("Water", "Block", [512, 0.2, 512], [0, -0.1, 0], UPRIGHT, [40, 165, 200], { transparency: 0.35, collide: false });
-part("Seabed", "Block", [512, 2, 512], [0, -9, 0], UPRIGHT, [70, 150, 165]);
-
-// (x, z)에서 땅의 높이
-export function heightAt(x, z) {
-  for (const [a, b, c] of ground) {
-    const d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
-    const u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / d, v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / d;
-    if (u >= -1e-9 && v >= -1e-9 && u + v <= 1 + 1e-9) return u * a[1] + v * b[1] + (1 - u - v) * c[1];
-  }
-  return -8;
+// 두 점을 잇는 둥근 막대
+function rod(group, a, b, width, color, extra) {
+  const axis = unit(sub(b, a)), side = unit(cross(axis, Math.abs(axis[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]));
+  part(group, "Cylinder", [length(sub(b, a)), width, width], mul(add(a, b), 0.5), [axis, side, cross(axis, side)], color, extra);
 }
 
-// ---- 야자나무 ----
-export const PALMS = [[-52, 8, 21, 2.9], [-38, -24, 25, 4.0], [-14, 12, 28, 1.9], [6, -22, 24, 5.2], [30, 16, 26, 0.7], [47, -14, 22, 5.9], [12, 40, 20, 1.3]];
-function palm(index, x, z, tall, lean) {
-  const group = `PalmTree${index}`, dir = [Math.cos(lean), 0, Math.sin(lean)], base = [x, heightAt(x, z) - 0.8, z], bend = tall * 0.3, N = 8;
+// ---- 야자나무 ---- [x, z, 높이, 기우는 방향]
+export const PALMS = [[-33, -44, 17, 3.6], [21, -30, 20, 5.0], [15, 37, 23, 1.2]];
+const heights = execFileSync("lune", ["run", "tools/dump-island", ...PALMS.flatMap(([x, z]) => [String(x), String(z)])], { cwd: new URL("..", import.meta.url), encoding: "utf8" }).trim().split(" ").map(Number);
+function palm(index, x, z, tall, lean, ground) {
+  const group = `PalmTree${index}`, dir = [Math.cos(lean), 0, Math.sin(lean)], base = [x, ground - 1.5, z], bend = tall * 0.2, N = 6;
   const spine = (k) => add(base, add(mul(dir, bend * k * k), [0, tall * k, 0]));
   for (let i = 0; i < N; i++) {
-    const p = spine(i / N), q = spine((i + 1) / N), axis = unit(sub(q, p)), side = unit(cross(axis, [dir[2], 0, -dir[0]])), w = 2.5 - 1.1 * (i / N);
-    part(group, "Cylinder", [length(sub(q, p)) + 0.35, w, w], mul(add(p, q), 0.5), [axis, side, cross(axis, side)], i % 2 ? [150, 108, 68] : [168, 124, 80]);
+    const p = spine(i / N), q = spine((i + 1) / N);
+    rod(group, p, add(q, mul(unit(sub(q, p)), 0.3)), 2 - 0.9 * (i / N), i % 2 ? [92, 74, 62] : [104, 84, 70]);
   }
-  const top = spine(1), LEAVES = 8;
-  for (let i = 0; i < 3; i++) { const t = lean + i * 2.1; part(group, "Ball", [1.5, 1.5, 1.5], add(top, [Math.cos(t) * 1.2, -0.9, Math.sin(t) * 1.2]), UPRIGHT, [105, 70, 42]); }
+  const top = spine(1), LEAVES = 9;
   for (let i = 0; i < LEAVES; i++) {
-    const t = (i / LEAVES) * Math.PI * 2 + between(-0.15, 0.15), out = [Math.cos(t), 0, Math.sin(t)], side = [-out[2], 0, out[0]], long = tall * between(0.44, 0.52), drop = between(0.8, 1.15);
-    const color = shade(i % 2 ? [74, 150, 62] : [92, 172, 70], between(0.95, 1.06));
-    const rib = (k) => add(top, add(mul(out, long * k), [0, 2.2 * Math.sin(k * 2.2) - long * 0.62 * drop * k ** 2.2, 0]));
-    const edge = (k, s) => { const w = 2.3 * Math.sin(Math.PI * Math.min(1, 0.12 + k * 0.88)) ** 0.7; return add(rib(k), add(mul(side, s * w), [0, -w * 0.45, 0])); };
-    const cuts = [0, 0.33, 0.68, 1];
+    const t = (i / LEAVES) * Math.PI * 2 + between(-0.15, 0.15), out = [Math.cos(t), 0, Math.sin(t)], side = [-out[2], 0, out[0]], long = tall * between(0.46, 0.55), drop = between(0.8, 1.2);
+    const color = shade(i % 2 ? [28, 122, 62] : [40, 146, 72], between(0.94, 1.06));
+    const rib = (k) => add(top, add(mul(out, long * k), [0, 2 * Math.sin(k * 2.2) - long * 0.6 * drop * k ** 2.2, 0]));
+    const edge = (k, s) => { const w = 2.1 * Math.sin(Math.PI * Math.min(1, 0.12 + k * 0.88)) ** 0.7; return add(rib(k), add(mul(side, s * w), [0, -w * 0.45, 0])); };
+    const cuts = [0, 0.33, 0.68, 1], leaf = { collide: false };
     for (let j = 0; j < 3; j++) for (const s of [1, -1]) {
-      const a = rib(cuts[j]), b = rib(cuts[j + 1]), c = edge(cuts[j], s), d = edge(cuts[j + 1], s), leaf = { collide: false };
+      const a = rib(cuts[j]), b = rib(cuts[j + 1]), c = edge(cuts[j], s), d = edge(cuts[j + 1], s);
       triangle(group, a, b, c, [0, 1, 0], 0.18, color, leaf);
       if (j < 2) triangle(group, b, c, d, [0, 1, 0], 0.18, color, leaf);
     }
   }
 }
-PALMS.forEach(([x, z, tall, lean], i) => palm(i + 1, x, z, tall, lean));
+PALMS.forEach(([x, z, tall, lean], i) => palm(i + 1, x, z, tall, lean, heights[i]));
 
-// ---- 바위 · 덤불 · 떠밀려 온 나무 ----
-function rock(x, z, size) {
-  const t = between(0, 6.28), k = between(-0.2, 0.2), axes = [[Math.cos(t), k, Math.sin(t)], null, null];
-  axes[0] = unit(axes[0]); axes[2] = unit(cross(axes[0], [0, 1, 0])); axes[1] = cross(axes[2], axes[0]);
-  part("Rocks", "Block", [size * 1.3, size * 0.9, size], [x, heightAt(x, z) + size * 0.2, z], axes, shade([140, 142, 146], between(0.88, 1.08)));
+// ---- 난파선 ---- 가운데가 부러져 두 동강 난 배
+const HULL = [84, 80, 84], TRIM = [62, 58, 62], DECK = [104, 94, 88], SAIL = [186, 180, 168], ROPE = [48, 46, 50];
+// 배 안의 좌표(앞, 위, 옆)를 세상 좌표로 옮깁니다.
+function frame(origin, yaw, pitch, roll) {
+  const [cy, sy, cp, sp, cr, sr] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch), Math.cos(roll), Math.sin(roll)];
+  const f = [cy * cp, sp, sy * cp], s0 = [-sy, 0, cy], u0 = cross(s0, f), up = u0[1] < 0 ? mul(u0, -1) : u0;
+  const u = add(mul(up, cr), mul(s0, sr)), s = add(mul(s0, cr), mul(up, -sr));
+  return (a, b, c) => add(origin, add(mul(f, a), add(mul(u, b), mul(s, c))));
 }
-for (const [x, z, s] of [[-64, -10, 5], [-60, -15, 3.4], [-67, -4.5, 2.6], [22, -38, 5.5], [28, -36, 3.2], [58, 14, 4], [62, 10, 2.4], [-22, 42, 3.4]]) rock(x, z, s);
-for (const [x, z, s] of [[-26, 2, 5], [-22, 5.5, 3.8], [18, 0, 5.4], [22, 4, 4], [-6, -26, 4.4], [36, -4, 4], [-6, 28, 4.6]])
-  part("Bushes", "Ball", [s, s, s], [x, heightAt(x, z) + s * 0.22, z], UPRIGHT, shade([70, 140, 60], between(0.92, 1.12)), { collide: false });
-{ const a = [36, heightAt(36, 33) + 0.8, 33], b = [48, heightAt(48, 28) + 1, 28], axis = unit(sub(b, a)), side = unit(cross(axis, [0, 0, 1]));
-  part("Driftwood", "Cylinder", [length(sub(b, a)), 1.7, 1.7], mul(add(a, b), 0.5), [axis, side, cross(axis, side)], [176, 150, 118]); }
+// stations: [앞뒤 위치, 반폭, 바닥 높이, 뱃전 높이]
+function hull(at, stations, open) {
+  const ring = ([a, w, keel, rail]) => [[0, 0], [0.62, 0.12], [0.93, 0.5], [1, 1]].map(([k, h]) => [a, keel + (rail - keel) * h, w * k]);
+  for (let i = 0; i + 1 < stations.length; i++) for (const s of [1, -1]) {
+    const p = ring(stations[i]), q = ring(stations[i + 1]);
+    for (let j = 0; j < 3; j++) {
+      const [a, b, c, d] = [p[j], p[j + 1], q[j], q[j + 1]].map(([x, y, z]) => at(x, y, z * s));
+      const outward = sub(at(0, -0.4, s), at(0, 0, 0)), color = shade(j === 2 ? HULL : TRIM, between(0.92, 1.08));
+      triangle("Shipwreck", a, b, d, outward, 0.6, color); triangle("Shipwreck", a, d, c, outward, 0.6, color);
+    }
+    rod("Shipwreck", at(p[3][0], p[3][1], p[3][2] * s), at(q[3][0], q[3][1], q[3][2] * s), 0.9, TRIM);
+    const deck = (r) => [at(r[0], r[3] - 1.6, 0), at(r[0], r[3] - 1.6, r[1] * 0.97 * s)], [e, f] = deck(stations[i]), [g, h] = deck(stations[i + 1]);
+    if (i !== open) { triangle("Shipwreck", e, f, h, at(0, 1, 0).map((v, n) => v - at(0, 0, 0)[n]), 0.4, DECK); triangle("Shipwreck", e, h, g, at(0, 1, 0).map((v, n) => v - at(0, 0, 0)[n]), 0.4, DECK); }
+  }
+}
+const bow = frame([-38, -1, -70], Math.PI + 0.42, 0.16, 0.22);
+hull(bow, [[-2, 5.2, -4, 5], [4, 5, -4, 5.2], [10, 3.6, -3, 6], [15, 1.4, 0, 7.2], [17, 0.2, 3, 7.8]]);
+const spritEnd = bow(33, 14, 0); rod("Shipwreck", bow(12, 6.6, 0), spritEnd, 0.8, TRIM);
+const stern = frame([-13, -2.5, -68], 0.5, 0.2, -0.32);
+hull(stern, [[0, 5.2, -4, 5], [6, 5.4, -4, 5.4], [12, 5, -3.4, 7], [17, 4, -2, 9]]);
+{ const t = [stern(17, -2, 0), stern(17, 9, 4), stern(17, 9, -4)]; triangle("Shipwreck", ...t, sub(stern(1, 0, 0), stern(0, 0, 0)), 0.6, TRIM); }
+const mast = frame([-26, -9, -68], 0.42, 0, 0), M = (h, c = 0, a = 0) => mast(a - h * 0.16, h, c);
+rod("Shipwreck", M(0), M(37), 1.5, TRIM); rod("Shipwreck", M(35.5), M(37.5), 3.6, TRIM); rod("Shipwreck", M(37), M(41), 0.5, TRIM);
+triangle("Shipwreck", M(41), M(39), add(M(40), [-3.5, 0.3, 0]), [0, 0, 1], 0.12, ROPE, { collide: false });
+{ // 돛: 돛대 옆으로 기울어 매달린 네모 천
+  const yardA = M(31, 0, 0.8), yardB = add(yardA, [17, 1, 3]), low = add(M(13, 0, 0.8), [2, 0, 5]), lowB = add(low, [18, 0.5, 4]);
+  rod("Shipwreck", add(yardA, [-1.5, 0, -0.3]), add(yardB, [1, 0, 0.2]), 0.7, TRIM); rod("Shipwreck", add(low, [-1.5, 0, 0]), add(lowB, [1, 0, 0]), 0.6, TRIM);
+  const grid = (u, v) => { const a = add(mul(yardA, 1 - u), mul(yardB, u)), b = add(mul(low, 1 - u), mul(lowB, u)); return add(add(mul(a, 1 - v), mul(b, v)), mul([0, 0.3, 1], 2.4 * Math.sin(Math.PI * v) * (0.6 + 0.4 * Math.sin(Math.PI * u)))); };
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) {
+    const [a, b, c, d] = [grid(i / 3, j / 4), grid((i + 1) / 3, j / 4), grid(i / 3, (j + 1) / 4), grid((i + 1) / 3, (j + 1) / 4)], cloth = { collide: false };
+    triangle("Shipwreck", a, b, d, [0, 0, 1], 0.15, SAIL, cloth); triangle("Shipwreck", a, d, c, [0, 0, 1], 0.15, SAIL, cloth);
+  }
+  for (const [a, b] of [[M(37), spritEnd], [M(37), bow(8, 5, 4)], [M(37), bow(8, 5, -4)], [M(37), yardB], [yardB, stern(12, 7, 0)], [M(37), stern(15, 8, 0)]]) rod("Shipwreck", a, b, 0.28, ROPE, { collide: false });
+}
+
+// ---- 부두 ----
+{ const start = [43, 5, -11], end = [72, 3.6, -33], along = unit(sub([end[0], 0, end[2]], [start[0], 0, start[2]])), side = [-along[2], 0, along[0]], total = Math.hypot(end[0] - start[0], end[2] - start[2]), COUNT = 19;
+  const at = (k, s, y = 0) => add(add(start, mul(sub(end, start), k)), add(mul(side, s), [0, y, 0]));
+  const ahead = unit(sub(end, start)), up = cross(side, ahead)[1] < 0 ? mul(cross(side, ahead), -1) : cross(side, ahead);
+  for (let i = 0; i < COUNT; i++) part("Dock", "Block", [total / COUNT - 0.18, 0.5, 9 + between(-0.5, 0.5)], at((i + 0.5) / COUNT, between(-0.2, 0.2)), [ahead, up, cross(ahead, up)], shade([96, 92, 100], between(0.88, 1.1)));
+  for (const s of [-3.4, 3.4]) part("Dock", "Block", [total, 0.7, 0.7], at(0.5, s, -0.6), [ahead, up, cross(ahead, up)], [78, 66, 62]);
+  for (const k of [0.3, 0.62, 0.96]) { for (const s of [-4.4, 4.4]) rod("Dock", at(k, s, -18), at(k, s, 1.8), 1.1, [88, 72, 66]); rod("Dock", at(k, -5.2, -1.3), at(k, 5.2, -1.3), 0.7, [78, 66, 62]); } }
+
+// ---- 제트스키 ----
+{ const at = frame([72.5, 0.3, -19], -0.05, 0.04, 0), f = unit(sub(at(1, 0, 0), at(0, 0, 0))), u = unit(sub(at(0, 1, 0), at(0, 0, 0))), axes = [f, u, cross(f, u)], LIME = [150, 220, 60], DARK = [34, 38, 48];
+  part("JetSki", "Block", [5, 1, 2.6], at(-0.8, 0, 0), axes, LIME); triangle("JetSki", at(1.7, 0.5, 1.3), at(1.7, 0.5, -1.3), at(4.6, 0.7, 0), u, 1, LIME);
+  part("JetSki", "Block", [3, 0.8, 1.1], at(-1.4, 0.9, 0), axes, DARK); part("JetSki", "Block", [1.6, 1.1, 1.8], at(1, 0.95, 0), axes, [60, 150, 210]); part("JetSki", "Block", [0.3, 0.3, 2.8], at(0.5, 1.8, 0), axes, DARK); }
 
 // ---- Rojo 모델로 저장 ----
 const round = (v) => Math.round(v * 1e4) / 1e4;
@@ -141,7 +141,7 @@ for (const p of parts) {
   const [x, y, z] = p.axes, properties = {
     Anchored: true, CanCollide: p.collide !== false, Size: p.size.map((v) => round(Math.max(0.05, v))),
     CFrame: [...p.position, x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]].map(round),
-    Color: p.color.map((v) => round(v / 255)), Material: "SmoothPlastic", Transparency: p.transparency ?? 0, TopSurface: "Smooth", BottomSurface: "Smooth",
+    Color: p.color.map((v) => round(v / 255)), Material: /Ship|Dock/.test(p.group) && p.color !== SAIL ? "Wood" : "SmoothPlastic", Transparency: p.transparency ?? 0, TopSurface: "Smooth", BottomSurface: "Smooth",
   };
   if (p.shape !== "Wedge") properties.Shape = p.shape;
   if (!groups.has(p.group)) groups.set(p.group, []);
@@ -149,6 +149,4 @@ for (const p of parts) {
 }
 writeFileSync(new URL("../assets/Island.model.json", import.meta.url),
   JSON.stringify({ className: "Model", children: [...groups].map(([name, children]) => (children.length === 1 ? children[0] : { name, className: "Model", children })) }) + "\n");
-const slope = Math.max(...ground.filter((t) => t.some((p) => p[1] > 0.01)).map(([a, b, c]) => { const n = unit(cross(sub(b, a), sub(c, a))); return Math.acos(Math.abs(n[1])) * 180 / Math.PI; }));
-console.log(`가장 가파른 땅 ${slope.toFixed(0)}도`);
-console.log(`파츠 ${parts.length}개, 길이 ${round(shore(0) + shore(Math.PI))} 스터드`);
+console.log(`소품 파츠 ${parts.length}개`);

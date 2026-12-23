@@ -25,8 +25,11 @@
 - 규칙 테스트: `lune run tests/rules.luau`
 - Studio에서 고친 내용은 이 폴더에 자동으로 돌아오지 않습니다. 다시 빌드하면 Studio에서 고친 내용이 없는 파일이 만들어집니다.
 
-## 무인도 모델
+## 무인도 맵
 
-- `assets/Island.rbxm`: Studio의 탐색기에서 Workspace를 마우스 오른쪽 단추로 누르고 "파일에서 삽입"으로 넣는다. 끝에서 끝까지 160스터드(기본 속도 16으로 10초), 야자나무 7그루.
-- 모양을 바꾸려면 `tools/generate-island.mjs`를 고치고 `node tools/generate-island.mjs`, `rojo build island.project.json -o assets/Island.rbxm`을 차례로 실행한다.
+사용자가 준 참고 화면(부드러운 Terrain, 분홍빛 모래, 바위 구덩이·동굴, 난파선, 부두)의 스타일로 만들었다. 가장 먼 두 해안 사이가 160스터드(기본 속도 16으로 10초).
+
+- `assets/Island.rbxm`: Studio 탐색기에서 Workspace를 마우스 오른쪽 단추로 누르고 "파일에서 삽입"으로 넣는다.
+- 땅과 바다는 Terrain이라 모델에 담기지 않는다. 게임을 시작하면 `BuildOnStart`가 만든다. 편집 화면에서 미리 만들려면 명령 모음에 `require(workspace.Island.TerrainBuilder).build()`를 입력한다. x·z ±256, y -20~40의 기존 지형은 덮어쓴다.
+- 땅 모양은 `island/IslandShape.luau`, 색과 물은 `island/TerrainBuilder.luau`, 소품은 `tools/generate-island.mjs`에서 고친다. 고친 뒤 `node tools/generate-island.mjs`(lune 필요), `rojo build island.project.json -o assets/Island.rbxm`을 차례로 실행한다.
 - 아직 토끼 잡기 게임의 맵에는 연결하지 않았다.
