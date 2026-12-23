@@ -24,3 +24,9 @@
 - 빌드: `rojo build -o RabbitCatch.rbxl`
 - 규칙 테스트: `lune run tests/rules.luau`
 - Studio에서 고친 내용은 이 폴더에 자동으로 돌아오지 않습니다. 다시 빌드하면 Studio에서 고친 내용이 없는 파일이 만들어집니다.
+
+## 무인도 모델
+
+- `assets/Island.rbxm`: Studio의 탐색기에서 Workspace를 마우스 오른쪽 단추로 누르고 "파일에서 삽입"으로 넣는다. 끝에서 끝까지 160스터드(기본 속도 16으로 10초), 야자나무 7그루.
+- 모양을 바꾸려면 `tools/generate-island.mjs`를 고치고 `node tools/generate-island.mjs`, `rojo build island.project.json -o assets/Island.rbxm`을 차례로 실행한다.
+- 아직 토끼 잡기 게임의 맵에는 연결하지 않았다.
