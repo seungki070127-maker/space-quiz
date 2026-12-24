@@ -1,4 +1,4 @@
-// 무인도의 소품(야자나무·제트스키)을 만듭니다: node tools/generate-island.mjs  (lune 필요)
+// 무인도의 소품(야자나무)을 만듭니다: node tools/generate-island.mjs  (lune 필요)
 // 땅과 바다는 island/IslandShape.luau가 만듭니다. 단위는 스터드, 물 높이는 y = 0.
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
@@ -76,19 +76,6 @@ function palm(index, x, z, tall, lean, ground) {
   }
 }
 PALMS.forEach(([x, z, tall, lean], i) => palm(i + 1, x, z, tall, lean, heights[i]));
-
-// 물체 안의 좌표(앞, 위, 옆)를 세상 좌표로 옮깁니다.
-function frame(origin, yaw, pitch, roll) {
-  const [cy, sy, cp, sp, cr, sr] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch), Math.cos(roll), Math.sin(roll)];
-  const f = [cy * cp, sp, sy * cp], s0 = [-sy, 0, cy], u0 = cross(s0, f), up = u0[1] < 0 ? mul(u0, -1) : u0;
-  const u = add(mul(up, cr), mul(s0, sr)), s = add(mul(s0, cr), mul(up, -sr));
-  return (a, b, c) => add(origin, add(mul(f, a), add(mul(u, b), mul(s, c))));
-}
-
-// ---- 제트스키 ----
-{ const at = frame([72.5, 0.3, -19], -0.05, 0.04, 0), f = unit(sub(at(1, 0, 0), at(0, 0, 0))), u = unit(sub(at(0, 1, 0), at(0, 0, 0))), axes = [f, u, cross(f, u)], LIME = [150, 220, 60], DARK = [34, 38, 48];
-  part("JetSki", "Block", [5, 1, 2.6], at(-0.8, 0, 0), axes, LIME); triangle("JetSki", at(1.7, 0.5, 1.3), at(1.7, 0.5, -1.3), at(4.6, 0.7, 0), u, 1, LIME);
-  part("JetSki", "Block", [3, 0.8, 1.1], at(-1.4, 0.9, 0), axes, DARK); part("JetSki", "Block", [1.6, 1.1, 1.8], at(1, 0.95, 0), axes, [60, 150, 210]); part("JetSki", "Block", [0.3, 0.3, 2.8], at(0.5, 1.8, 0), axes, DARK); }
 
 // ---- Rojo 모델로 저장 ----
 const round = (v) => Math.round(v * 1e4) / 1e4;
