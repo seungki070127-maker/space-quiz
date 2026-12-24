@@ -286,6 +286,29 @@ const near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
   es = await ev(() => CAD.entities()); const xs = es[0].pts.map(p => p.x);
   ok(near(Math.min(...xs), 1050 - 50 * Math.SQRT2, 1e-6) && near(Math.max(...xs), 1050 + 50 * Math.SQRT2, 1e-6), 'ROTATE with W window, MOVE with P (previous)');
   ok(await ev(() => CAD.runScript('VPCONTROL 0') || true) && await ev(() => { CAD.runScript('VPCONTROL 1'); return true; }), 'VPCONTROL toggles viewport label');
+  console.log('19. Boat sample drawing');
+  await page.click('[data-start]');
+  await page.click('[data-sample="boat"]');
+  const boat = await ev(() => { const e = CAD.entities(), T = CAD.TYPES, box = l => { const P = e.filter(l).flatMap(x => T[x.type].box(x)); return [Math.min(...P.map(p => p.x)), Math.max(...P.map(p => p.x)), Math.min(...P.map(p => p.y)), Math.max(...P.map(p => p.y))]; };
+    const out = e.filter(x => x.layer === '외형'), cx = x => T[x.type].box(x)[0].x;
+    return { name: CAD.currentDoc(), bad: e.filter(x => !T[x.type].valid(x)).length, ids: new Set(e.map(x => x.id)).size === e.length, titles: e.filter(x => x.type === 'text').map(x => x.value),
+      side: box(x => out.includes(x) && Math.abs(cx(x)) < 2000 && T[x.type].box(x)[0].y < 700), plan: box(x => out.includes(x) && Math.abs(cx(x)) < 2000 && T[x.type].box(x)[0].y > 900),
+      front: box(x => out.includes(x) && cx(x) > 2100), back: box(x => out.includes(x) && cx(x) < -2100) }; });
+  ok(boat.name === '나무 보트 4면도' && boat.bad === 0 && boat.ids, 'boat sample opens with valid entities');
+  ok(['평면도', '측면도', '정면도', '배면도'].every(t => boat.titles.includes(t)), 'four titled views');
+  const len = b => b[1] - b[0], hgt = b => b[3] - b[2];
+  ok(near(len(boat.side), 3600, 2) && near(len(boat.plan), 3600, 2), 'length matches in side and plan views');
+  ok(near(hgt(boat.plan), 1400, 3) && near(len(boat.front), 1400, 3) && near(len(boat.back), 1400, 3), 'beam matches in plan, front and back views');
+  ok(near(hgt(boat.side), hgt(boat.back), 2) && near(boat.side[2], boat.back[2], 2) && near(hgt(boat.front), hgt(boat.back), 2), 'height matches in side, front and back views');
+  const nd = (await ev(() => CAD.docs())).length;
+  await page.click('[data-start]'); await page.click('[data-sample="boat"]');
+  ok((await ev(() => CAD.docs())).length === nd, 'opening the sample again reuses its tab');
+  await page.goto('about:blank'); await page.goto(URL); await ev(() => localStorage.clear()); await page.goto('about:blank'); await page.goto(URL + '#boat');
+  ok(await ev(() => CAD.currentDoc()) === '나무 보트 4면도', '#boat link opens the drawing');
+  ok(await ev(() => !CAD.layers().some(l => l.name === '밧줄') && !JSON.stringify(CAD.entities()).includes('밧줄')), 'boat has no rope');
+  await ev(() => { CAD._addLayer('밧줄'); CAD.run('L'); CAD.run('0,0'); CAD.run('5,5'); CAD.run(''); location.hash = ''; });
+  await ev(() => { location.hash = '#boat'; }); await page.waitForTimeout(100);
+  ok(await ev(() => CAD.docs().includes('나무 보트 4면도 (이전)') && CAD.currentDoc() === '나무 보트 4면도'), 'edited older sample is kept, new one opens');
 
   ok(errors.length === 0, 'no page errors ' + errors.join(' | '));
   await browser.close();
