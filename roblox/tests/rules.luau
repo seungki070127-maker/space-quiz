@@ -182,39 +182,6 @@ test("섬에서 기준 속도의 플레이어가 쫓아가면 거의 30초 안�
 	end
 end)
 
-test("농장 12곳은 물 위에 있고 서로 겹치지 않는다", function()
-	local fs = require("@lune/fs")
-	local map = require("@lune/serde").decode("json", fs.readFile("src/map/Map.model.json"))
-	local bases = {}
-	for _, child in map.children do
-		if child.name == "Plots" then
-			for _, plot in child.children do
-				table.insert(bases, plot.children[1].properties)
-			end
-		end
-	end
-	equal(#bases, 12)
-	for i, base in bases do
-		local c = base.CFrame
-		for u = -1, 1, 0.25 do
-			for v = -1, 1, 0.25 do
-				local lx, lz = u * base.Size[1] / 2, v * base.Size[3] / 2
-				local x, z = c[1] + c[4] * lx + c[6] * lz, c[3] + c[10] * lx + c[12] * lz
-				assert(IslandShape.shoreDistance(x, z) < -8, `농장 {i}이 섬과 너무 가까움`)
-				assert(math.abs(x) < 240 and math.abs(z) < 240, `농장 {i}이 벽 밖`)
-				for j, other in bases do
-					if i ~= j then
-						local o = other.CFrame
-						local dx, dz = x - o[1], z - o[3]
-						local ox, oz = dx * o[4] + dz * o[10], dx * o[6] + dz * o[12]
-						assert(math.abs(ox) > other.Size[1] / 2 + 2 or math.abs(oz) > other.Size[3] / 2 + 2, `농장 {i}, {j} 겹침`)
-					end
-				end
-			end
-		end
-	end
-end)
-
 print(`통과 {passed}, 실패 {failed}`)
 if failed > 0 then
 	error("테스트 실패")

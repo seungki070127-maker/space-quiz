@@ -1,5 +1,6 @@
 --!strict
--- 플레이어마다 농장 한 곳을 주고, 잡은 토끼를 보여 줍니다.
+-- 맵에 농장(Workspace.Map.Plots)이 있으면 플레이어마다 한 곳을 주고, 잡은 토끼를 보여 줍니다.
+-- 지금 맵에는 농장이 없으므로 아무것도 표시하지 않습니다. 토끼와 수입은 PlayerData에 그대로 있습니다.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -10,7 +11,8 @@ local COLUMNS = 5
 
 local Farms = {}
 
-local plots = Workspace:WaitForChild("Map"):WaitForChild("Plots"):GetChildren()
+local plotsFolder = Workspace:WaitForChild("Map"):FindFirstChild("Plots")
+local plots: { Instance } = if plotsFolder then plotsFolder:GetChildren() else {}
 table.sort(plots, function(a: Instance, b: Instance)
 	return a.Name < b.Name
 end)
@@ -70,7 +72,9 @@ function Farms.assign(player: Player)
 			return
 		end
 	end
-	warn("[Farms] 남은 농장이 없습니다. Map.Plots를 늘리거나 최대 인원을 줄이세요.")
+	if #plots > 0 then
+		warn("[Farms] 남은 농장이 없습니다. Map.Plots를 늘리거나 최대 인원을 줄이세요.")
+	end
 end
 
 function Farms.release(player: Player)
