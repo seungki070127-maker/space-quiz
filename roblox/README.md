@@ -31,6 +31,6 @@
 
 - `assets/Island.rbxm`: Studio 탐색기에서 Workspace를 마우스 오른쪽 단추로 누르고 "파일에서 삽입"으로 넣는다.
 - 땅과 바다는 Terrain이라 모델에 담기지 않는다. 게임을 시작하면 `BuildOnStart`가 만든다. 편집 화면에서 미리 만들려면 명령 모음에 `require(workspace.Island.TerrainBuilder).build()`를 입력한다. x·z ±256, y -20~40의 기존 지형은 덮어쓴다.
-- 해안은 너비 13스터드의 모래사장이 빙 두르고 물속까지 완만하게 이어진다(`BeachWidth`). 땅 모양을 바꾸면 `TerrainBuilder.Version`을 1 올린다.
+- 해안은 너비 13스터드의 모래사장이 빙 두르고, 물속에서 섬 가운데까지 턱 없이 완만하게 올라간다(`BeachWidth`). 땅 모양을 바꾸면 `TerrainBuilder.Version`을 1 올린다.
 - 땅 모양은 `island/IslandShape.luau`, 색과 물은 `island/TerrainBuilder.luau`, 소품은 `tools/generate-island.mjs`에서 고친다. 고친 뒤 `node tools/generate-island.mjs`(lune 필요), `rojo build island.project.json -o assets/Island.rbxm`을 차례로 실행한다.
 - 아직 토끼 잡기 게임의 맵에는 연결하지 않았다.

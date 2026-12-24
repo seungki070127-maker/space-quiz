@@ -54,13 +54,14 @@ function IslandShape.groundHeight(x: number, z: number, shore: number): number
 	if shore < 0 then
 		return math.max(IslandShape.SeaFloor, 0.15 * shore - 0.006 * shore * shore)
 	end
-	local height = 2 * (1 - math.exp(-0.075 * shore)) + 5 * smoothstep(9, 30, shore)
-	height += smoothstep(13, 26, shore) * (0.8 * math.sin(x * 0.11 + 1) + 0.7 * math.cos(z * 0.13 + x * 0.05))
+	-- 모래에서 잔디까지 꺾이는 곳 없이 섬 가운데로 천천히 올라갑니다.
+	local height = 7 * (1 - math.exp(-(0.15 * shore + 0.0035 * shore * shore) / 7))
+	height += smoothstep(10, 36, shore) * (0.5 * math.sin(x * 0.11 + 1) + 0.4 * math.cos(z * 0.13 + x * 0.05))
 	local crater = IslandShape.Crater
 	local angle = math.atan2(z - crater.z, x - crater.x)
 	local distance = math.sqrt((x - crater.x) ^ 2 + (z - crater.z) ^ 2) / (1 + 0.05 * math.sin(angle * 5) + 0.03 * math.sin(angle * 9))
-	height += 3 * math.exp(-((distance - crater.radius) / 3.2) ^ 2)
-	return if distance < crater.radius then 1 + (height - 1) * smoothstep(0.5, 1, distance / crater.radius) else height
+	height += 1.2 * math.exp(-((distance - crater.radius) / 6) ^ 2)
+	return if distance < crater.radius then 0.8 + (height - 0.8) * smoothstep(0.5, 1, distance / crater.radius) else height
 end
 
 -- 땅속이면 양수, 공중이면 음수(대략 표면까지의 거리)
@@ -77,7 +78,7 @@ function IslandShape.density(x: number, y: number, z: number, shore: number, gro
 	end
 	-- 동굴: 속이 빈 돔에서 앞쪽을 뚫습니다.
 	local cave = IslandShape.Cave
-	local dx, dy, dz = x - cave.x, y - 7, z - cave.z
+	local dx, dy, dz = x - cave.x, y - 5.5, z - cave.z
 	local far = math.sqrt(dx * dx + (dy * 0.95) ^ 2 + dz * dz)
 	local bumpy = cave.radius + 0.6 * math.sin(x * 0.7) + 0.6 * math.cos(z * 0.8 + y * 0.5)
 	local mouth = math.sqrt((dx + 5) ^ 2 + (dy - 6) ^ 2 + (dz - 11) ^ 2)
