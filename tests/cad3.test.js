@@ -310,6 +310,20 @@ const near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
   await ev(() => { location.hash = '#boat'; }); await page.waitForTimeout(100);
   ok(await ev(() => CAD.docs().includes('나무 보트 4면도 (이전)') && CAD.currentDoc() === '나무 보트 4면도'), 'edited older sample is kept, new one opens');
 
+  console.log('20. Architectural dimensions (feet-inch, ticks)');
+  await page.goto(URL); await ev(() => localStorage.clear()); await page.reload(); await page.waitForTimeout(200);
+  const ad = await ev(() => { CAD.runScript('DIMLUNIT 4\nDIMBLK _ARCHTICK\nDIMDLE 2\nDIMLINEAR 0,0 294,0 0,30\nDIMLINEAR 0,0 6.5,0 0,40\n');
+    const d = CAD.entities(), g = CAD.GEOM.dim(d[0]); const r = { t0: g.texts[0].value, t1: CAD.GEOM.dim(d[1]).texts[0].value, n: g.arrows.length, pts: g.arrows[0].length, x0: Math.min(...g.lines[0].map(p => p.x)) };
+    CAD.runScript('DIMBLK NONE\n'); r.none = CAD.GEOM.dim(d[0]).arrows.length; CAD.runScript('DIMBLK DOT\n'); r.dot = CAD.GEOM.dim(d[0]).arrows[0].length;
+    CAD.runScript('DIMBLK .\nDIMLUNIT 2\n'); r.back = CAD.GEOM.dim(d[0]).texts[0].value; r.tri = CAD.GEOM.dim(d[0]).arrows[0].length; r.x1 = Math.min(...CAD.GEOM.dim(d[0]).lines[0].map(p => p.x)); return r; });
+  ok(ad.t0 === `24'-6"` && ad.t1 === `0'-6 1/2"`, 'DIMLUNIT 4 shows feet-inch ' + ad.t0 + ' ' + ad.t1);
+  ok(ad.n === 2 && ad.pts === 4 && ad.x0 < -1, 'ARCHTICK draws slash ticks and DIMDLE extends the dim line');
+  ok(ad.none === 0 && ad.dot === 12 && ad.tri === 3 && ad.back === '294' && near(ad.x1, 0), 'DIMBLK NONE/DOT/closed and back to decimal');
+  await go(['DIMSTYLE']); ok(await page.isVisible('#dm-blk') && await page.isVisible('#dm-lunit'), 'dim style dialog has arrowhead and unit fields');
+  await page.selectOption('#dm-blk', 'ARCHTICK'); await page.selectOption('#dm-lunit', '건축'); await page.click('#dm-ok');
+  ok(await ev(() => { const s = CAD.getDimStyle(); return s.blk === 'ARCHTICK' && s.lunit === '건축'; }), 'dialog saves arrowhead and dim units');
+  await ev(() => CAD.runScript('DIMBLK .\nDIMLUNIT 2\n'));
+
   ok(errors.length === 0, 'no page errors ' + errors.join(' | '));
   await browser.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASS');

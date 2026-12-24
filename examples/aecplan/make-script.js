@@ -38,6 +38,7 @@ note("AEC Plan Elev Sample 평면도 따라 그리기 - AutoCAD / Mini CAD 공�
 out("(setvar \"OSMODE\" 0)");
 out("OSMODE", 0); out("DYNMODE", 0); out("ORTHOMODE", 0); out("MEASUREMENT", 1);
 out("DIMSCALE", 20);
+out("DIMLUNIT", 4); out("DIMBLK", "_ARCHTICK"); out("DIMDLE", 1.25); // 원본처럼 피트-인치 + 건축 눈금(사선), 사선 밖으로 치수선 연장
 out("ZOOM", W(-1000, -1000), W(16000, 5000)); // 블록 원본·사선 동(X 9000~)까지 화면 안 (오토캐드 W 선택은 보이는 객체만)
 
 note("1. 도면층");

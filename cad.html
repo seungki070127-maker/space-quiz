@@ -462,7 +462,7 @@ body.clean>header,body.clean>#ribbon,body.clean>#doctabs{display:none}
       <dt>-HATCH / -ARRAY</dt><dd>-HATCH P 이름 축척 각도 → 내부 점 → 엔터 (AR-B816·AR-BRSTD·BRICK 벽돌, DASH, DOTS, SQUARE, ANSI32) / -ARRAY R 행 열 (행·열이 1이면 간격 생략)</dd>
       <dt>-BLOCK / -INSERT</dt><dd>-BLOCK 이름 기준점 객체(원본은 지움) / -INSERT 이름 점 X축척 Y축척 회전</dd>
       <dt>-VPORTS / CVPORT / -VIEW</dt><dd>-VPORTS 2 H·V, 3 L·R·A·B·H·V, 4, SI / CVPORT 2부터 뷰포트 ID / -VIEW SEISO·SWISO·NEISO·NWISO·TOP·FRONT…</dd>
-      <dt>선택 · 좌표 · 변수</dt><dd>객체 선택에서 W·C 창(두 점), x,y 점, L·P·ALL / #x,y 절대 좌표 / x,y,z 첫 점 = 밑면 높이(BOX·CYLINDER…) / OSMODE·ORTHOMODE·GRIDMODE·SNAPMODE·DYNMODE·CLAYER·CECOLOR·TEXTSIZE·HPNAME·HPSCALE·HPANG·DIMSCALE(새 치수 크기 배수)·DIMLFAC(측정값 배수)·DIMTXT·VPCONTROL(뷰포트 왼쪽 위 [−][평면도][2D 와이어프레임] 표시), SETVAR / 명령 앞 _ . 무시</dd>
+      <dt>선택 · 좌표 · 변수</dt><dd>객체 선택에서 W·C 창(두 점), x,y 점, L·P·ALL / #x,y 절대 좌표 / x,y,z 첫 점 = 밑면 높이(BOX·CYLINDER…) / OSMODE·ORTHOMODE·GRIDMODE·SNAPMODE·DYNMODE·CLAYER·CECOLOR·TEXTSIZE·HPNAME·HPSCALE·HPANG·DIMSCALE(새 치수 크기 배수)·DIMLFAC(측정값 배수)·DIMTXT·DIMASZ·DIMDEC·DIMLUNIT(치수 단위, 4=피트-인치)·DIMBLK(화살촉: . / ARCHTICK / OBLIQUE / DOT / OPEN / NONE)·DIMTSZ·DIMDLE(사선 밖 치수선 연장)·LUNITS·VPCONTROL(뷰포트 왼쪽 위 [−][평면도][2D 와이어프레임] 표시), SETVAR / 명령 앞 _ . 무시</dd>
       <dt>SCRIPT</dt><dd>띄어쓰기 = 엔터. TEXT 내용만 줄 끝까지 공백 포함하고 한 줄 뒤 끝남 (오토캐드와 같음). 예제: examples/bookcafe/bookcafe.scr</dd>
     </dl>
     <h2>상태 표시줄 (아래쪽)</h2>
@@ -637,6 +637,9 @@ body.clean>header,body.clean>#ribbon,body.clean>#doctabs{display:none}
     <div class="plform qsform">
       <label>문자 높이 <input id="dm-h" type="number" min="0.0001" step="any"></label>
       <label>화살표 크기 (문자 높이의 배수) <input id="dm-asz" type="number" min="0" step="any"></label>
+      <label>화살촉 <select id="dm-blk"><option value="">닫고 채움</option><option value="ARCHTICK">건축 눈금</option><option value="OBLIQUE">기울기(사선)</option><option value="DOT">점</option><option value="OPEN">열림</option><option value="NONE">없음</option></select></label>
+      <label>사선일 때 치수선 연장 (배수) <input id="dm-dle" type="number" min="0" step="any"></label>
+      <label>치수 단위 <select id="dm-lunit"><option value="">도면 단위 따름</option><option>십진</option><option>건축</option><option>공학</option><option>분수</option><option>과학</option></select></label>
       <label>원점에서 간격띄우기 (배수) <input id="dm-exo" type="number" min="0" step="any"></label>
       <label>치수선 너머로 연장 (배수) <input id="dm-exe" type="number" min="0" step="any"></label>
       <label>치수선에서 문자 간격 (배수) <input id="dm-gap" type="number" min="0" step="any"></label>
@@ -1046,7 +1049,11 @@ function findBoundary(p, entities) {
    geom(e) → { lines:[[a,b]], arrows:[[tip,b1,b2]], texts:[{x,y,rot,h,value,align,base}] } 하나로 그리기·선택·내보내기 */
 let measure = (str, h) => [...str].reduce((w, c) => w + (c.charCodeAt(0) > 0x2E80 ? 1 : 0.6), 0) * h;
 // 치수 스타일 (문자 높이에 대한 배수) · 길이 형식
-let DS = { asz: 1, exo: 0.25, exe: 0.5, gap: 0.25, dec: 2, adec: 2, post: "", pre: "", scale: 1 };
+let DS = { asz: 1, exo: 0.25, exe: 0.5, gap: 0.25, dec: 2, adec: 2, post: "", pre: "", scale: 1, blk: "", dle: 0, lunit: "" };
+// 치수 화살촉 (오토캐드 DIMBLK): ""=닫고 채움, ARCHTICK=건축 눈금(굵은 사선), OBLIQUE=사선, DOT=점, OPEN=열림, NONE=없음
+const DIM_BLKS = { "": "닫고 채움", ARCHTICK: "건축 눈금", OBLIQUE: "기울기(사선)", DOT: "점", OPEN: "열림", NONE: "없음" };
+let dimBlkNow = "";
+const tickBlk = () => dimBlkNow === "ARCHTICK" || dimBlkNow === "OBLIQUE";
 let lenFmt = (v, dec) => String(Math.round(v * Math.pow(10, dec) + 1e-7 * Math.sign(v)) / Math.pow(10, dec));
 const fmtDim = v => lenFmt(v, DS.dec), fmtAngD = v => String(Math.round(v * Math.pow(10, DS.adec) + 1e-7 * Math.sign(v)) / Math.pow(10, DS.adec));
 const LS = 1.666; // 줄 간격 비율
@@ -1072,6 +1079,15 @@ function wrapLines(value, w, h) {
 }
 function arrowAt(tip, from, sz) {
   const L = dist(tip, from) || 1, u = { x: (from.x - tip.x) / L, y: (from.y - tip.y) / L }, n = { x: -u.y, y: u.x };
+  if (dimBlkNow === "NONE") return null;
+  if (tickBlk()) { // 45° 사선: 굵기 있는 가는 사각형 (채워 그림)
+    const c = Math.SQRT1_2, v = { x: (u.x - u.y) * c, y: (u.x + u.y) * c }, w = { x: -v.y, y: v.x }, hl = sz / 2, hw = sz * (dimBlkNow === "ARCHTICK" ? 0.06 : 0.015);
+    return [{ x: tip.x - v.x * hl + w.x * hw, y: tip.y - v.y * hl + w.y * hw }, { x: tip.x + v.x * hl + w.x * hw, y: tip.y + v.y * hl + w.y * hw },
+      { x: tip.x + v.x * hl - w.x * hw, y: tip.y + v.y * hl - w.y * hw }, { x: tip.x - v.x * hl - w.x * hw, y: tip.y - v.y * hl - w.y * hw }]; }
+  if (dimBlkNow === "DOT") { const r = sz / 4; return Array.from({ length: 12 }, (_, k) => ({ x: tip.x + r * Math.cos(k * Math.PI / 6), y: tip.y + r * Math.sin(k * Math.PI / 6) })); }
+  if (dimBlkNow === "OPEN") { const b = { x: tip.x + u.x * sz, y: tip.y + u.y * sz }, hw = sz / 6, t = sz * 0.02; // 열린 화살: 두 줄을 가는 사각형으로
+    const a1 = { x: b.x + n.x * hw, y: b.y + n.y * hw }, a2 = { x: b.x - n.x * hw, y: b.y - n.y * hw };
+    return [tip, a1, { x: a1.x + u.x * t, y: a1.y + u.y * t }, { x: tip.x + u.x * t * 3, y: tip.y + u.y * t * 3 }, { x: a2.x + u.x * t, y: a2.y + u.y * t }, a2]; }
   const b = { x: tip.x + u.x * sz, y: tip.y + u.y * sz }, hw = sz / 6;
   return [tip, { x: b.x + n.x * hw, y: b.y + n.y * hw }, { x: b.x - n.x * hw, y: b.y - n.y * hw }];
 }
@@ -1154,7 +1170,9 @@ const GEOM = {
       return [{ x: P.x + v.x * exo, y: P.y + v.y * exo }, { x: Q.x + v.x * exe, y: Q.y + v.y * exe }]; };
     ext = [extLine(e.p1, A), extLine(e.p2, B)].filter(Boolean);
     const n = { x: -u.y, y: u.x }, M = { x: (A.x + B.x) / 2 + n.x * gap, y: (A.y + B.y) / 2 + n.y * gap };
-    return { lines: [[A, B], ...ext], arrows: dist(A, B) > 1e-12 ? [arrowAt(A, B, asz), arrowAt(B, A, asz)] : [],
+    const dle = tickBlk() ? h * (DS.dle || 0) : 0, LAB = dist(A, B) || 1, ab = { x: (B.x - A.x) / LAB, y: (B.y - A.y) / LAB }; // 사선일 때 치수선 연장 (DIMDLE)
+    const A2 = { x: A.x - ab.x * dle, y: A.y - ab.y * dle }, B2 = { x: B.x + ab.x * dle, y: B.y + ab.y * dle };
+    return { lines: [[A2, B2], ...ext], arrows: dist(A, B) > 1e-12 ? [arrowAt(A, B, asz), arrowAt(B, A, asz)] : [],
       texts: [{ x: M.x, y: M.y, rot: Math.atan2(u.y, u.x), h, value, align: "center", base: "bottom" }] };
   },
   leader: e => {
@@ -1232,6 +1250,8 @@ GEOM.cmark = e => {
   if (L > m + g) lines.push([R(m + g, 0), R(L, 0)], [R(-m - g, 0), R(-L, 0)], [R(0, m + g), R(0, L)], [R(0, -m - g), R(0, -L)]);
   return { lines, arrows: [], texts: [] };
 };
+{ const dimG = GEOM.dim; // 화살촉 종류: 객체 값(e.blk) > 치수 스타일(DS.blk)
+  GEOM.dim = e => { dimBlkNow = e.blk !== undefined ? e.blk : DS.blk || ""; try { const g = dimG(e); g.arrows = g.arrows.filter(a => a && a.length); return g; } finally { dimBlkNow = ""; } }; }
 GEOM.attdef = e => ({ lines: [], arrows: [], texts: [{ x: e.x, y: e.y, rot: e.rot || 0, h: e.h, value: e.tag, align: "left", base: "bottom" }] });
 TYPES.fcf = annotType(e => fin(e.x, e.y) && Array.isArray(e.cells) && e.cells.length >= 2);
 TYPES.cmark = annotType(e => fin(e.x, e.y, e.r, e.ext) && e.r > 0 && e.ext >= 0, { snaps: e => [{ x: e.x, y: e.y, kind: "center" }] });
@@ -3046,6 +3066,7 @@ let plineW = 0, ttrR = 1, lastDisp = { x: 0, y: 0 };
 const rectDef = { mode: null, c1: 0, c2: 0, f: 0, w: 0, rot: 0 };
 const helixDef = { r0: 1, r1: 1, h: 1, turns: 3, cw: false };
 const lenVal = { DE: 0, T: 1 };
+let tickSz = 0;
 let dimH = 2.5, dimScale = 1, curColor = 0, textJust = "L";
 // 특성: null = ByLayer
 let curLtype = null, curLw = null, curTransp = null, ltscale = 1, celtscale = 1, lwtOn = false;
@@ -3064,18 +3085,18 @@ function regionBool(op, list) {
 const regionArea = e => e.polys.reduce((s, P) => s + Math.abs(G3.area2(P)), 0);
 /* 단위 */
 let units = { len: "십진", prec: 4, ang: "십진 도", aprec: 0, ins: "mm" };
-function fmtLen(v, prec = units.prec) {
+function fmtLen(v, prec = units.prec, len = units.len) {
   if (!isFinite(v)) return String(v);
   const sg = v < 0 ? "-" : "", a = Math.abs(v);
-  if (units.len === "과학") return v.toExponential(prec).toUpperCase();
-  if (units.len === "분수" || units.len === "건축") {
+  if (len === "과학") return v.toExponential(prec).toUpperCase();
+  if (len === "분수" || len === "건축") {
     const den = Math.pow(2, Math.min(prec, 8)), whole = Math.floor(a + 1e-9), frac = Math.round((a - whole) * den);
     let w = whole, n = frac; if (n === den) { w++; n = 0; } let d = den; while (n && n % 2 === 0) { n /= 2; d /= 2; }
     const fr = n ? `${n}/${d}` : "";
-    if (units.len === "분수") return sg + (w ? w + (fr ? " " + fr : "") : fr || "0");
-    const ft = Math.floor(w / 12), inch = w % 12; return sg + (ft ? `${ft}'-` : "") + `${inch}${fr ? " " + fr : ""}"`;
+    if (len === "분수") return sg + (w ? w + (fr ? " " + fr : "") : fr || "0");
+    const ft = Math.floor(w / 12), inch = w % 12; return sg + `${ft}'-` + `${inch}${fr ? " " + fr : ""}"`; // 오토캐드 기본(DIMZIN 0): 0'-6"
   }
-  if (units.len === "공학") { const ft = Math.floor(a / 12), inch = a - ft * 12; return sg + (ft ? `${ft}'-` : "") + inch.toFixed(prec) + '"'; }
+  if (len === "공학") { const ft = Math.floor(a / 12), inch = a - ft * 12; return sg + (ft ? `${ft}'-` : "") + inch.toFixed(prec) + '"'; }
   return v.toFixed(prec);
 }
 function fmtAng(rad) {
@@ -3086,7 +3107,9 @@ function fmtAng(rad) {
   return deg.toFixed(units.aprec) + "°";
 }
 // 치수 문자에도 길이 형식 적용 (십진은 끝의 0 생략)
-function applyUnitsToDims() { CAD.setLenFmt((v, dec) => units.len === "십진" ? String(Math.round(v * Math.pow(10, dec) + 1e-7 * Math.sign(v)) / Math.pow(10, dec)) : fmtLen(v, dec)); }
+// 치수 단위: 치수 스타일의 단위(DIMLUNIT, DS.lunit)가 있으면 그것, 없으면 도면 단위(UNITS)
+function applyUnitsToDims() { CAD.setLenFmt((v, dec) => { const len = CAD.getDimStyle().lunit || units.len;
+  return len === "십진" ? String(Math.round(v * Math.pow(10, dec) + 1e-7 * Math.sign(v)) / Math.pow(10, dec)) : fmtLen(v, dec, len); }); }
 let limits = null, limCheck = false, psltscale = true, opts = { cross: 5, pick: 6, marker: 6, bg: "" };
 let textStyle = { font: "", width: 1, oblique: 0 };
 let userAliases = {}, templates = {};
@@ -5997,7 +6020,7 @@ function openDlg(id) { $(id).hidden = false; const f = $(id).querySelector("sele
 function syncUnitsDlg() { $("un-len").value = units.len; $("un-prec").value = String(units.prec); $("un-ang").value = units.ang; $("un-aprec").value = String(units.aprec); $("un-ins").value = units.ins; unitsSample(); }
 function unitsSample() { $("un-sample").textContent = `보기: ${fmtLen(1.5)}, ${fmtLen(25.75)}, ${fmtAng(Math.PI / 4 + 0.0123)}`; }
 function syncOptsDlg() { $("op-cross").value = String(opts.cross); $("op-pick").value = String(opts.pick); $("op-marker").value = String(opts.marker); $("op-bg").value = opts.bg || "#ffffff"; $("op-bgdef").checked = !opts.bg; }
-function syncDimDlg() { const d = CAD.getDimStyle(); $("dm-h").value = String(dimH); $("dm-asz").value = String(d.asz); $("dm-exo").value = String(d.exo); $("dm-exe").value = String(d.exe); $("dm-gap").value = String(d.gap); $("dm-dec").value = String(d.dec); $("dm-pre").value = d.pre; $("dm-post").value = d.post; $("dm-scale").value = String(d.scale || 1); }
+function syncDimDlg() { const d = CAD.getDimStyle(); $("dm-h").value = String(dimH); $("dm-asz").value = String(d.asz); $("dm-exo").value = String(d.exo); $("dm-exe").value = String(d.exe); $("dm-gap").value = String(d.gap); $("dm-dec").value = String(d.dec); $("dm-pre").value = d.pre; $("dm-post").value = d.post; $("dm-scale").value = String(d.scale || 1); $("dm-blk").value = d.blk || ""; $("dm-dle").value = String(d.dle || 0); $("dm-lunit").value = d.lunit || ""; }
 function syncTxtDlg() { $("tx-font").value = textStyle.font; $("tx-h").value = String(textH); $("tx-w").value = String(textStyle.width); $("tx-ob").value = String(textStyle.oblique); }
 function renderAliases() {
   const body = $("cui-body"), entries = Object.entries(userAliases);
@@ -7875,7 +7898,8 @@ function closeDS() { $("dsettings").hidden = true; cmdInput.focus(); }
     savePrefs(); readColors(); log("옵션을 적용했습니다."); close("optsdlg"); render(); });
   $("op-close").addEventListener("click", () => close("optsdlg"));
   $("dm-ok").addEventListener("click", () => { const n = id => Math.max(0, +$(id).value || 0);
-    CAD.setDimStyle({ asz: n("dm-asz"), exo: n("dm-exo"), exe: n("dm-exe"), gap: n("dm-gap"), dec: +$("dm-dec").value, pre: $("dm-pre").value, post: $("dm-post").value, scale: +$("dm-scale").value > 0 ? +$("dm-scale").value : 1 });
+    CAD.setDimStyle({ asz: n("dm-asz"), exo: n("dm-exo"), exe: n("dm-exe"), gap: n("dm-gap"), dec: +$("dm-dec").value, pre: $("dm-pre").value, post: $("dm-post").value, scale: +$("dm-scale").value > 0 ? +$("dm-scale").value : 1, blk: $("dm-blk").value, dle: Math.max(0, n("dm-dle") || 0), lunit: $("dm-lunit").value });
+    applyUnitsToDims();
     if (+$("dm-h").value > 0) dimH = +$("dm-h").value; savePrefs(); log("치수 스타일을 바꿨습니다."); close("dimdlg"); render(); });
   $("dm-close").addEventListener("click", () => close("dimdlg"));
   $("tx-ok").addEventListener("click", () => { textStyle = { font: $("tx-font").value, width: Math.max(0.1, +$("tx-w").value || 1), oblique: Math.max(-85, Math.min(85, +$("tx-ob").value || 0)) };
@@ -8485,7 +8509,15 @@ const SYSV = {
   CLAYER: [() => curLayer, v => setCurrentLayer(v)], TEXTSIZE: [() => textH, v => { if (+v > 0) textH = +v; }], CECOLOR: [() => curColor || "BYLAYER", v => { const c = parseACI(v); if (c !== null) curColor = c; }],
   HPNAME: [() => hatchDef.pattern, v => { const u = v.toUpperCase(); if (CAD.PATTERNS[u]) hatchDef.pattern = u; }], HPSCALE: [() => hatchDef.scale || 1, v => { if (+v > 0) hatchDef.scale = +v; }],
   HPANG: [() => hatchDef.angle, v => { if (isNum(v)) hatchDef.angle = +v; }], CMDECHO: [() => 1, () => {}], VPCONTROL: [() => +vpControl, v => { vpControl = +v !== 0; render(); }],
-  DIMSCALE: [() => dimScale, v => { if (+v > 0) dimScale = +v; }], DIMLFAC: [() => CAD.getDimStyle().scale, v => { if (+v > 0) { CAD.setDimStyle({ scale: +v }); render(); } }], DIMTXT: [() => dimH, v => { if (+v > 0) dimH = +v; }], MEASUREMENT: [() => 1, () => {}], FILEDIA: [() => 1, () => {}], LUNITS: [() => 2, () => {}],
+  DIMSCALE: [() => dimScale, v => { if (+v > 0) dimScale = +v; }], DIMLFAC: [() => CAD.getDimStyle().scale, v => { if (+v > 0) { CAD.setDimStyle({ scale: +v }); render(); } }], DIMTXT: [() => dimH, v => { if (+v > 0) dimH = +v; }],
+  DIMBLK: [() => CAD.getDimStyle().blk || ".", v => { const k = String(v).toUpperCase().replace(/^_/, ""); const b = k === "." || k === "CLOSEDFILLED" ? "" : k === "ARCHTICK" || k === "OBLIQUE" || k === "DOT" || k === "OPEN" || k === "NONE" ? k : null;
+    if (b === null) return log("화살촉: . (닫고 채움) / ARCHTICK / OBLIQUE / DOT / OPEN / NONE"); CAD.setDimStyle({ blk: b }); render(); }],
+  DIMTSZ: [() => tickSz, v => { if (+v >= 0) { tickSz = +v; CAD.setDimStyle(+v > 0 ? { blk: "OBLIQUE", asz: +v / dimH } : { blk: "" }); render(); } }],
+  DIMASZ: [() => CAD.getDimStyle().asz * dimH, v => { if (+v > 0) { CAD.setDimStyle({ asz: +v / dimH }); render(); } }],
+  DIMDLE: [() => CAD.getDimStyle().dle * dimH, v => { if (+v >= 0) { CAD.setDimStyle({ dle: +v / dimH }); render(); } }],
+  DIMDEC: [() => CAD.getDimStyle().dec, v => { if (Number.isInteger(+v) && +v >= 0 && +v <= 8) { CAD.setDimStyle({ dec: +v }); render(); } }],
+  DIMLUNIT: [() => ({ 과학: 1, 십진: 2, 공학: 3, 건축: 4, 분수: 5 })[CAD.getDimStyle().lunit || units.len], v => { const m = { 1: "과학", 2: "십진", 3: "공학", 4: "건축", 5: "분수", 6: "십진" }[+v];
+    if (!m) return log("1 과학 / 2 십진 / 3 공학 / 4 건축 / 5 분수"); CAD.setDimStyle({ lunit: m }); applyUnitsToDims(); render(); }], MEASUREMENT: [() => 1, () => {}], FILEDIA: [() => 1, () => {}], LUNITS: [() => ({ 과학: 1, 십진: 2, 공학: 3, 건축: 4, 분수: 5 })[units.len], v => { const m = { 1: "과학", 2: "십진", 3: "공학", 4: "건축", 5: "분수" }[+v]; if (!m) return log("1 과학 / 2 십진 / 3 공학 / 4 건축 / 5 분수"); units.len = m; applyUnitsToDims(); render(); }],
 };
 const sysGet = n => SYSV[n][0]();
 // 시스템 변수 이름을 명령처럼 (OSMODE 0, CLAYER Walls …)
