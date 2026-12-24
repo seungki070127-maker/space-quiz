@@ -53,7 +53,7 @@ const near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
   const mid = pl.pts.reduce((m, p) => p.x > m.x ? p : m, pl.pts[0]);
   ok(near(mid.x, 15, 1e-3) && near(mid.y, 5, 0.2), 'tangent arc bulges to x=15');
   ok(near(pl.pts[pl.pts.length - 1].x, 0) && near(pl.pts[pl.pts.length - 1].y, 10), 'back to line mode');
-  ents = await go(['PL', '0,20', 'W', '2', '10,20', 'L', '5', '']);
+  ents = await go(['PL', '0,20', 'W', '2', '2', '10,20', 'L', '5', '']);
   ok(ents[1].width === 2 && near(ents[1].pts[2].x, 15), 'PLINE width + length option');
   ents = await go(['PL', '0,40', '10,40', 'A', 'CE', '10,45', 'A', '180', 'U', 'S', '15,45', '10,50', '']);
   ok(near(ents[2].pts[ents[2].pts.length - 1].y, 50) && ents[2].pts.length > 5, 'PLINE arc second point + undo');

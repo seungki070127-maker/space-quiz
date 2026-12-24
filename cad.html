@@ -462,7 +462,7 @@ body.clean>header,body.clean>#ribbon,body.clean>#doctabs{display:none}
       <dt>-HATCH / -ARRAY</dt><dd>-HATCH P 이름 축척 각도 → 내부 점 → 엔터 (AR-B816·AR-BRSTD·BRICK 벽돌, DASH, DOTS, SQUARE, ANSI32) / -ARRAY R 행 열 (행·열이 1이면 간격 생략)</dd>
       <dt>-BLOCK / -INSERT</dt><dd>-BLOCK 이름 기준점 객체(원본은 지움) / -INSERT 이름 점 X축척 Y축척 회전</dd>
       <dt>-VPORTS / CVPORT / -VIEW</dt><dd>-VPORTS 2 H·V, 3 L·R·A·B·H·V, 4, SI / CVPORT 2부터 뷰포트 ID / -VIEW SEISO·SWISO·NEISO·NWISO·TOP·FRONT…</dd>
-      <dt>선택 · 좌표 · 변수</dt><dd>객체 선택에서 W·C 창(두 점), x,y 점, L·P·ALL / #x,y 절대 좌표 / x,y,z 첫 점 = 밑면 높이(BOX·CYLINDER…) / OSMODE·ORTHOMODE·GRIDMODE·SNAPMODE·DYNMODE·CLAYER·CECOLOR·TEXTSIZE·HPNAME·HPSCALE·HPANG·DIMSCALE(새 치수 크기 배수)·DIMLFAC(측정값 배수)·DIMTXT·DIMASZ·DIMDEC·DIMLUNIT(치수 단위, 4=피트-인치)·DIMBLK(화살촉: . / ARCHTICK / OBLIQUE / DOT / OPEN / NONE)·DIMTSZ·DIMDLE(사선 밖 치수선 연장)·LUNITS·VPCONTROL(뷰포트 왼쪽 위 [−][평면도][2D 와이어프레임] 표시), SETVAR / 명령 앞 _ . 무시</dd>
+      <dt>선택 · 좌표 · 변수</dt><dd>객체 선택에서 W·C 창(두 점), x,y 점, L·P·ALL / #x,y 절대 좌표 / x,y,z 첫 점 = 밑면 높이(BOX·CYLINDER…) / OSMODE·ORTHOMODE·GRIDMODE·SNAPMODE·DYNMODE·CLAYER·CECOLOR·TEXTSIZE·HPNAME·HPSCALE·HPANG·DIMSCALE(새 치수 크기 배수)·DIMLFAC(측정값 배수)·DIMTXT·DIMASZ·DIMDEC·DIMLUNIT(치수 단위, 4=피트-인치)·DIMBLK(화살촉: . / ARCHTICK / OBLIQUE / DOT / OPEN / NONE)·DIMTSZ·DIMDLE(사선 밖 치수선 연장)·DIMCLRT(치수 문자 색)·LUNITS·VPCONTROL(뷰포트 왼쪽 위 [−][평면도][2D 와이어프레임] 표시), SETVAR / 명령 앞 _ . 무시</dd>
       <dt>SCRIPT</dt><dd>띄어쓰기 = 엔터. TEXT 내용만 줄 끝까지 공백 포함하고 한 줄 뒤 끝남 (오토캐드와 같음). 예제: examples/bookcafe/bookcafe.scr</dd>
     </dl>
     <h2>상태 표시줄 (아래쪽)</h2>
@@ -1049,7 +1049,7 @@ function findBoundary(p, entities) {
    geom(e) → { lines:[[a,b]], arrows:[[tip,b1,b2]], texts:[{x,y,rot,h,value,align,base}] } 하나로 그리기·선택·내보내기 */
 let measure = (str, h) => [...str].reduce((w, c) => w + (c.charCodeAt(0) > 0x2E80 ? 1 : 0.6), 0) * h;
 // 치수 스타일 (문자 높이에 대한 배수) · 길이 형식
-let DS = { asz: 1, exo: 0.25, exe: 0.5, gap: 0.25, dec: 2, adec: 2, post: "", pre: "", scale: 1, blk: "", dle: 0, lunit: "" };
+let DS = { asz: 1, exo: 0.25, exe: 0.5, gap: 0.25, dec: 2, adec: 2, post: "", pre: "", scale: 1, blk: "", dle: 0, lunit: "", clrt: 0 }; // clrt: 치수 문자 색 (0 = 치수와 같음, DIMCLRT)
 // 치수 화살촉 (오토캐드 DIMBLK): ""=닫고 채움, ARCHTICK=건축 눈금(굵은 사선), OBLIQUE=사선, DOT=점, OPEN=열림, NONE=없음
 const DIM_BLKS = { "": "닫고 채움", ARCHTICK: "건축 눈금", OBLIQUE: "기울기(사선)", DOT: "점", OPEN: "열림", NONE: "없음" };
 let dimBlkNow = "";
@@ -2707,6 +2707,7 @@ function drawAnnot(e) {
   ctx.stroke();
   ctx.save(); ctx.setLineDash([]); ctx.fillStyle = ctx.strokeStyle;
   for (const tri of g.arrows) { ctx.beginPath(); tri.forEach((p, i) => { const q = w2s(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.closePath(); ctx.fill(); }
+  if (e.type === "dim") { const ct = e.clrt || CAD.getDimStyle().clrt; if (ct && CAD.ACI[ct] && !(e.id != null && selected.has(e.id))) ctx.fillStyle = CAD.ACI[ct]; } // 치수 문자 색 (DIMCLRT)
   for (const t of g.texts) {
     const px = t.h * view.scale; if (px < 1) continue;
     const s = w2s(t);
@@ -3584,7 +3585,8 @@ const COMMANDS = {
     const st = {
       prompt: () => {
         if (!pts.length) return "시작점 지정:";
-        if (mode === "W") return `폭 지정 <${width}>:`;
+        if (mode === "W") return `시작 폭 지정 <${width}>:`;
+        if (mode === "W2") return `끝 폭 지정 <${width}>:`;
         if (mode === "LEN") return "선의 길이 지정:";
         if (mode === "A") return { S: "호 위의 두 번째 점 지정:", S2: "호의 끝점 지정:", CE: "호의 중심점 지정:", CE2: "호의 끝점 지정 또는 [각도(A)]:", ANG: "사이각 지정 (+=시계 반대):" }[arcStep]
           || "호의 끝점 지정 또는 [중심(CE)/닫기(CL)/선(L)/두 번째 점(S)/폭(W)/점 취소(U)]:";
@@ -3595,7 +3597,7 @@ const COMMANDS = {
         lastPt = p;
         const l = last();
         if (!l) { pts.push(p); segs.push(1); return; }
-        if (mode === "W" || mode === "LEN") return log("값을 입력하세요.");
+        if (mode === "W" || mode === "W2" || mode === "LEN") return log("값을 입력하세요.");
         if (mode === "A") {
           if (arcStep === "S") { aux = p; arcStep = "S2"; return; }
           if (arcStep === "S2") { addArc(arcThrough(l, aux, p)); arcStep = null; return; }
@@ -3609,7 +3611,8 @@ const COMMANDS = {
       },
       text(t) {
         const k = t.toUpperCase();
-        if (mode === "W") { if (isNum(t) && +t >= 0) { width = plineW = +t; mode = back; } else log("0 이상의 폭을 입력하세요."); return; }
+        if (mode === "W") { if (isNum(t) && +t >= 0) { width = plineW = +t; mode = "W2"; } else log("0 이상의 폭을 입력하세요."); return; } // 오토캐드: 시작 폭 → 끝 폭
+        if (mode === "W2") { if (isNum(t) && +t >= 0) { if (Math.abs(+t - width) > 1e-9) log("구간마다 다른 폭(테이퍼)은 지원하지 않아 시작 폭으로 그립니다."); mode = back; } else log("0 이상의 폭을 입력하세요."); return; }
         if (mode === "LEN") { if (isNum(t) && +t > 0) { const d = dirAt(), L = Math.hypot(d.x, d.y) || 1, l = last(); push([{ x: l.x + d.x / L * +t, y: l.y + d.y / L * +t }]); mode = "L"; } else log("0보다 큰 길이를 입력하세요."); return; }
         if (pts.length && k === "W") { back = mode; mode = "W"; return; }
         if (pts.length && k === "U") { const n = segs.pop() || 0; pts.splice(pts.length - n, n); lastPt = last(); arcStep = null; return; }
@@ -3631,7 +3634,7 @@ const COMMANDS = {
         if (!p) return log("잘못된 점 입력입니다.");
         st.point(p);
       },
-      enter() { if (mode === "W") { mode = back; return; } if (mode === "LEN") { mode = "L"; return; } if (arcStep) { arcStep = null; return; } done(false); },
+      enter() { if (mode === "W") { mode = "W2"; return; } if (mode === "W2") { mode = back; return; } if (mode === "LEN") { mode = "L"; return; } if (arcStep) { arcStep = null; return; } done(false); },
       preview: () => !pts.length ? null : mode === "A" ? [{ type: "pline", pts: [...pts], closed: false }, ...(arcPrev() || [])]
         : [{ type: "pline", pts: [...pts, mouse.w], closed: false }],
     };
@@ -5979,7 +5982,7 @@ Object.assign(COMMANDS, {
       base: () => pts[pts.length - 1] || null,
       point(p) { lastPt = p; pts.push(p); if (pts.length === 4) { const q = quad(pts); change(() => addEntity(q), "SOLID"); pts.splice(0, 2); } },
       text(t) { const p = pointFromText(t, this.base()); if (p) this.point(p); else log("잘못된 점 입력입니다."); },
-      enter() { if (pts.length === 3) { const q = quad(pts); change(() => addEntity(q), "SOLID"); } finish(); },
+      enter() { if (pts.length === 3) { const q = quad(pts); change(() => addEntity(q), "SOLID"); pts.splice(0, 1); return; } finish(); }, // 오토캐드: 삼각형 뒤 "세 번째 점"을 다시 물음 → 엔터로 끝
       preview: () => pts.length >= 2 ? [quad([...pts, mouse.w].slice(0, 4))] : pts.length ? [{ type: "line", x1: pts[0].x, y1: pts[0].y, x2: mouse.w.x, y2: mouse.w.y }] : null };
   },
   UNITS() { openDlg("unitsdlg"); syncUnitsDlg(); return null; },
@@ -8515,6 +8518,7 @@ const SYSV = {
   DIMTSZ: [() => tickSz, v => { if (+v >= 0) { tickSz = +v; CAD.setDimStyle(+v > 0 ? { blk: "OBLIQUE", asz: +v / dimH } : { blk: "" }); render(); } }],
   DIMASZ: [() => CAD.getDimStyle().asz * dimH, v => { if (+v > 0) { CAD.setDimStyle({ asz: +v / dimH }); render(); } }],
   DIMDLE: [() => CAD.getDimStyle().dle * dimH, v => { if (+v >= 0) { CAD.setDimStyle({ dle: +v / dimH }); render(); } }],
+  DIMCLRT: [() => CAD.getDimStyle().clrt || 0, v => { const c = parseACI(v); if (c === null) return log("0(ByBlock)·1~255 색 번호를 입력하세요."); CAD.setDimStyle({ clrt: c }); render(); }],
   DIMDEC: [() => CAD.getDimStyle().dec, v => { if (Number.isInteger(+v) && +v >= 0 && +v <= 8) { CAD.setDimStyle({ dec: +v }); render(); } }],
   DIMLUNIT: [() => ({ 과학: 1, 십진: 2, 공학: 3, 건축: 4, 분수: 5 })[CAD.getDimStyle().lunit || units.len], v => { const m = { 1: "과학", 2: "십진", 3: "공학", 4: "건축", 5: "분수", 6: "십진" }[+v];
     if (!m) return log("1 과학 / 2 십진 / 3 공학 / 4 건축 / 5 분수"); CAD.setDimStyle({ lunit: m }); applyUnitsToDims(); render(); }], MEASUREMENT: [() => 1, () => {}], FILEDIA: [() => 1, () => {}], LUNITS: [() => ({ 과학: 1, 십진: 2, 공학: 3, 건축: 4, 분수: 5 })[units.len], v => { const m = { 1: "과학", 2: "십진", 3: "공학", 4: "건축", 5: "분수" }[+v]; if (!m) return log("1 과학 / 2 십진 / 3 공학 / 4 건축 / 5 분수"); units.len = m; applyUnitsToDims(); render(); }],

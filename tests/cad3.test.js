@@ -324,6 +324,14 @@ const near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
   ok(await ev(() => { const s = CAD.getDimStyle(); return s.blk === 'ARCHTICK' && s.lunit === '건축'; }), 'dialog saves arrowhead and dim units');
   await ev(() => CAD.runScript('DIMBLK .\nDIMLUNIT 2\n'));
 
+  console.log('21. PLINE start/end width, SOLID end, DIMCLRT');
+  await set([]);
+  await ev(() => CAD.runScript('PLINE 0,0 W 5 5 100,0\n\nSOLID 0,10 10,10 5,20\n\n\nLINE 0,0 1,1\n\nDIMCLRT 62\n'));
+  es = await ev(() => CAD.entities());
+  ok(es[0].type === 'pline' && es[0].width === 5 && es.filter(e => e.type === 'hatch').length === 1 && es.some(e => e.type === 'line'), 'PLINE W asks start and end width; SOLID ends after two Enters');
+  ok(await ev(() => CAD.getDimStyle().clrt) === 62, 'DIMCLRT sets dimension text color');
+  await ev(() => CAD.runScript('DIMCLRT 0\n'));
+
   ok(errors.length === 0, 'no page errors ' + errors.join(' | '));
   await browser.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASS');
