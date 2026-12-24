@@ -265,9 +265,9 @@ const near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
   ents = await go(['DAR', { x: 7.07, y: 7.07 }, '0,15']);
   ok(ents[1].kind === 'arcl' && (await ev(() => CAD.dimText(CAD.entities()[1]))).startsWith('⌒15.7'), 'DIMARC arc length');
   await set([]);
-  ents = await go(['DLI', '0,0', '10,0', '5,5', 'DCO', '25,0', '40,0', '']);
+  ents = await go(['DLI', '0,0', '10,0', '5,5', 'DCO', '25,0', '40,0', '', '']); // 오토캐드처럼 엔터 두 번(연속 치수 선택 → 끝)
   ok(ents.length === 3 && near(ents[1].p1.x, 10) && near(ents[1].p2.x, 25) && near(ents[1].loc.y, 5) && near(ents[2].p1.x, 25), 'DIMCONTINUE chains from last');
-  ents = await go(['DBA', 'S', { x: 5, y: 5 }, '30,0', '']);
+  ents = await go(['DBA', 'S', { x: 5, y: 5 }, '30,0', '', '']);
   ok(ents.length === 4 && near(ents[3].p1.x, 0) && near(ents[3].p2.x, 30) && ents[3].loc.y > 5, 'DIMBASELINE with select');
   await set([{ id: 1, type: 'dim', kind: 'ang', c: { x: 0, y: 0 }, a0: 0, a1: Math.PI / 4, rad: 10, h: 1 }]);
   ents = await go(['DCO', '0,10', '']);

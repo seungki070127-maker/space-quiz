@@ -10,6 +10,6 @@
 
 - 미니 CAD(`cad.html`, 테스트 `tests/cad.test.js`·`tests/cad2.test.js`·`tests/cad3.test.js`)의 작업 기록과 대화 요약은 `docs/미니CAD-작업기록.md`에 있다. 미니 CAD 작업을 시작할 때 먼저 읽고, 작업이 끝나면 이 파일에 이어서 기록한다.
 - 사용자가 준 AutoCAD 기능 참고 문서는 `docs/AutoCAD-기능분류표.md`에 있다(그리기·수정·정밀 제도·레이어·주석·블록·3D·출력·자동화 등 19개 분야). 미니 CAD에 기능을 더할 때 이 표의 명령어 이름과 분류를 기준으로 삼는다.
-- 소방서 북카페 예제(AutoCAD·미니 CAD 공용 스크립트, 사용한 도구·차이점)는 `examples/bookcafe/`에 있다.
+- 소방서 북카페 예제(AutoCAD·미니 CAD 공용 스크립트, 사용한 도구·차이점)는 `examples/bookcafe/`, AEC 평면도 따라 그리기 예제는 `examples/aecplan/`에 있다.
 - 하단 상태 표시줄·객체 스냅 메뉴 참고 문서는 `docs/AutoCAD-상태표시줄.md`에 있다. 상태 표시줄을 고칠 때 이 문서의 항목과 순서를 기준으로 삼는다.
 - 사용자 지시(2026-12-21): 미니 CAD 작업이 끝나 테스트(`tests/cad.test.js`·`tests/cad2.test.js`·`tests/cad3.test.js`)가 모두 통과하면, 따로 묻지 않고 작업 브랜치를 메인에 합쳐 푸시하고 아티팩트(slug `7ecb6f27-5256-4a6f-849d-4b44956b75a9`, https://claude.ai/artifact/Gf7e2SSvG9KEnaYrfz7Poe)를 `cad.html`(index.html로)로 업데이트한다. 테스트가 실패하면 합치지 않고 알린다.

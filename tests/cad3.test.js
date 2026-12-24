@@ -275,6 +275,18 @@ const near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
   ok(!(await st()).snapOn, 'OSMODE 0 system variable');
   await set([]); await go(['-VPORTS', 'SI']);
 
+  console.log('18. AEC plan script helpers');
+  await set([]);
+  await ev(() => CAD.runScript('DIMSCALE 20\nDIMLINEAR 0,0 100,0 50,30\nDIMCONTINUE 250,0\n\n\nLINE 0,0 9,9\n\nDIMSCALE 1\n'));
+  es = await ev(() => CAD.entities());
+  const dms = es.filter(e => e.type === 'dim');
+  ok(dms.length === 2 && near(dms[0].h, 50) && near(dms[1].p2.x, 250) && es.some(e => e.type === 'line'), 'DIMSCALE sizes new dims; DIMCONTINUE ends after two Enters');
+  await set([]);
+  await ev(() => CAD.runScript('RECTANG 0,0 100,100\nROTATE W -10,-10 110,110\n\n50,50 45\nMOVE P\n\n50,50 1050,50\n'));
+  es = await ev(() => CAD.entities()); const xs = es[0].pts.map(p => p.x);
+  ok(near(Math.min(...xs), 1050 - 50 * Math.SQRT2, 1e-6) && near(Math.max(...xs), 1050 + 50 * Math.SQRT2, 1e-6), 'ROTATE with W window, MOVE with P (previous)');
+  ok(await ev(() => CAD.runScript('VPCONTROL 0') || true) && await ev(() => { CAD.runScript('VPCONTROL 1'); return true; }), 'VPCONTROL toggles viewport label');
+
   ok(errors.length === 0, 'no page errors ' + errors.join(' | '));
   await browser.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASS');

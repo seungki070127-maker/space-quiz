@@ -460,7 +460,7 @@ body.clean>header,body.clean>#ribbon,body.clean>#doctabs{display:none}
       <dt>-HATCH / -ARRAY</dt><dd>-HATCH P 이름 축척 각도 → 내부 점 → 엔터 (AR-B816·AR-BRSTD·BRICK 벽돌, DASH, DOTS, SQUARE, ANSI32) / -ARRAY R 행 열 (행·열이 1이면 간격 생략)</dd>
       <dt>-BLOCK / -INSERT</dt><dd>-BLOCK 이름 기준점 객체(원본은 지움) / -INSERT 이름 점 X축척 Y축척 회전</dd>
       <dt>-VPORTS / CVPORT / -VIEW</dt><dd>-VPORTS 2 H·V, 3 L·R·A·B·H·V, 4, SI / CVPORT 2부터 뷰포트 ID / -VIEW SEISO·SWISO·NEISO·NWISO·TOP·FRONT…</dd>
-      <dt>선택 · 좌표 · 변수</dt><dd>객체 선택에서 W·C 창(두 점), x,y 점, L·P·ALL / #x,y 절대 좌표 / x,y,z 첫 점 = 밑면 높이(BOX·CYLINDER…) / OSMODE·ORTHOMODE·GRIDMODE·SNAPMODE·DYNMODE·CLAYER·CECOLOR·TEXTSIZE·HPNAME·HPSCALE·HPANG, SETVAR / 명령 앞 _ . 무시</dd>
+      <dt>선택 · 좌표 · 변수</dt><dd>객체 선택에서 W·C 창(두 점), x,y 점, L·P·ALL / #x,y 절대 좌표 / x,y,z 첫 점 = 밑면 높이(BOX·CYLINDER…) / OSMODE·ORTHOMODE·GRIDMODE·SNAPMODE·DYNMODE·CLAYER·CECOLOR·TEXTSIZE·HPNAME·HPSCALE·HPANG·DIMSCALE(새 치수 크기 배수)·DIMLFAC(측정값 배수)·DIMTXT·VPCONTROL(뷰포트 왼쪽 위 [−][평면도][2D 와이어프레임] 표시), SETVAR / 명령 앞 _ . 무시</dd>
       <dt>SCRIPT</dt><dd>띄어쓰기 = 엔터. TEXT 내용만 줄 끝까지 공백 포함하고 한 줄 뒤 끝남 (오토캐드와 같음). 예제: examples/bookcafe/bookcafe.scr</dd>
     </dl>
     <h2>상태 표시줄 (아래쪽)</h2>
@@ -2766,16 +2766,26 @@ function drawEntity(e) {
   ctx.stroke();
 }
 
+// 뷰포트 컨트롤 표시 [−][평면도][2D 와이어프레임] (오토캐드 VPCONTROL)
+let vpControl = true;
+const VP_VIEW_NAME = { "위": "평면도", "아래": "저면도", "앞": "정면도", "뒤": "배면도", "왼쪽": "좌측면도", "오른쪽": "우측면도",
+  "남서 등각": "남서 등각투영", "남동 등각": "남동 등각투영", "북동 등각": "북동 등각투영", "북서 등각": "북서 등각투영" };
+function drawVpLabel(x, y) {
+  if (!vpControl || space >= 0) return;
+  const nm = VP_VIEW_NAME[viewName()] || "사용자 뷰";
+  ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.font = "12px system-ui, sans-serif"; ctx.textBaseline = "top"; ctx.fillStyle = colors.ent || "#ccc"; ctx.globalAlpha = 0.85;
+  ctx.fillText(`[−][${nm}][${visualStyle}]`, x + 6, y + 5); ctx.restore();
+}
 function render() {
   if (!W) return;
-  if (!vports) { renderOne(); refreshProps(); return; }
+  if (!vports) { renderOne(); drawVpLabel(0, 0); refreshProps(); return; }
   vports[activeVp].view = { ...view };
   const keep = { ...view }, keepIn = mouse.inside, keepOv = overlay;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = colors.bg; ctx.fillRect(0, 0, W, H);
   vports.forEach((vp, k) => {
     Object.assign(view, vp.view); if (k !== activeVp) { mouse.inside = false; overlay = () => null; }
     ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.beginPath(); ctx.rect(vp.x * W, vp.y * H, vp.w * W, vp.h * H); ctx.clip();
-    renderOne(); ctx.restore(); mouse.inside = keepIn; overlay = keepOv;
+    renderOne(); drawVpLabel(vp.x * W, vp.y * H); ctx.restore(); mouse.inside = keepIn; overlay = keepOv;
   });
   Object.assign(view, keep);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -3034,7 +3044,7 @@ let plineW = 0, ttrR = 1, lastDisp = { x: 0, y: 0 };
 const rectDef = { mode: null, c1: 0, c2: 0, f: 0, w: 0, rot: 0 };
 const helixDef = { r0: 1, r1: 1, h: 1, turns: 3, cw: false };
 const lenVal = { DE: 0, T: 1 };
-let dimH = 2.5, curColor = 0, textJust = "L";
+let dimH = 2.5, dimScale = 1, curColor = 0, textJust = "L";
 // 특성: null = ByLayer
 let curLtype = null, curLw = null, curTransp = null, ltscale = 1, celtscale = 1, lwtOn = false;
 
@@ -4744,7 +4754,7 @@ const COMMANDS = {
     let p = null, forced = null;
     const org = toW({ x: 0, y: 0 }); // 현재 UCS 원점 기준
     const axisFor = q => forced || (Math.abs(q.x - p.x) > Math.abs(q.y - p.y) ? "y" : "x");
-    const mk = q => ({ type: "dim", kind: "o", axis: axisFor(q), p, loc: { x: q.x, y: q.y }, org, h: dimH });
+    const mk = q => ({ type: "dim", kind: "o", axis: axisFor(q), p, loc: { x: q.x, y: q.y }, org, h: dimH * dimScale });
     const clean = e => e;
     const st = {
       prompt: () => !p ? "피처 위치 지정:" : "지시선 끝점 지정 또는 [X 데이텀(X)/Y 데이텀(Y)]:",
@@ -4758,7 +4768,7 @@ const COMMANDS = {
   },
   DIMARC() {
     let a = null;
-    const mk = q => ({ type: "dim", kind: "arcl", c: { x: a.cx, y: a.cy }, r: a.r, a0: a.a0, a1: a.a1, rad: Math.max(CAD.dist(q, { x: a.cx, y: a.cy }), 1e-9), h: dimH });
+    const mk = q => ({ type: "dim", kind: "arcl", c: { x: a.cx, y: a.cy }, r: a.r, a0: a.a0, a1: a.a1, rad: Math.max(CAD.dist(q, { x: a.cx, y: a.cy }), 1e-9), h: dimH * dimScale });
     const st = {
       prompt: () => a ? "호 길이 치수 위치 지정:" : "호 선택:",
       pickOne(raw) { if (a) return st.point(resolve(raw)); const e = hitTest(raw); if (!e || e.type !== "arc") return log("호를 선택하세요."); a = e; },
@@ -4776,7 +4786,7 @@ const COMMANDS = {
     const cells = []; let step = 0, at = null;
     const Q = ["기하학적 특성 기호 [위치(P)/동심도(CO)/대칭(SY)/평행도(PA)/직각도(PE)/경사도(AN)/원통도(CY)/평면도(FL)/진원도(CI)/진직도(ST)/면의 윤곽도(PS)/선의 윤곽도(PL)/원주 흔들림(CR)/온 흔들림(TR)]:",
       "공차 값 입력 (지름 기호는 앞에 D, 예: D0.05):", "데이텀 1 <없음>:", "데이텀 2 <없음>:", "데이텀 3 <없음>:", "공차 위치 입력:"];
-    const mk = p => ({ type: "fcf", x: p.x, y: p.y, h: dimH, rot: 0, cells: cells.slice() });
+    const mk = p => ({ type: "fcf", x: p.x, y: p.y, h: dimH * dimScale, rot: 0, cells: cells.slice() });
     const st = {
       raw: () => step >= 1 && step <= 4,
       prompt: () => Q[step],
@@ -4842,12 +4852,12 @@ const COMMANDS = {
         let a0 = def.a0, a1 = def.a1;
         // 위치가 각의 반대편이면 맞꼭지각(같은 크기)으로 표시
         if (!def.isArc && !(CAD.norm(a - a0) <= (a1 - a0) + 1e-12)) { const v = CAD.arcFrom(def.c, 1, a0 + Math.PI, a1 + Math.PI); a0 = v.a0; a1 = v.a1; }
-        const e = { type: "dim", kind: "ang", c: def.c, a0, a1, rad: r, h: dimH };
+        const e = { type: "dim", kind: "ang", c: def.c, a0, a1, rad: r, h: dimH * dimScale };
         change(() => addEntity(e)); finish();
       },
       text(t) { const p = parsePt(t, lastPt); if (p && def) st.point(p); else log(def ? "잘못된 점 입력입니다." : "화면에서 객체를 클릭하세요."); },
       enter() { finish(); },
-      preview: () => def && CAD.dist(mouse.w, def.c) > 0 ? [{ type: "dim", kind: "ang", c: def.c, a0: def.a0, a1: def.a1, rad: CAD.dist(mouse.w, def.c), h: dimH }] : null,
+      preview: () => def && CAD.dist(mouse.w, def.c) > 0 ? [{ type: "dim", kind: "ang", c: def.c, a0: def.a0, a1: def.a1, rad: CAD.dist(mouse.w, def.c), h: dimH * dimScale }] : null,
     };
     return st;
   },
@@ -6393,8 +6403,8 @@ function dimCmd(smart, forced) {
     return maxx - minx >= maxy - miny ? "h" : "v";
   };
   const make = q => {
-    const e = circ ? { type: "dim", kind: "r", c: { x: circ.cx, y: circ.cy }, r: circ.r, loc: q, h: dimH }
-      : { type: "dim", kind: forced || kind || linKind(q), p1, p2, loc: q, h: dimH };
+    const e = circ ? { type: "dim", kind: "r", c: { x: circ.cx, y: circ.cy }, r: circ.r, loc: q, h: dimH * dimScale }
+      : { type: "dim", kind: forced || kind || linKind(q), p1, p2, loc: q, h: dimH * dimScale };
     change(() => addEntity(e)); finish();
   };
   const fromObject = e => {
@@ -6423,8 +6433,8 @@ function dimCmd(smart, forced) {
     text(t) { const p = pointFromText(t, st.base()); if (p) st.point(p); else log("잘못된 점 입력입니다."); },
     enter() { if (!smart && !p1 && !pickObj) { pickObj = true; return; } finish(); },
     preview: () => {
-      if (circ) return [{ type: "dim", kind: "r", c: { x: circ.cx, y: circ.cy }, r: circ.r, loc: mouse.w, h: dimH }];
-      if (p1 && p2) return [{ type: "dim", kind: forced || kind || linKind(mouse.w), p1, p2, loc: mouse.w, h: dimH }];
+      if (circ) return [{ type: "dim", kind: "r", c: { x: circ.cx, y: circ.cy }, r: circ.r, loc: mouse.w, h: dimH * dimScale }];
+      if (p1 && p2) return [{ type: "dim", kind: forced || kind || linKind(mouse.w), p1, p2, loc: mouse.w, h: dimH * dimScale }];
       return p1 ? [{ type: "line", x1: p1.x, y1: p1.y, x2: mouse.w.x, y2: mouse.w.y }] : null;
     },
   };
@@ -6534,7 +6544,7 @@ function chainDim(baseline) {
       if (!picking && k === "S") { picking = true; return; }
       if (!picking && k === "U") { const last = entities[entities.length - 1]; if (last && last.type === "dim" && last !== base) { UNDO_ONE(); } return; }
       const q = pointFromText(t, st.base()); if (q) st.point(q); else log("잘못된 입력입니다."); },
-    enter() { if (!picking && !base) { picking = true; return; } finish(); },
+    enter() { if (!picking) { picking = true; return; } finish(); }, // 오토캐드: 엔터 → "연속 치수 선택:", 한 번 더 엔터 → 끝
     preview: () => !picking && base ? [next(mouse.w)] : null,
   };
   if (!base) log("이어 갈 치수가 없습니다. 치수를 선택하세요.");
@@ -7326,10 +7336,10 @@ function circDim(kind) {
   const st = {
     prompt: () => circ ? "치수선의 위치 지정:" : "원 또는 호 선택:",
     pickOne(raw) { if (circ) return st.point(resolve(raw)); const e = hitTest(raw); if (!e || (e.type !== "circle" && e.type !== "arc")) return log("원이나 호를 고르세요."); circ = e; },
-    point(p) { if (!circ) return; change(() => addEntity({ type: "dim", kind, c: { x: circ.cx, y: circ.cy }, r: circ.r, loc: p, h: dimH })); finish(); },
+    point(p) { if (!circ) return; change(() => addEntity({ type: "dim", kind, c: { x: circ.cx, y: circ.cy }, r: circ.r, loc: p, h: dimH * dimScale })); finish(); },
     text(t) { const p = parsePt(t, lastPt); if (p && circ) st.point(p); else log(circ ? "잘못된 점 입력입니다." : "화면에서 원이나 호를 클릭하세요."); },
     enter() { finish(); },
-    preview: () => circ ? [{ type: "dim", kind, c: { x: circ.cx, y: circ.cy }, r: circ.r, loc: mouse.w, h: dimH }] : null,
+    preview: () => circ ? [{ type: "dim", kind, c: { x: circ.cx, y: circ.cy }, r: circ.r, loc: mouse.w, h: dimH * dimScale }] : null,
   };
   return st;
 }
@@ -8472,7 +8482,8 @@ const SYSV = {
   GRIDMODE: [() => +gridOn, v => setGrid(+v === 1)], SNAPMODE: [() => +snapGridOn, v => setGSnap(+v === 1)], DYNMODE: [() => dynOn ? 3 : 0, v => setDyn(+v !== 0)],
   CLAYER: [() => curLayer, v => setCurrentLayer(v)], TEXTSIZE: [() => textH, v => { if (+v > 0) textH = +v; }], CECOLOR: [() => curColor || "BYLAYER", v => { const c = parseACI(v); if (c !== null) curColor = c; }],
   HPNAME: [() => hatchDef.pattern, v => { const u = v.toUpperCase(); if (CAD.PATTERNS[u]) hatchDef.pattern = u; }], HPSCALE: [() => hatchDef.scale || 1, v => { if (+v > 0) hatchDef.scale = +v; }],
-  HPANG: [() => hatchDef.angle, v => { if (isNum(v)) hatchDef.angle = +v; }], CMDECHO: [() => 1, () => {}], MEASUREMENT: [() => 1, () => {}], FILEDIA: [() => 1, () => {}], LUNITS: [() => 2, () => {}],
+  HPANG: [() => hatchDef.angle, v => { if (isNum(v)) hatchDef.angle = +v; }], CMDECHO: [() => 1, () => {}], VPCONTROL: [() => +vpControl, v => { vpControl = +v !== 0; render(); }],
+  DIMSCALE: [() => dimScale, v => { if (+v > 0) dimScale = +v; }], DIMLFAC: [() => CAD.getDimStyle().scale, v => { if (+v > 0) { CAD.setDimStyle({ scale: +v }); render(); } }], DIMTXT: [() => dimH, v => { if (+v > 0) dimH = +v; }], MEASUREMENT: [() => 1, () => {}], FILEDIA: [() => 1, () => {}], LUNITS: [() => 2, () => {}],
 };
 const sysGet = n => SYSV[n][0]();
 // 시스템 변수 이름을 명령처럼 (OSMODE 0, CLAYER Walls …)
