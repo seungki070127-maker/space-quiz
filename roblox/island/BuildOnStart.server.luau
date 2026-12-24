@@ -1,5 +1,6 @@
 --!strict
--- 편집 화면에서 지형을 미리 만들어 두지 않았으면 게임이 시작될 때 만듭니다.
-if not workspace.Terrain:GetAttribute("IslandBuilt") then
-	require(script.Parent.TerrainBuilder).build()
+-- 지금 버전의 지형이 저장되어 있지 않으면 게임이 시작될 때 만듭니다.
+local TerrainBuilder = require(script.Parent.TerrainBuilder)
+if workspace.Terrain:GetAttribute("IslandBuilt") ~= TerrainBuilder.Version then
+	TerrainBuilder.build()
 end

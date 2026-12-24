@@ -11,21 +11,17 @@ local OUTLINE: { Point } = {
 	{ 48, -15 }, { 68, 0 }, { 74, 21 }, { 68, 36 }, { 58, 45 }, { 37, 53 }, { 20, 52 }, { 8, 48 },
 	{ -14, 40 }, { -31, 37 }, { -51, 28 }, { -66, 21 }, { -74, 8 }, { -71, -11 }, { -69, -30 },
 }
--- 모래사장: 이 선에서 가까운 곳은 모래입니다. { 너비, 점들 }
-local BEACHES: { { width: number, line: { Point } } } = {
-	{ width = 13, line = { { -61, -53 }, { -69, -47 }, { -71, -11 }, { -74, 8 }, { -66, 21 }, { -51, 28 }, { -31, 37 }, { -14, 40 }, { 6, 48 } } },
-	{ width = 13, line = { { 2, -43 }, { 23, -36 }, { 34, -23 } } },
-	{ width = 8, line = { { 73, 24 }, { 66, 39 } } },
-}
+-- 섬을 빙 두르는 모래사장의 너비. 어디서나 같습니다.
+IslandShape.BeachWidth = 13
 IslandShape.Crater = { x = -29, z = -14, radius = 16 }
-IslandShape.Cave = { x = 26, z = 0, radius = 14 }
+IslandShape.Cave = { x = 22, z = 6, radius = 14 }
 IslandShape.SeaFloor = -14
 
 -- 풀밭 위로 드러난 바위. { x, z, 가로 반지름, 세로 반지름, 높이, 방향(라디안) }
 local ROCKS = {
-	{ -7, -36, 10, 4, 3.5, 0.15 },
-	{ -3, 16, 10, 4, 4, -0.2 },
-	{ 5, 13, 5, 4, 5, 0 },
+	{ 2, -25, 9, 4, 3.5, 0.15 },
+	{ -9, 20, 10, 4, 4, -0.2 },
+	{ -1, 17, 5, 4, 5, 0 },
 }
 
 local function segmentDistance(x: number, z: number, a: Point, b: Point): number
@@ -54,10 +50,12 @@ end
 
 -- 동굴과 덩어리 바위를 뺀 땅의 높이
 function IslandShape.groundHeight(x: number, z: number, shore: number): number
+	-- 물가에서 턱 없이 이어지도록 바다 쪽과 모래 쪽의 기울기를 똑같이 맞춥니다.
 	if shore < 0 then
-		return math.max(IslandShape.SeaFloor, 2 + shore * 1.5)
+		return math.max(IslandShape.SeaFloor, 0.15 * shore - 0.006 * shore * shore)
 	end
-	local height = 2 + 5 * (1 - math.exp(-shore / 11)) + smoothstep(4, 16, shore) * (0.8 * math.sin(x * 0.11 + 1) + 0.7 * math.cos(z * 0.13 + x * 0.05))
+	local height = 2 * (1 - math.exp(-0.075 * shore)) + 5 * smoothstep(9, 30, shore)
+	height += smoothstep(13, 26, shore) * (0.8 * math.sin(x * 0.11 + 1) + 0.7 * math.cos(z * 0.13 + x * 0.05))
 	local crater = IslandShape.Crater
 	local angle = math.atan2(z - crater.z, x - crater.x)
 	local distance = math.sqrt((x - crater.x) ^ 2 + (z - crater.z) ^ 2) / (1 + 0.05 * math.sin(angle * 5) + 0.03 * math.sin(angle * 9))
@@ -105,15 +103,8 @@ function IslandShape.material(x: number, y: number, z: number, shore: number, gr
 			end
 		end
 	end
-	if shore < -3 then
+	if shore < IslandShape.BeachWidth then
 		return "Sand"
-	end
-	for _, beach in BEACHES do
-		for i = 1, #beach.line - 1 do
-			if segmentDistance(x, z, beach.line[i], beach.line[i + 1]) < beach.width + wobble then
-				return "Sand"
-			end
-		end
 	end
 	return "Grass"
 end

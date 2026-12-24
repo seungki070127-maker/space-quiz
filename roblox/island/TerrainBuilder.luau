@@ -5,6 +5,9 @@ local IslandShape = require(script.Parent.IslandShape)
 
 local TerrainBuilder = {}
 
+-- 섬 모양을 바꿀 때마다 1씩 올리면, 저장해 둔 옛 지형을 시작할 때 새로 만듭니다.
+TerrainBuilder.Version = 2
+
 local MIN, SIZE = Vector3.new(-256, -20, -256), Vector3.new(128, 15, 128) -- 시작 위치(스터드), 크기(칸)
 
 function TerrainBuilder.build()
@@ -31,7 +34,7 @@ function TerrainBuilder.build()
 	terrain.WaterReflectance = 0.4
 	terrain.WaterWaveSize = 0.12
 	terrain.WaterWaveSpeed = 8
-	terrain:SetAttribute("IslandBuilt", true)
+	terrain:SetAttribute("IslandBuilt", TerrainBuilder.Version)
 end
 
 return TerrainBuilder
