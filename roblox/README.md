@@ -34,3 +34,7 @@
 - 땅과 바다는 Terrain이라 모델에 담기지 않는다. 게임을 시작하면 `BuildOnStart`가 만든다. 편집 화면에서 미리 만들려면 명령 모음에 `require(workspace.Island.TerrainBuilder).build()`를 입력한다. x·z ±256, y -20~40의 기존 지형은 덮어쓴다.
 - 해안은 너비 13스터드의 모래사장이 빙 두르고, 물속에서 섬 가운데까지 턱 없이 완만하게 올라간다(`BeachWidth`). 땅 모양을 바꾸면 `TerrainBuilder.Version`을 1 올린다.
 - 땅 모양은 `island/IslandShape.luau`, 색과 물은 `island/TerrainBuilder.luau`, 소품은 `tools/generate-island.mjs`에서 고친다. 고친 뒤 `node tools/generate-island.mjs`(lune 필요), `rojo build island.project.json -o assets/Island.rbxm`을 차례로 실행한다.
+
+## 다른 게임에 쓰는 명령
+
+- `studio/replace-rocks.luau`(같은 내용: `돌바꾸기_명령.txt`): "무인도를 탈출하세요"의 옛 돌을 도구 상자의 바위 두 종류로 번갈아 바꾼다. 새 바위 이름을 `NewRock1`, `NewRock2`로 하고 옛 돌을 선택한 뒤 명령 모음에 붙여 넣는다. 한 줄로 붙어도 동작하도록 주석(`--`)을 쓰지 않는다.
