@@ -2,6 +2,14 @@
 local Config = require("../src/shared/Config")
 local GameRules = require("../src/shared/GameRules")
 local RabbitMotion = require("../src/shared/RabbitMotion")
+local IslandShape = require("../island/IslandShape")
+
+local function open(): boolean
+	return true
+end
+local function onIsland(x: number, z: number): boolean
+	return IslandShape.walkHeight(x, z) ~= nil
+end
 
 local passed, failed = 0, 0
 local function test(name: string, run: () -> ())
@@ -123,40 +131,87 @@ test("숫자 표시", function()
 	equal(GameRules.formatNumber(250000000), "2.5억")
 end)
 
-test("토끼는 플레이어에게서 멀어지고 들판을 벗어나지 않는다", function()
+test("토끼는 플레이어 반대쪽으로 도망간다", function()
 	local s = RabbitMotion.new(0, 0, 0)
 	for _ = 1, 10 do
-		RabbitMotion.step(s, 0.05, 28, 100, 100, -10, 0, math.random)
+		RabbitMotion.step(s, 0.05, 28, open, -10, 0, math.random)
 	end
 	assert(s.x > 5, s.x)
-	for _ = 1, 2000 do
-		RabbitMotion.step(s, 0.05, 45, 100, 80, s.x - 3, s.z, math.random)
-		assert(math.abs(s.x) <= 100 and math.abs(s.z) <= 80)
-	end
-	for _ = 1, 2000 do
-		RabbitMotion.step(s, 0.05, 45, 100, 80, nil, nil, math.random)
-		assert(math.abs(s.x) <= 100 and math.abs(s.z) <= 80)
+end)
+
+test("토끼는 섬 밖이나 동굴로 나가지 않는다", function()
+	for _, chased in { true, false } do
+		local s = RabbitMotion.new(0, 0, 0)
+		for _ = 1, 20000 do
+			local x, z = s.x, s.z
+			if chased and math.random() < 0.02 then
+				RabbitMotion.startle(s)
+			end
+			RabbitMotion.step(s, 0.05, 45, onIsland, if chased then x - 3 else nil, if chased then z + 1 else nil, math.random)
+			assert(onIsland(s.x, s.z), `{s.x}, {s.z}`)
+		end
 	end
 end)
 
-test("기준 속도의 플레이어가 쫓아가면 30초 안에 잡는다", function()
+test("시작 자리는 섬 위에 있다", function()
+	assert(onIsland(0, 0))
+	assert(not onIsland(IslandShape.Cave.x, IslandShape.Cave.z))
+	assert(not onIsland(100, 0))
+end)
+
+test("섬에서 기준 속도의 플레이어가 쫓아가면 거의 30초 안에 잡는다", function()
 	for tier, info in Config.Rabbits do
-		local s = RabbitMotion.new(40, 20, 0)
-		local px, pz = 0, 0
 		local walk = GameRules.walkSpeed(info.requiredSpeed)
-		local caught = false
-		for _ = 1, 30 * 20 do
-			RabbitMotion.step(s, 0.05, info.moveSpeed, 115, 115, px, pz, math.random)
-			local dx, dz = s.x - px, s.z - pz
-			local d = math.sqrt(dx * dx + dz * dz)
-			if d <= Config.CatchDistance then
-				caught = true
-				break
+		local caught = 0
+		for _ = 1, 100 do
+			local s = RabbitMotion.new(-60, 5, math.random() * 6)
+			local px, pz = 0, 0
+			for _ = 1, 30 * 20 do
+				RabbitMotion.step(s, 0.05, info.moveSpeed, onIsland, px, pz, math.random)
+				local dx, dz = s.x - px, s.z - pz
+				local d = math.sqrt(dx * dx + dz * dz)
+				if d <= Config.CatchDistance then
+					caught += 1
+					break
+				end
+				px += dx / d * walk * 0.05
+				pz += dz / d * walk * 0.05
 			end
-			px += dx / d * walk * 0.05
-			pz += dz / d * walk * 0.05
 		end
-		assert(caught, `{tier}단계를 못 잡음`)
+		assert(caught >= 95, `{tier}단계: 100번 중 {caught}번`)
+	end
+end)
+
+test("농장 12곳은 물 위에 있고 서로 겹치지 않는다", function()
+	local fs = require("@lune/fs")
+	local map = require("@lune/serde").decode("json", fs.readFile("src/map/Map.model.json"))
+	local bases = {}
+	for _, child in map.children do
+		if child.name == "Plots" then
+			for _, plot in child.children do
+				table.insert(bases, plot.children[1].properties)
+			end
+		end
+	end
+	equal(#bases, 12)
+	for i, base in bases do
+		local c = base.CFrame
+		for u = -1, 1, 0.25 do
+			for v = -1, 1, 0.25 do
+				local lx, lz = u * base.Size[1] / 2, v * base.Size[3] / 2
+				local x, z = c[1] + c[4] * lx + c[6] * lz, c[3] + c[10] * lx + c[12] * lz
+				assert(IslandShape.shoreDistance(x, z) < -8, `농장 {i}이 섬과 너무 가까움`)
+				assert(math.abs(x) < 240 and math.abs(z) < 240, `농장 {i}이 벽 밖`)
+				for j, other in bases do
+					if i ~= j then
+						local o = other.CFrame
+						local dx, dz = x - o[1], z - o[3]
+						local ox, oz = dx * o[4] + dz * o[10], dx * o[6] + dz * o[12]
+						assert(math.abs(ox) > other.Size[1] / 2 + 2 or math.abs(oz) > other.Size[3] / 2 + 2, `농장 {i}, {j} 겹침`)
+					end
+				end
+			end
+		end
 	end
 end)
 

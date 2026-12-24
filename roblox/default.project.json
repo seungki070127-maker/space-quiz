@@ -22,7 +22,8 @@
     },
     "Workspace": {
       "$properties": { "StreamingEnabled": false },
-      "Map": { "$path": "src/map/Map.model.json" }
+      "Map": { "$path": "src/map/Map.model.json" },
+      "Island": { "$path": "island.project.json" }
     },
     "Lighting": {
       "$properties": {

@@ -1,5 +1,5 @@
 --!strict
--- 들판의 토끼: 돌아다니기, 도망가기, 잡기 판정
+-- 섬의 토끼: 돌아다니기, 도망가기, 잡기 판정
 -- 여기서는 투명한 위치 파트만 움직이고, 겉모습은 클라이언트의 RabbitVisuals가 그립니다.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -16,7 +16,6 @@ local PlayerData = require(script.Parent.PlayerData)
 local notifyRemote = ReplicatedStorage.Remotes.Notify
 
 local STEP = 1 / 20
-local EDGE_MARGIN = 4
 local MAX_HEIGHT_GAP = 10
 local NOTICE_COOLDOWN = 1.5
 
@@ -31,11 +30,25 @@ type Hunter = { player: Player, x: number, y: number, z: number }
 
 local Rabbits = {}
 
-local map = Workspace:WaitForChild("Map")
-local field = map:WaitForChild("Field") :: BasePart
-local halfX = field.Size.X / 2 - EDGE_MARGIN
-local halfZ = field.Size.Z / 2 - EDGE_MARGIN
-local surfaceY = field.Position.Y + field.Size.Y / 2
+local IslandShape = require(Workspace:WaitForChild("Island"):WaitForChild("IslandShape"))
+
+local AREA = 80 -- 섬 가운데에서 이 거리 안에서 나타날 자리를 고릅니다.
+
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Include
+groundParams.FilterDescendantsInstances = { Workspace.Terrain }
+groundParams.IgnoreWater = true
+
+local function canStand(x: number, z: number): boolean
+	return IslandShape.walkHeight(x, z) ~= nil
+end
+
+-- 실제 지형의 높이. 지형이 아직 없으면 계산한 높이를 씁니다.
+local function groundY(x: number, z: number): number
+	local expected = IslandShape.walkHeight(x, z) or 0
+	local hit = Workspace:Raycast(Vector3.new(x, expected + 5, z), Vector3.new(0, -12, 0), groundParams)
+	return if hit then hit.Position.Y else expected
+end
 
 local folder = Instance.new("Folder")
 folder.Name = "WildRabbits"
@@ -51,7 +64,7 @@ local function notifyOften(player: Player, text: string)
 	end
 end
 
--- 기록을 다 불러온, 살아 있는 플레이어의 위치(들판 가운데 기준)
+-- 기록을 다 불러온, 살아 있는 플레이어의 위치
 local function getHunters(): { Hunter }
 	local hunters: { Hunter } = {}
 	for _, player in Players:GetPlayers() do
@@ -59,8 +72,8 @@ local function getHunters(): { Hunter }
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if PlayerData.get(player) and humanoid and humanoid.Health > 0 and root then
-			local offset = root.Position - field.Position
-			table.insert(hunters, { player = player, x = offset.X, y = root.Position.Y - surfaceY, z = offset.Z })
+			local position = root.Position
+			table.insert(hunters, { player = player, x = position.X, y = position.Y, z = position.Z })
 		end
 	end
 	return hunters
@@ -83,20 +96,25 @@ end
 
 local function place(rabbit: WildRabbit)
 	local motion = rabbit.motion
-	local position = Vector3.new(field.Position.X + motion.x, surfaceY, field.Position.Z + motion.z)
+	local position = Vector3.new(motion.x, groundY(motion.x, motion.z), motion.z)
 	local direction = Vector3.new(math.cos(motion.heading), 0, math.sin(motion.heading))
 	rabbit.root.CFrame = CFrame.lookAt(position, position + direction)
 end
 
 -- 되도록 플레이어와 떨어진 곳에 나타나게 합니다.
 local function spawnRabbit(rabbit: WildRabbit, hunters: { Hunter })
-	local x, z = 0, 0
-	for _ = 1, 10 do
-		x = (math.random() * 2 - 1) * halfX
-		z = (math.random() * 2 - 1) * halfZ
-		local _, distance = nearest(hunters, x, z)
-		if distance > Config.FleeDistance + 10 then
-			break
+	local x, z, farthest = 0, 0, -1
+	for _ = 1, 40 do
+		local tryX = (math.random() * 2 - 1) * AREA
+		local tryZ = (math.random() * 2 - 1) * AREA
+		if canStand(tryX, tryZ) then
+			local _, distance = nearest(hunters, tryX, tryZ)
+			if distance > farthest then
+				x, z, farthest = tryX, tryZ, distance
+			end
+			if distance > Config.FleeDistance + 10 then
+				break
+			end
 		end
 	end
 	rabbit.motion = RabbitMotion.new(x, z, math.random() * math.pi * 2)
@@ -150,8 +168,7 @@ local function stepRabbit(rabbit: WildRabbit, dt: number, now: number, hunters: 
 		motion,
 		dt,
 		Config.Rabbits[rabbit.tier].moveSpeed,
-		halfX,
-		halfZ,
+		canStand,
 		threat and threat.x,
 		threat and threat.z,
 		randomUnit
@@ -164,7 +181,7 @@ local function stepRabbit(rabbit: WildRabbit, dt: number, now: number, hunters: 
 	local touched = false
 	for _, hunter in hunters do
 		local distance = math.sqrt((hunter.x - motion.x) ^ 2 + (hunter.z - motion.z) ^ 2)
-		if distance <= Config.CatchDistance and math.abs(hunter.y) <= MAX_HEIGHT_GAP then
+		if distance <= Config.CatchDistance and math.abs(hunter.y - rabbit.root.Position.Y) <= MAX_HEIGHT_GAP then
 			touched = true
 			if tryCatch(hunter.player, rabbit) then
 				rabbit.respawnAt = now + Config.RespawnSeconds

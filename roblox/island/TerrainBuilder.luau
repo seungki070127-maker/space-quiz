@@ -6,13 +6,36 @@ local IslandShape = require(script.Parent.IslandShape)
 local TerrainBuilder = {}
 
 -- 섬 모양을 바꿀 때마다 1씩 올리면, 저장해 둔 옛 지형을 시작할 때 새로 만듭니다.
-TerrainBuilder.Version = 3
+TerrainBuilder.Version = 4
 
 local MIN, SIZE = Vector3.new(-256, -20, -256), Vector3.new(128, 15, 128) -- 시작 위치(스터드), 크기(칸)
 
+-- 토끼 잡기 게임의 농장(Workspace.Map.Plots)이 있으면 그 아래에 모래톱을 만듭니다.
+local function findPads(): { IslandShape.Pad }
+	local pads: { IslandShape.Pad } = {}
+	local map = workspace:FindFirstChild("Map")
+	local plots = map and map:FindFirstChild("Plots")
+	if plots then
+		for _, plot in plots:GetChildren() do
+			local base = plot:FindFirstChild("Base")
+			if base and base:IsA("BasePart") then
+				local look = base.CFrame.LookVector
+				table.insert(pads, {
+					x = base.Position.X,
+					z = base.Position.Z,
+					yaw = math.atan2(-look.X, -look.Z),
+					halfX = base.Size.X / 2 + 2.5,
+					halfZ = base.Size.Z / 2 + 2.5,
+				})
+			end
+		end
+	end
+	return pads
+end
+
 function TerrainBuilder.build()
 	local terrain = workspace.Terrain
-	local names, solids, liquids = IslandShape.voxels(MIN.X, MIN.Y, MIN.Z, SIZE.X, SIZE.Y, SIZE.Z)
+	local names, solids, liquids = IslandShape.voxels(MIN.X, MIN.Y, MIN.Z, SIZE.X, SIZE.Y, SIZE.Z, findPads())
 	local byName = { Air = Enum.Material.Air, Rock = Enum.Material.Rock, Sand = Enum.Material.Sand, Grass = Enum.Material.Grass }
 	for _, plane in names do
 		for _, row in plane do

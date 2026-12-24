@@ -7,7 +7,7 @@ export type RabbitInfo = {
 	requiredSpeed: number, -- 잡는 데 필요한 속도 능력치
 	income: number, -- 농장에서 1초마다 버는 돈
 	moveSpeed: number, -- 도망가는 속도(스터드/초)
-	count: number, -- 들판에 동시에 나오는 수
+	count: number, -- 섬에 동시에 나오는 수
 	color: { number }, -- RGB
 }
 
@@ -15,10 +15,10 @@ local Config = {}
 
 -- 낮은 등급부터 높은 등급 순서로 적습니다.
 Config.Rabbits = {
-	{ id = "white", name = "하얀 토끼", requiredSpeed = 0, income = 1, moveSpeed = 10, count = 10, color = { 245, 245, 245 } },
-	{ id = "brown", name = "갈색 토끼", requiredSpeed = 100, income = 5, moveSpeed = 17, count = 7, color = { 150, 95, 55 } },
-	{ id = "black", name = "검은 토끼", requiredSpeed = 500, income = 25, moveSpeed = 28, count = 5, color = { 45, 45, 50 } },
-	{ id = "gold", name = "황금 토끼", requiredSpeed = 2000, income = 150, moveSpeed = 45, count = 2, color = { 255, 200, 40 } },
+	{ id = "white", name = "하얀 토끼", requiredSpeed = 0, income = 1, moveSpeed = 10, count = 6, color = { 245, 245, 245 } },
+	{ id = "brown", name = "갈색 토끼", requiredSpeed = 100, income = 5, moveSpeed = 17, count = 4, color = { 150, 95, 55 } },
+	{ id = "black", name = "검은 토끼", requiredSpeed = 500, income = 25, moveSpeed = 28, count = 3, color = { 45, 45, 50 } },
+	{ id = "gold", name = "황금 토끼", requiredSpeed = 2000, income = 150, moveSpeed = 45, count = 1, color = { 255, 200, 40 } },
 } :: { RabbitInfo }
 
 -- 훈련

@@ -1,5 +1,5 @@
 --!strict
--- 토끼 한 마리의 움직임 계산. 좌표는 들판 가운데를 (0, 0)으로 봅니다.
+-- 토끼 한 마리의 움직임 계산. 좌표는 세상의 x, z를 그대로 씁니다.
 local Config = require("./Config")
 
 export type State = {
@@ -13,6 +13,9 @@ export type State = {
 
 local RabbitMotion = {}
 
+-- 막혔을 때 차례로 시도하는 방향(원래 방향에서 벗어난 각도)
+local DETOURS = { 0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6, 2.1, -2.1 }
+
 function RabbitMotion.new(x: number, z: number, heading: number): State
 	return { x = x, z = z, heading = heading, time = 0, wanderLeft = 0, startleLeft = 0 }
 end
@@ -22,13 +25,13 @@ function RabbitMotion.startle(state: State)
 end
 
 -- threatX, threatZ: 가장 가까운 플레이어 위치(없으면 nil)
+-- canStand: 토끼가 그 자리에 있어도 되면 true를 돌려주는 함수
 -- random: 0 이상 1 미만의 값을 돌려주는 함수
 function RabbitMotion.step(
 	state: State,
 	dt: number,
 	moveSpeed: number,
-	halfX: number,
-	halfZ: number,
+	canStand: (x: number, z: number) -> boolean,
 	threatX: number?,
 	threatZ: number?,
 	random: () -> number
@@ -61,13 +64,20 @@ function RabbitMotion.step(
 	end
 	state.startleLeft = math.max(0, state.startleLeft - dt)
 
-	local nextX = state.x + math.cos(state.heading) * speed * dt
-	local nextZ = state.z + math.sin(state.heading) * speed * dt
-	state.x = math.clamp(nextX, -halfX, halfX)
-	state.z = math.clamp(nextZ, -halfZ, halfZ)
-	if state.x ~= nextX or state.z ~= nextZ then
-		state.wanderLeft = 0 -- 벽에 닿으면 다음에 방향을 새로 고릅니다.
+	-- 바다나 동굴에 막히면 가장 덜 꺾이는 방향으로 비켜 갑니다.
+	for index, detour in DETOURS do
+		local heading = state.heading + detour
+		local nextX = state.x + math.cos(heading) * speed * dt
+		local nextZ = state.z + math.sin(heading) * speed * dt
+		if canStand(nextX, nextZ) then
+			state.x, state.z, state.heading = nextX, nextZ, heading
+			if index > 1 then
+				state.wanderLeft = math.min(state.wanderLeft, 0.5)
+			end
+			return
+		end
 	end
+	state.wanderLeft = 0 -- 갈 곳이 없으면 멈췄다가 방향을 새로 고릅니다.
 end
 
 return RabbitMotion

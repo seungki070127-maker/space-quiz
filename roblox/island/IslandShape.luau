@@ -4,6 +4,8 @@
 local IslandShape = {}
 
 export type Point = { number }
+-- 농장을 올려놓을 모래톱. yaw는 파츠의 Y축 회전(라디안), halfX·halfZ는 평평한 부분의 절반 크기입니다.
+export type Pad = { x: number, z: number, yaw: number, halfX: number, halfZ: number }
 
 -- 해안선. 가장 먼 두 점 사이가 160스터드(기본 속도 16으로 10초)입니다.
 local OUTLINE: { Point } = {
@@ -16,6 +18,7 @@ IslandShape.BeachWidth = 13
 IslandShape.Crater = { x = -29, z = -14, radius = 16 }
 IslandShape.Cave = { x = 22, z = 6, radius = 14 }
 IslandShape.SeaFloor = -14
+IslandShape.PadHeight = 1.8
 
 -- 풀밭 위로 드러난 바위. { x, z, 가로 반지름, 세로 반지름, 높이, 방향(라디안) }
 local ROCKS = {
@@ -62,6 +65,40 @@ function IslandShape.groundHeight(x: number, z: number, shore: number): number
 	local distance = math.sqrt((x - crater.x) ^ 2 + (z - crater.z) ^ 2) / (1 + 0.05 * math.sin(angle * 5) + 0.03 * math.sin(angle * 9))
 	height += 1.2 * math.exp(-((distance - crater.radius) / 6) ^ 2)
 	return if distance < crater.radius then 0.8 + (height - 0.8) * smoothstep(0.5, 1, distance / crater.radius) else height
+end
+
+-- 모래톱의 높이. 가장자리에서 물속으로 완만하게 내려갑니다.
+function IslandShape.padHeight(pads: { Pad }, x: number, z: number): number
+	local height = -math.huge
+	for _, pad in pads do
+		local dx, dz = x - pad.x, z - pad.z
+		local c, s = math.cos(pad.yaw), math.sin(pad.yaw)
+		local outX = math.max(0, math.abs(dx * c - dz * s) - pad.halfX)
+		local outZ = math.max(0, math.abs(dx * s + dz * c) - pad.halfZ)
+		local out = math.sqrt(outX * outX + outZ * outZ)
+		height = math.max(height, IslandShape.PadHeight - 0.35 * out - 0.012 * out * out)
+	end
+	return height
+end
+
+-- 토끼가 다닐 수 있는 곳이면 땅의 높이, 바다나 동굴이면 nil입니다.
+function IslandShape.walkHeight(x: number, z: number): number?
+	local shore = IslandShape.shoreDistance(x, z)
+	local cave = IslandShape.Cave
+	if shore < 3 or (x - cave.x) ^ 2 + (z - cave.z) ^ 2 < (cave.radius + 5) ^ 2 then
+		return nil
+	end
+	local ground = IslandShape.groundHeight(x, z, shore)
+	local height = ground
+	for _, rock in ROCKS do
+		local c, s = math.cos(rock[6]), math.sin(rock[6])
+		local dx, dz = x - rock[1], z - rock[2]
+		local flat = ((dx * c + dz * s) / rock[3]) ^ 2 + ((-dx * s + dz * c) / rock[4]) ^ 2
+		if flat < 1 then
+			height = math.max(height, ground + rock[5] * math.sqrt(1 - flat))
+		end
+	end
+	return height
 end
 
 -- 땅속이면 양수, 공중이면 음수(대략 표면까지의 거리)
@@ -125,10 +162,10 @@ end
 export type Grid = { { { any } } }
 
 -- 한 칸이 4스터드인 지형 자료를 만듭니다. 배열 순서는 [x][y][z]입니다.
-function IslandShape.voxels(minX: number, minY: number, minZ: number, sizeX: number, sizeY: number, sizeZ: number): (Grid, Grid, Grid)
-	local materials, solids, liquids = table.create(sizeX), table.create(sizeX), table.create(sizeX)
+function IslandShape.voxels(minX: number, minY: number, minZ: number, sizeX: number, sizeY: number, sizeZ: number, pads: { Pad }?): (Grid, Grid, Grid)
+	local materials: Grid, solids: Grid, liquids: Grid = {}, {}, {}
 	for i = 1, sizeX do
-		materials[i], solids[i], liquids[i] = table.create(sizeY), table.create(sizeY), table.create(sizeY)
+		materials[i], solids[i], liquids[i] = {}, {}, {}
 		for j = 1, sizeY do
 			materials[i][j], solids[i][j], liquids[i][j] = table.create(sizeZ), table.create(sizeZ), table.create(sizeZ)
 		end
@@ -137,6 +174,9 @@ function IslandShape.voxels(minX: number, minY: number, minZ: number, sizeX: num
 			local z = minZ + k * 4 - 2
 			local shore = IslandShape.shoreDistance(x, z)
 			local ground = IslandShape.groundHeight(x, z, shore)
+			if pads and shore < 0 then
+				ground = math.max(ground, IslandShape.padHeight(pads, x, z))
+			end
 			for j = 1, sizeY do
 				local y = minY + j * 4 - 2
 				local solid = math.clamp(0.5 + IslandShape.density(x, y, z, shore, ground) / 4, 0, 1)
